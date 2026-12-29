@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>IRON SANCTUARY</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="game-root">
+    <!-- Main Game Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Top Status Bar (Redesigned: Left = Floor/Objective/Eagle, Center = Boss Only, Right = Gold/Minimap) -->
+    <div id="top-hud" class="hidden">
+      <div class="top-left">
+        <div class="floor-badge" id="floor-label">Этаж 1</div>
+        <div class="objective-row">
+          <div class="goal-panel" id="goal-panel">
+            <div class="goal-main"><b id="goal-text"></b><span class="goal-pips" id="goal-pips"></span></div>
+            <div class="goal-bar hidden" id="goal-bar"><i id="goal-fill"></i></div>
+            <div class="goal-note" id="goal-note"></div>
+          </div>
+          <button class="siege-inline-btn" id="btn-siege" title="Вызвать босса раньше: двойной клик">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.91V4a1 1 0 0 0-2 0v1.09A6 6 0 0 0 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+            Босс раньше
+          </button>
+        </div>
+        <div class="relic-panel compact-relic" id="relic-panel">
+          <div class="relic-header">
+            <span class="relic-title">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="#ffd54f" style="vertical-align:-2px;margin-right:4px"><path d="M12 2L4 7l2 6-3 4h6l3 5 3-5h6l-3-4 2-6-8-5z"/></svg>
+              Орёл
+            </span>
+            <span id="relic-hp-text">500 / 500</span>
+          </div>
+          <div class="bar-track relic-track">
+            <div class="bar-fill relic-fill" id="relic-hp-bar"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-center">
+        <div class="boss-panel hidden" id="boss-panel">
+          <img class="boss-face" id="boss-face" src="assets/icons/boss_crusher.jpg" alt="" draggable="false">
+          <div class="boss-header">
+            <span id="boss-name">Босс</span>
+            <span id="boss-subtitle">Король Кирпичей</span>
+          </div>
+          <div class="bar-track boss-track">
+            <div class="bar-fill boss-fill" id="boss-hp-bar"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <div class="top-res-row">
+          <div class="resource-pill gold-pill">
+            <span class="gold-dot">●</span>
+            <span id="gold-count">0</span>
+          </div>
+          <div class="resource-pill level-pill">
+            Ур. <span id="level-count">1</span>
+          </div>
+          <button class="pause-btn" id="btn-map" title="Карта"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button>
+          <button class="pause-btn" id="btn-pause" title="Пауза [Esc]"><i></i><i></i></button>
+        </div>
+        <canvas id="minimap-canvas" width="176" height="136"></canvas>
+      </div>
+    </div>
+
+    <!-- Center Toast / Critical Alerts Only (Bosses, Sieges, Eagle Attack, Uniques) -->
+    <div id="banner-container"></div>
+    <!-- Start of a floor: what to do and why -->
+    <div id="goal-card" class="hidden"><small id="goal-card-floor"></small><b id="goal-card-text"></b><span id="goal-card-why"></span></div>
+    <div id="window-note" class="hidden"></div>
+
+    <!-- Animated Crew Recruitment Showcase (portrait burst + sunburst + quote + quick open!) -->
+    <div id="crew-recruit-banner" class="crew-recruit-banner hidden">
+      <div class="crb-avatar-stage">
+        <div class="crb-sunburst"></div>
+        <div class="crb-ring"></div>
+        <div class="crb-portrait-frame">
+          <img id="crb-portrait" src="assets/icons/crew_commander.jpg" alt="" draggable="false">
+          <div class="crb-shimmer"></div>
+        </div>
+      </div>
+      <div class="crb-content">
+        <div class="crb-eyebrow">Новый член экипажа</div>
+        <div class="crb-title-row">
+          <span class="crb-name" id="crb-name">Инквизитор Вальтер</span>
+          <span class="crb-role" id="crb-role">Командир</span>
+        </div>
+        <div class="crb-quote" id="crb-quote"></div>
+        <div class="crb-bonus" id="crb-bonus"></div>
+        <div class="crb-actions">
+          <button class="gothic-btn primary-btn small-btn" id="btn-crb-open">Открыть экипаж</button>
+          <button class="gothic-btn small-btn" id="btn-crb-close">В бой</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Left message stack: journal on top, crew line below it -->
+    <div id="left-messages">
+      <!-- Quiet Side Event Log (minor pickups, sales, upgrades) -->
+      <div id="event-log"></div>
+
+      <!-- Live Crew Combat Callout Toast (Portrait + Battle Line!) -->
+      <div id="crew-callout-toast" class="crew-callout-toast hidden">
+        <img id="cct-portrait" src="assets/icons/crew_commander.jpg" alt="" draggable="false">
+        <div class="cct-body">
+          <div class="cct-name" id="cct-name">Инквизитор Вальтер</div>
+          <div class="cct-text" id="cct-text">Цель помечена</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- A phone: the stick under the left thumb, and a request to turn the phone -->
+    <div id="touch-stick" class="hidden"><i></i></div>
+    <div id="turn-phone"><svg viewBox="0 0 64 64" width="72" height="72" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="26" width="44" height="26" rx="4"/><path d="M34 8c12 0 20 6 22 16M56 24l-7-4M56 24l4-8"/></svg><b>Поверните телефон на бок</b></div>
+
+    <!-- Build Mode Floating Bar (Citadel Fortress Builder!) -->
+    <div id="build-bar" class="hidden"></div>
+
+    <!-- Contextual Prompt (Ground Item / Portal) -->
+    <div id="context-prompt" class="hidden"></div>
+    <!-- Learning plan: one line, shown once -->
+    <div id="lesson-hint" class="hidden"></div>
+
+    <!-- Bottom panel: two orbs, repair kit, skills, four buttons -->
+    <div id="bottom-hud" class="hidden">
+      <!-- Left: HP orb + repair kit -->
+      <div class="orb-wrapper left-orb">
+        <div class="orb hp-orb" id="hp-orb" title="Прочность танка">
+          <div class="orb-glass">
+            <div class="orb-liquid hp-liquid" id="hp-orb-fill"></div>
+            <div class="orb-gloss"></div>
+          </div>
+          <div class="orb-text" id="hp-orb-text"></div>
+        </div>
+        <button class="flask-btn" id="flask-btn" title="Ремкомплект: чинит танк [F]">
+          <img src="assets/icons/hud_kit.jpg" alt="" draggable="false">
+          <span class="flask-charges" id="flask-charges">3</span>
+          <span class="hotkey-tag">F</span>
+        </button>
+      </div>
+
+      <!-- Center: Skill Bar + XP -->
+      <div class="center-console">
+        <div class="status-pills" id="buff-bar"></div>
+        <div class="skill-bar" id="skill-bar">
+          <div class="skill-slot auto-slot" id="slot-auto" data-skill="primary" title="Автоогонь [T]">
+            <div class="slot-icon"><img src="assets/icons/hud_fire.jpg" alt="" draggable="false"></div>
+            <div class="skill-key">Авто</div>
+            <div class="skill-cd" id="cd-primary"></div>
+          </div>
+          <div class="skill-slot" id="slot-dash" data-skill="dash">
+            <div class="slot-icon" id="icon-dash"><img src="assets/icons/skill_dash.jpg" alt="" draggable="false"></div>
+            <div class="skill-rank-pip" id="rank-dash"></div>
+            <div class="skill-key">Пробел</div>
+            <div class="skill-cost">18</div>
+            <div class="skill-cd" id="cd-dash"></div>
+          </div>
+          <div class="skill-bar-sep" id="skill-sep"></div>
+          <div class="skill-slot dynamic-slot" id="active-slot-0" data-slot-idx="0">
+            <div class="slot-icon" id="icon-slot-0"></div>
+            <div class="skill-rank-pip" id="rank-slot-0"></div>
+            <div class="skill-key">ПКМ</div>
+            <div class="skill-cost" id="cost-slot-0"></div>
+            <div class="skill-cd" id="cd-slot-0"></div>
+          </div>
+          <div class="skill-slot dynamic-slot locked-slot" id="active-slot-1" data-slot-idx="1">
+            <div class="slot-icon" id="icon-slot-1"><img src="assets/icons/hud_lock.jpg" alt="" draggable="false"></div>
+            <div class="skill-rank-pip" id="rank-slot-1"></div>
+            <div class="skill-key">Q</div>
+            <div class="skill-cost" id="cost-slot-1">Ур.2</div>
+            <div class="skill-cd" id="cd-slot-1"></div>
+          </div>
+          <div class="skill-slot dynamic-slot locked-slot" id="active-slot-2" data-slot-idx="2">
+            <div class="slot-icon" id="icon-slot-2"><img src="assets/icons/hud_lock.jpg" alt="" draggable="false"></div>
+            <div class="skill-rank-pip" id="rank-slot-2"></div>
+            <div class="skill-key">E</div>
+            <div class="skill-cost" id="cost-slot-2">Ур.4</div>
+            <div class="skill-cd" id="cd-slot-2"></div>
+          </div>
+          <div class="skill-slot dynamic-slot locked-slot" id="active-slot-3" data-slot-idx="3">
+            <div class="slot-icon" id="icon-slot-3"><img src="assets/icons/hud_lock.jpg" alt="" draggable="false"></div>
+            <div class="skill-rank-pip" id="rank-slot-3"></div>
+            <div class="skill-key">R</div>
+            <div class="skill-cost" id="cost-slot-3">Ур.6</div>
+            <div class="skill-cd" id="cd-slot-3"></div>
+          </div>
+          <div class="skill-slot crew-order-slot hidden" id="btn-crew-order" title="Приказ экипажу [V]">
+            <img class="crew-order-img" id="crew-order-img" src="assets/icons/crew_commander.jpg" alt="" draggable="false">
+            <div class="skill-key">V</div>
+            <div class="skill-cost" id="crew-order-tag">Приказ</div>
+            <div class="skill-cd" id="cd-crew-order"></div>
+          </div>
+        </div>
+        <div class="xp-row" title="Опыт до следующего уровня">
+          <span class="xp-level" id="xp-level">Ур. 1</span>
+          <div class="xp-bar-wrap"><div class="xp-bar-fill" id="xp-bar-fill"></div></div>
+          <span id="xp-bar-text">0 / 100</span>
+        </div>
+      </div>
+
+      <!-- Right: Streamlined Controls + Energy Orb -->
+      <div class="orb-wrapper right-orb">
+        <div class="hud-clean-btns">
+          <button class="hud-btn cmd-main-btn" id="btn-command" title="Командный центр [Tab]">
+            <img src="assets/icons/hud_command.jpg" alt="" draggable="false">
+            <span class="hotkey-tag">Tab</span>
+            <span class="badge-dot hidden" id="cmd-badge-dot">!</span>
+          </button>
+          <button class="hud-btn" id="btn-build" title="Стройка [B]">
+            <img src="assets/icons/hud_build.jpg" alt="" draggable="false">
+            <span class="hotkey-tag">B</span>
+          </button>
+        </div>
+        <div class="orb mp-orb" id="mp-orb" title="Энергия">
+          <div class="orb-glass">
+            <div class="orb-liquid mp-liquid" id="mp-orb-fill"></div>
+            <div class="orb-gloss"></div>
+          </div>
+          <div class="orb-text" id="mp-orb-text"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- UNIFIED COMMAND CENTER MODAL (Tab / I / P / U — 4 Clean Tabs!) -->
+    <div id="command-modal" class="modal-overlay hidden">
+      <div class="gothic-panel command-panel">
+        <div class="cmd-head">
+          <div class="cmd-tabs" id="cmd-tabs">
+            <button class="cmd-tab active" data-tab="gear"><img src="assets/icons/hud_command.jpg" alt="">Вещи<span class="inline-badge hidden" id="tab-badge-gear">▲</span></button>
+            <button class="cmd-tab" data-tab="tank"><img src="assets/icons/ui_repair.jpg" alt="">Танк<span class="inline-badge hidden" id="tab-badge-tank">▲</span></button>
+            <button class="cmd-tab" data-tab="skills"><img src="assets/icons/hud_skills.jpg" alt="">Умения<span class="inline-badge hidden" id="tab-badge-skills">▲</span></button>
+            <button class="cmd-tab" data-tab="crew"><img src="assets/icons/crew_commander.jpg" alt="">Экипаж<span class="inline-badge hidden" id="tab-badge-crew">▲</span></button>
+          </div>
+          <div class="cmd-gold" title="Золото"><span id="inv-gold-val">0</span> ●</div>
+          <button class="close-btn" id="close-command" aria-label="Закрыть">✕</button>
+        </div>
+
+        <!-- TAB 1: THE WORN ITEMS AROUND THE TANK, THE BAG, ONE CHOSEN ITEM IN FULL -->
+        <div id="cmd-pane-gear" class="cmd-pane">
+          <div class="gear-tank">
+            <div class="gear-hero" id="gear-hero"></div>
+            <button class="cmd-door hidden" id="btn-open-cube"><img src="assets/icons/ui_cube.jpg" alt="">Куб</button>
+            <div id="equip-slots">
+              <button class="equip-slot" data-slot="cannon"><span class="gear-tile"></span>Пушка</button>
+              <button class="equip-slot" data-slot="hull"><span class="gear-tile"></span>Броня</button>
+              <button class="equip-slot" data-slot="tracks"><span class="gear-tile"></span>Траки</button>
+              <button class="equip-slot" data-slot="relic"><span class="gear-tile"></span>Реликвия</button>
+            </div>
+            <div id="active-sets-bar" class="active-sets-bar hidden"></div>
+          </div>
+          <div class="gear-side">
+            <div class="bag-grid" id="bag-grid"></div>
+            <div class="bag-actions">
+              <button class="menu-big" id="btn-equip-best" data-advice="equip">Надеть лучшее</button>
+              <button class="menu-big" id="btn-salvage-junk">Продать слабое</button>
+            </div>
+            <div class="gear-pick" id="gear-pick"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: ACTIVE SKILLS ARMORY (Progressive Unlock, Swap & Rank 1..5 Upgrades!) -->
+        <div id="cmd-pane-skills" class="cmd-pane hidden">
+          <div class="skill-places" id="skill-places"></div>
+          <div class="skill-side">
+            <div class="skill-tiles" id="skill-tiles"></div>
+            <div class="gear-pick" id="skill-pick"></div>
+          </div>
+        </div>
+
+        <!-- TAB 3: CLEAN 4-SECTION HUB — CUBE / BASE / VAULT / CODEX (Zero Clutter!) -->
+        <div id="cmd-pane-cube" class="cmd-pane hidden">
+          <div class="gear-tank">
+            <button class="cmd-door" id="btn-close-cube"><img src="assets/icons/hud_command.jpg" alt="">Вещи</button>
+            <div class="cube-stage">
+              <button class="cube-in" data-cube="0" aria-label="Первая вещь"></button>
+              <img class="cube-art" src="assets/icons/ui_cube.jpg" alt="">
+              <button class="cube-in" data-cube="1" aria-label="Вторая вещь"></button>
+              <div class="cube-out" id="cube-out"></div>
+            </div>
+          </div>
+          <div class="gear-side">
+            <div class="bag-grid" id="cube-bag"></div>
+            <div class="cube-recipes" id="cube-recipes"></div>
+            <div class="bag-actions">
+              <button class="menu-big" id="btn-cube-clear">Сбросить</button>
+              <button class="menu-big" id="btn-cube-recipes">Рецепты</button>
+            </div>
+            <div class="gear-pick" id="cube-pick"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: TANK: UPGRADES, STATS AND THE PASSIVE TREE -->
+        <div id="cmd-pane-tank" class="cmd-pane hidden">
+          <div class="tank-ups" id="tank-upgrade-grid"></div>
+          <div class="tank-side">
+            <div class="tank-top" id="tank-top">
+              <span class="tank-points" id="tree-points-badge"></span>
+              <div class="trophy-strip" id="trophy-strip"></div>
+              <button class="menu-big" id="btn-respec-tree"></button>
+            </div>
+            <div class="tank-roads" id="tank-roads"></div>
+            <div class="tank-look" id="tank-look"></div>
+            <div class="gear-pick" id="tank-pick"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: CREW & PERKS -->
+        <div id="cmd-pane-crew" class="cmd-pane hidden">
+          <div class="crew-row" id="crew-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- THE FORGE BETWEEN THE FLOORS: two repairs, the goods, one chosen thing, the way on -->
+    <div id="forge-modal" class="modal-overlay hidden">
+      <div class="gothic-panel command-panel">
+        <div class="cmd-head">
+          <div class="cmd-tabs" id="forge-tabs">
+            <button class="cmd-tab" data-forge="shop"><img src="assets/icons/hud_forge.jpg" alt="">Кузница</button>
+            <button class="cmd-tab" data-forge="raise"><img src="assets/icons/ui_repair.jpg" alt="">Усилить</button>
+          </div>
+          <div class="cmd-gold" title="Золото"><span id="forge-gold-val">0</span> ●</div>
+        </div>
+        <div class="forge-stop">
+          <div class="forge-fix" id="forge-fix"></div>
+          <div class="forge-goods" id="forge-goods"></div>
+          <div class="gear-pick" id="forge-pick"></div>
+          <button class="menu-big" id="btn-forge-next">Дальше</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level-Up 3-Card Choice Modal -->
+    <div id="levelup-modal" class="modal-overlay pick-modal hidden">
+      <div class="route-window pick-window">
+        <div class="route-head"><h2>Уровень <span id="levelup-num">2</span></h2><span>Выберите усиление</span></div>
+        <div class="pick-cards" id="levelup-cards"></div>
+      </div>
+    </div>
+
+    <!-- A fallen boss leaves one trophy of three -->
+    <div id="trophy-modal" class="modal-overlay pick-modal hidden">
+      <div class="route-window pick-window">
+        <div class="route-head"><h2>Трофей босса</h2><span>Один до конца похода</span></div>
+        <div class="pick-cards" id="trophy-cards"></div>
+        <div class="pick-foot"><button class="gothic-btn" id="btn-trophy-refuse"></button></div>
+      </div>
+    </div>
+
+    <!-- Post-Boss Rift Portal Choice Modal + 2-3 Floor Campaign Route Preview! -->
+    <div id="rift-modal" class="modal-overlay hidden">
+      <div class="route-window">
+        <div class="route-head"><h2 id="rift-next-floor">Этаж 2</h2><span id="rift-sub">Выберите путь</span></div>
+        <div class="route-cards" id="rift-cards"></div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay (Esc) -->
+    <div id="pause-modal" class="modal-overlay hidden">
+      <div class="pause-window">
+        <div class="route-head"><h2>Пауза</h2><span id="pause-run"></span></div>
+        <div class="pause-actions">
+          <button class="gothic-btn primary-btn" id="btn-resume-game">Продолжить</button>
+          <button class="gothic-btn" id="btn-pause-settings">Настройки</button>
+          <button class="gothic-btn" id="btn-save-menu">В меню, поход сохранится</button>
+          <button class="gothic-btn" id="btn-pause-restart">Начать заново</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Tooltip -->
+    <div id="item-tooltip" class="hidden"></div>
+
+    <!-- Start / Title Screen with Custom Forged Gothic Logo & Meta-Progression! -->
+    <div id="title-screen" class="screen-overlay" data-step="main">
+      <!-- The painted world behind the menu stands still; only its fires and the sparks live -->
+      <div class="menu-scene" aria-hidden="true">
+        <div class="menu-scene-art"><div class="scene-light lamps"></div><div class="scene-light far"></div><div class="scene-light boss"></div></div>
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <div class="title-card wide-title-card">
+        <!-- Step 1: what to do now -->
+        <div class="menu-step menu-full" id="menu-main">
+          <div class="game-logo-lockup">
+            <img class="logo-eagle-bg" src="assets/icons/crest.png" alt="" draggable="false">
+            <img class="game-logo-img" src="assets/icons/logo.png" alt="IRON SANCTUARY" draggable="false">
+          </div>
+          <div class="menu-goal" id="menu-goal">Берегите Железного Орла и пройдите 10 этажей</div>
+          <div class="menu-bar" id="menu-bar">
+            <div class="menu-tiles" id="menu-more">
+              <button class="gothic-btn menu-tile" id="btn-daily-run"><img src="assets/icons/ui_rift.jpg" alt="">Поход дня</button>
+              <button class="gothic-btn menu-tile" id="btn-contracts"><img src="assets/icons/hud_command.jpg" alt="">Контракты</button>
+              <button class="gothic-btn menu-tile" id="btn-home"><img src="assets/icons/base_walls.jpg" alt="">База</button>
+              <button class="gothic-btn menu-tile" id="btn-bestiary"><img src="assets/icons/ui_skull.jpg" alt="">Бестиарий</button>
+            </div>
+            <button class="gothic-btn primary-btn menu-big hidden" id="btn-resume-saved">Продолжить</button>
+            <button class="gothic-btn primary-btn menu-big" id="btn-start-game">В бой</button>
+          </div>
+        </div>
+
+        <!-- Step 2: the tank -->
+        <div class="menu-step menu-full hidden" id="menu-tank">
+          <div class="tank-show">
+            <div class="tank-stage" id="tank-stage"></div>
+            <div class="tank-about">
+              <div class="tank-head" id="tank-head"></div>
+              <div class="tank-pair">
+                <div class="tank-block tank-guns-block">
+                  <div class="tank-label">Свои пушки бьют сильнее</div>
+                  <div class="tank-guns" id="tank-guns"></div>
+                </div>
+                <div class="tank-block tank-kit-block hidden" id="kit-block">
+                  <div class="tank-label">Набор для старта</div>
+                  <div class="kit-row" id="kit-row"></div>
+                </div>
+              </div>
+              <div class="tank-block">
+                <div class="tank-label" id="paint-note" aria-live="polite"></div>
+                <div class="paint-row" id="paint-row"></div>
+              </div>
+            </div>
+          </div>
+          <div class="class-grid" id="class-grid"></div>
+          <div class="menu-actions">
+            <button class="gothic-btn menu-big" id="btn-tank-back">Назад</button>
+            <button class="gothic-btn primary-btn menu-big" id="btn-tank-next">Далее</button>
+          </div>
+        </div>
+
+        <!-- Step 3: the difficulty -->
+        <div class="menu-step menu-full hidden" id="menu-home">
+          <div class="menu-head"><h2 class="menu-title">База</h2></div>
+          <div class="home-base" id="home-base"></div>
+          <div class="home-vault" id="home-vault"></div>
+          <div class="menu-actions">
+            <button class="gothic-btn menu-big" id="btn-home-back">Назад</button>
+            <button class="gothic-btn primary-btn menu-big" id="btn-home-next">В бой</button>
+          </div>
+        </div>
+
+        <div class="menu-step menu-full hidden" id="menu-contracts">
+          <div class="menu-head"><h2 class="menu-title">Контракты</h2><b class="deal-count" id="deal-count"></b></div>
+          <div class="deal-grid" id="deal-grid"></div>
+          <div class="deal-card" id="deal-card" aria-live="polite"></div>
+          <div class="menu-actions">
+            <button class="gothic-btn menu-big" id="btn-contracts-back">Назад</button>
+            <button class="gothic-btn primary-btn menu-big" id="btn-contracts-next">В бой</button>
+          </div>
+        </div>
+
+        <div class="menu-step menu-full hidden" id="menu-bestiary">
+          <div class="menu-head"><h2 class="menu-title">Бестиарий</h2><div class="foe-tabs" id="foe-tabs"></div></div>
+          <div class="deal-grid foe-grid" id="foe-grid"></div>
+          <div class="deal-card" id="foe-card" aria-live="polite"></div>
+          <div class="menu-actions">
+            <button class="gothic-btn menu-big" id="btn-bestiary-back">Назад</button>
+            <button class="gothic-btn primary-btn menu-big" id="btn-bestiary-next">В бой</button>
+          </div>
+        </div>
+
+        <div class="menu-step menu-full hidden" id="menu-difficulty">
+          <div class="menu-head">
+            <h2 class="menu-title">Сложность</h2>
+            <div class="menu-warning hidden" id="menu-warning">Сохранённый поход пропадёт</div>
+          </div>
+          <div class="diff-row" id="diff-row"></div>
+          <div class="asc-ctrl hidden" id="asc-ctrl">
+            <button class="gothic-btn menu-big" id="btn-asc-prev" aria-label="Ступень ниже">◀</button>
+            <div class="asc-text"><div class="asc-label" id="asc-label"></div><div class="asc-desc" id="asc-desc"></div></div>
+            <button class="gothic-btn menu-big" id="btn-asc-next" aria-label="Ступень выше">▶</button>
+          </div>
+          <div class="menu-actions">
+            <button class="gothic-btn menu-big" id="btn-diff-back">Назад</button>
+            <button class="gothic-btn primary-btn menu-big" id="btn-to-battle">В бой</button>
+          </div>
+        </div>
+
+        <!-- Over the first two steps; the settings only on the first -->
+        <div class="menu-corner">
+          <span class="menu-glory" id="menu-glory" title="Слава"><img src="assets/icons/ui_glory.png" alt="Слава"><b id="meta-glory-val">0</b></span>
+          <button class="gothic-btn menu-gear" id="btn-settings" aria-label="Настройки" title="Настройки">
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width=".8" stroke-linejoin="round"><path d="M10.3 4.5L10.5 1.7L13.5 1.7L13.7 4.5L16.1 5.5L18.2 3.6L20.4 5.8L18.5 7.9L19.5 10.3L22.3 10.5L22.3 13.5L19.5 13.7L18.5 16.1L20.4 18.2L18.2 20.4L16.1 18.5L13.7 19.5L13.5 22.3L10.5 22.3L10.3 19.5L7.9 18.5L5.8 20.4L3.6 18.2L5.5 16.1L4.5 13.7L1.7 13.5L1.7 10.5L4.5 10.3L5.5 7.9L3.6 5.8L5.8 3.6L7.9 5.5zM12 8.4a3.6 3.6 0 1 0 0 7.2a3.6 3.6 0 1 0 0-7.2z"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings: from the menu and from the pause -->
+    <div id="settings-screen" class="screen-overlay hidden">
+      <div class="menu-full">
+        <div class="menu-head"><h2 class="menu-title">Настройки</h2></div>
+        <div class="set-grid">
+          <div class="set-row"><label for="set-volume">Громкость<kbd class="keys-only">M</kbd></label><input type="range" id="set-volume" min="0" max="10"><button class="set-mute" id="btn-mute"></button></div>
+          <div class="set-row"><label for="set-music">Музыка<kbd class="keys-only">N</kbd></label><input type="range" id="set-music" min="0" max="10"><button class="set-mute" id="btn-mute-music"></button></div>
+          <button class="set-row" id="set-autofire" role="switch"><span>Автоогонь<kbd class="keys-only">T</kbd></span><i></i></button>
+          <button class="set-row" id="set-equip" role="switch"><span>Надевать лучшее сразу</span><i></i></button>
+          <button class="set-row" id="set-shake" role="switch"><span>Дрожание экрана</span><i></i></button>
+          <button class="set-row" id="set-fullscreen" role="switch"><span>Полный экран</span><i></i></button>
+        </div>
+        <div class="set-drive">
+          <div class="set-keys keys-only">
+            <div><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>Ехать</div>
+            <div><span><kbd>Мышь</kbd></span>Целиться</div>
+            <div><span><kbd>Пробел</kbd></span>Таран</div>
+            <div><span><kbd>ПКМ</kbd><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd></span>Умения</div>
+            <div><span><kbd>F</kbd></span>Ремкомплект</div>
+            <div><span><kbd>Z</kbd></span>Надеть находку</div>
+            <div><span><kbd>X</kbd></span>Продать находку</div>
+            <div><span><kbd>Tab</kbd></span>Командный центр</div>
+            <div><span><kbd>B</kbd></span>Стройка</div>
+            <div><span><kbd>V</kbd></span>Приказ экипажу</div>
+          </div>
+          <div class="set-hands touch-only">
+            <div><svg aria-hidden="true" viewBox="0 0 110 110" fill="none" stroke="currentColor" stroke-width="4"><circle cx="55" cy="55" r="48" stroke="#7d6039"/><circle cx="55" cy="55" r="17" fill="currentColor"/><path d="M55 18v12M55 80v12M18 55h12M80 55h12"/></svg><span><b>Левый палец</b>Ехать</span></div>
+            <div><svg aria-hidden="true" viewBox="0 0 110 110" fill="none" stroke="currentColor" stroke-width="4"><circle cx="55" cy="55" r="48" stroke="#7d6039"/><circle cx="55" cy="55" r="20"/><path d="M55 20v22M55 68v22M20 55h22M68 55h22"/></svg><span><b>Правый палец</b>Целиться самому</span></div>
+          </div>
+        </div>
+        <div class="menu-actions">
+          <button class="gothic-btn menu-big" id="btn-settings-close">Назад</button>
+          <button class="gothic-btn primary-btn menu-big" id="btn-settings-next">В бой</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- The end of a run: the painted scene, what came closer, what the run gave, where to go -->
+    <div id="victory-modal" class="screen-overlay end-screen won hidden">
+      <div class="menu-full">
+        <div class="end-head"><h1 class="end-title">Цитадель выстояла</h1><div class="end-sub" id="vic-subtitle"></div></div>
+        <div class="end-panels"><div class="deal-card end-next" id="vic-next"></div><div class="end-facts" id="vic-stats"></div></div>
+        <div class="menu-actions" id="vic-actions">
+          <button class="gothic-btn menu-big" id="btn-victory-finish">Закончить</button>
+          <button class="gothic-btn primary-btn menu-big" id="btn-victory-circle">Новый круг<small>Враги сильнее, без трофеев</small></button>
+          <button class="gothic-btn menu-big" id="btn-victory-abyss">В Бездну<small>Этажи без конца</small></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="gameover-screen" class="screen-overlay end-screen hidden">
+      <div class="menu-full">
+        <div class="end-head"><h1 class="end-title">Святилище пало</h1><div class="end-sub" id="go-reason"></div></div>
+        <div class="end-panels"><div class="deal-card end-next" id="go-next"></div><div class="end-facts" id="go-stats"></div></div>
+        <div class="menu-actions">
+          <button class="gothic-btn menu-big" id="btn-go-menu">Сменить танк</button>
+          <button class="gothic-btn primary-btn menu-big" id="btn-restart-game"><span>Ещё раз<kbd class="keys-only">Enter</kbd></span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Scripts -->
+  <script src="js/constants.js"></script>
+  <script src="js/tree.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/loot.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/contracts.js"></script>
+  <script src="js/lessons.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/touch.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

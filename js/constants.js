@@ -1,0 +1,2037 @@
+window.IronSanctuary = window.IronSanctuary || {};
+
+(function (IS) {
+  IS.TILE_SIZE = 38;
+  IS.MAP_COLS = 44;
+  IS.MAP_ROWS = 34;
+
+  IS.TILES = {
+    FLOOR: 0,
+    BRICK: 1,
+    STEEL: 2,
+    LAVA: 3,
+    BUSH: 4,
+    PORTAL: 5,
+    ANVIL: 6, // only in saves made before the forge went between the floors
+    ICE: 7,
+    HOT: 8
+  };
+
+  IS.RARITIES = {
+    common: {
+      id: 'common',
+      label: 'Обычный',
+      color: '#d6d6d6',
+      beamColor: 'rgba(220, 220, 220, 0.35)',
+      affixCount: [0, 1],
+      powerMult: 1.0,
+      valueMult: 1.0
+    },
+    magic: {
+      id: 'magic',
+      label: 'Магический',
+      color: '#5aa9ff',
+      beamColor: 'rgba(85, 165, 255, 0.55)',
+      affixCount: [1, 2],
+      powerMult: 1.22,
+      valueMult: 1.7
+    },
+    rare: {
+      id: 'rare',
+      label: 'Редкий',
+      color: '#ffd54f',
+      beamColor: 'rgba(255, 213, 79, 0.7)',
+      affixCount: [3, 4],
+      powerMult: 1.46,
+      valueMult: 3.1
+    },
+    unique: {
+      id: 'unique',
+      label: 'Уникальный',
+      color: '#ff8c24',
+      beamColor: 'rgba(255, 140, 36, 0.95)',
+      affixCount: [3, 4],
+      powerMult: 1.72,
+      valueMult: 6.0
+    },
+    mythic: {
+      id: 'mythic',
+      label: 'Мифический',
+      color: '#ff52e5',
+      beamColor: 'rgba(255, 82, 229, 0.98)',
+      affixCount: [4, 5],
+      powerMult: 2.18,
+      valueMult: 11.0
+    }
+  };
+
+  IS.SLOTS = {
+    cannon: { id: 'cannon', label: 'Пушка', icon: '🔫' },
+    hull:   { id: 'hull',   label: 'Броня', icon: '🛡️' },
+    tracks: { id: 'tracks', label: 'Траки', icon: '⚙️' },
+    relic:  { id: 'relic',  label: 'Реликвия', icon: '💎' }
+  };
+
+  IS.FLOOR_THEMES = [
+    {
+      id: 'catacombs',
+      name: 'Катакомбы Стали',
+      roman: 'I',
+      layout: 'catacombs',
+      shortDesc: 'Классические каменные залы и стальные бастионы.',
+      floorA: '#1d191b',
+      floorB: '#252023',
+      brickA: '#8c3a2b',
+      brickB: '#63251b',
+      steelA: '#3d4552',
+      steelB: '#5c6778',
+      bushB: '#275938',
+      hazardBase: '#3a0c08',
+      hazardMid: [195, 62, 16],
+      hazardSpark: '#ffd04d',
+      torchColor: '#ff9436',
+      bossId: 'crusher'
+    },
+    {
+      id: 'lava_bridges',
+      name: 'Кузня Багрового Пламени',
+      roman: 'II',
+      layout: 'lava_bridges',
+      shortDesc: 'Река лавы, 3 узких моста и периодические приливы магмы.',
+      floorA: '#261412',
+      floorB: '#301916',
+      brickA: '#b84b1f',
+      brickB: '#852e12',
+      steelA: '#4a3630',
+      steelB: '#7a584a',
+      bushB: '#5e321a',
+      hazardBase: '#4d0e04',
+      hazardMid: [225, 78, 12],
+      hazardSpark: '#ffe46b',
+      torchColor: '#ff6e1f',
+      bossId: 'moloch'
+    },
+    {
+      id: 'frost_ring',
+      name: 'Ледяной Склеп Забвения',
+      roman: 'III',
+      layout: 'frost_ring',
+      shortDesc: 'Скользкое ледяное кольцо и бури, замораживающие пол.',
+      floorA: '#132133',
+      floorB: '#1a2d45',
+      brickA: '#3c85b8',
+      brickB: '#27608a',
+      steelA: '#395570',
+      steelB: '#6d9ec7',
+      bushB: '#2d7085',
+      hazardBase: '#071b30',
+      hazardMid: [28, 118, 185],
+      hazardSpark: '#bdf2ff',
+      torchColor: '#6be5ff',
+      bossId: 'leviathan'
+    },
+    {
+      id: 'toxic_ruins',
+      name: 'Чумные Топи Бездны',
+      roman: 'IV',
+      layout: 'toxic_ruins',
+      shortDesc: 'Кислотные озёра, заросшие руины и живые засады.',
+      floorA: '#132118',
+      floorB: '#1b2e22',
+      brickA: '#4b7a3f',
+      brickB: '#325429',
+      steelA: '#34473c',
+      steelB: '#577562',
+      bushB: '#337d3b',
+      hazardBase: '#0c2b10',
+      hazardMid: [66, 185, 42],
+      hazardSpark: '#d4ff66',
+      torchColor: '#8cff47',
+      bossId: 'behemoth'
+    },
+    {
+      id: 'obsidian_citadel',
+      name: 'Трон Пепла и Железа',
+      roman: 'V',
+      layout: 'obsidian_arena',
+      shortDesc: 'Обсидиановый колизей, стальные монолиты и огненные рвы.',
+      floorA: '#1c1026',
+      floorB: '#261636',
+      brickA: '#8c2356',
+      brickB: '#5c1438',
+      steelA: '#452b4f',
+      steelB: '#7a4a8c',
+      bushB: '#57225e',
+      hazardBase: '#2e061f',
+      hazardMid: [195, 24, 96],
+      hazardSpark: '#ff85c2',
+      torchColor: '#d95cff',
+      bossId: 'iron_lord'
+    },
+    {
+      id: 'sunken_crypt',
+      name: 'Затонувшая Усыпальница',
+      roman: 'VI',
+      layout: 'sunken_crypt',
+      shortDesc: 'Глубокие водные каналы, дамбы и прорывающиеся гейзеры.',
+      floorA: '#102024',
+      floorB: '#162b30',
+      brickA: '#33736b',
+      brickB: '#214d48',
+      steelA: '#2d4b52',
+      steelB: '#56858f',
+      bushB: '#246b60',
+      hazardBase: '#051f26',
+      hazardMid: [22, 148, 166],
+      hazardSpark: '#8cf9ff',
+      torchColor: '#4fe6d8',
+      bossId: 'drowned_admiral'
+    },
+    {
+      id: 'ash_desert',
+      name: 'Пепельная Цитадель Дюн',
+      roman: 'VII',
+      layout: 'ash_desert',
+      shortDesc: 'Открытый амфитеатр дюн, смоляные ямы и пепельные бури.',
+      floorA: '#261d14',
+      floorB: '#33271a',
+      brickA: '#b8823c',
+      brickB: '#855a24',
+      steelA: '#5c4a32',
+      steelB: '#94784d',
+      bushB: '#6e5a2b',
+      hazardBase: '#3b1e08',
+      hazardMid: [214, 118, 28],
+      hazardSpark: '#ffe184',
+      torchColor: '#ffc44d',
+      bossId: 'dune_scorpion'
+    },
+    {
+      id: 'storm_spire',
+      name: 'Шпиль Грозовой Инквизиции',
+      roman: 'VIII',
+      layout: 'storm_spire',
+      shortDesc: 'Грозовые генераторы, тесла-пилоны и удары молний с неба.',
+      floorA: '#141529',
+      floorB: '#1c1e38',
+      brickA: '#544a94',
+      brickB: '#373066',
+      steelA: '#3a4263',
+      steelB: '#6f7eb3',
+      bushB: '#393680',
+      hazardBase: '#12082e',
+      hazardMid: [112, 72, 224],
+      hazardSpark: '#c9a6ff',
+      torchColor: '#78b8ff',
+      bossId: 'archon_tesla'
+    },
+    {
+      id: 'blood_cathedral',
+      name: 'Багровый Собор Костей',
+      roman: 'IX',
+      layout: 'blood_cathedral',
+      shortDesc: 'Колоннады собора, каналы крови и алые ритуальные вспышки.',
+      floorA: '#211116',
+      floorB: '#2b161d',
+      brickA: '#992638',
+      brickB: '#661724',
+      steelA: '#544147',
+      steelB: '#8f727b',
+      bushB: '#612136',
+      hazardBase: '#33050d',
+      hazardMid: [198, 22, 52],
+      hazardSpark: '#ff7890',
+      torchColor: '#ff4262',
+      bossId: 'crimson_cardinal'
+    },
+    {
+      id: 'clockwork_vault',
+      name: 'Механический Свод Шестерён',
+      roman: 'X',
+      layout: 'clockwork_vault',
+      shortDesc: 'Залы-шестерни, масляные конвейеры и паровые выбросы.',
+      floorA: '#1c1916',
+      floorB: '#26221d',
+      brickA: '#9e6233',
+      brickB: '#6e411f',
+      steelA: '#4d4638',
+      steelB: '#877a5e',
+      bushB: '#475737',
+      hazardBase: '#2e1a05',
+      hazardMid: [212, 138, 32],
+      hazardSpark: '#ffe07d',
+      torchColor: '#ffad42',
+      bossId: 'gear_juggernaut'
+    }
+  ];
+
+  // Staged Progression Unlocks — systems open floor-by-floor and stay unlocked permanently in meta!
+  IS.SYSTEM_UNLOCKS = {
+    gear:   { id: 'gear',   name: 'Снаряжение',       hotkey: 'I', starter: true, reqText: 'Доступно сразу' },
+    tank:   { id: 'tank',   name: 'Ангар танка',      hotkey: 'U', starter: true, reqText: 'Доступно сразу' },
+    skills: { id: 'skills', name: 'Арсенал Умений',   hotkey: 'K', reqFloor: 2, reqText: 'Этаж 2' },
+    crew:   { id: 'crew',   name: 'Экипаж танка',     hotkey: 'Tab', reqFloor: 2, reqText: 'Этаж 2' },
+    tree:   { id: 'tree',   name: 'Ветки танка',  hotkey: 'P', reqFloor: 3, reqText: 'Этаж 3' },
+    cube:   { id: 'cube',   name: 'Куб, Сейф и База', hotkey: 'C', reqFloor: 4, reqBosses: 3, reqText: 'Этаж 4 или 3 босса' }
+  };
+
+  IS.ACTIVE_SLOTS = [
+    { idx: 0, keyLabel: 'ПКМ', altKey: '1', unlockLevel: 1 },
+    { idx: 1, keyLabel: 'Q',   altKey: '2', unlockLevel: 2 },
+    { idx: 2, keyLabel: 'E',   altKey: '3', unlockLevel: 4 },
+    { idx: 3, keyLabel: 'R',   altKey: '4', unlockLevel: 6 }
+  ];
+
+  IS.CUSTOMIZABLE_SKILLS = ['fan', 'shield', 'mortar', 'nova', 'turret', 'overcharge'];
+
+  IS.SKILLS = {
+    dash: {
+      id: 'dash',
+      name: 'Стальной таран',
+      key: 'SPC',
+      cost: 18,
+      cooldown: 4.2,
+      unlockLevel: 1,
+      maxRank: 5,
+      upgradeBaseCost: 55,
+      color: '#ffd85e',
+      desc: 'Рывок: танк неуязвим, ломает кирпич и оглушает врагов',
+      rankDesc: 'Улучшение: таран сильнее и готов раньше'
+    },
+    fan: {
+      id: 'fan',
+      name: 'Веерный залп',
+      short: 'веерный залп',
+      key: 'ПКМ',
+      cost: 22,
+      cooldown: 3.4,
+      unlockLevel: 1,
+      maxRank: 5,
+      upgradeBaseCost: 60,
+      color: '#ff9c38',
+      desc: 'Веер снарядов поджигает врагов и ломает кирпич',
+      rankDesc: 'Улучшение: снарядов больше, и они сильнее'
+    },
+    shield: {
+      id: 'shield',
+      name: 'Энергощит Эгиды',
+      short: 'щит',
+      key: 'Q',
+      cost: 28,
+      cooldown: 9.5,
+      duration: 4.5,
+      unlockLevel: 1,
+      maxRank: 5,
+      upgradeBaseCost: 60,
+      color: '#6ec2ff',
+      desc: 'Купол поглощает урон и отражает снаряды',
+      rankDesc: 'Улучшение: купол крепче и держится дольше'
+    },
+    mortar: {
+      id: 'mortar',
+      name: 'Мортира Ада',
+      short: 'мортира',
+      key: 'E',
+      cost: 42,
+      cooldown: 10.5,
+      unlockLevel: 2,
+      maxRank: 5,
+      upgradeBaseCost: 70,
+      color: '#ff6e26',
+      desc: 'Удар по точке прицела. Оглушает и ломает сталь',
+      rankDesc: 'Улучшение: взрывы сильнее и шире'
+    },
+    nova: {
+      id: 'nova',
+      name: 'Ледяная Нова',
+      short: 'нова',
+      key: 'R',
+      cost: 28,
+      cooldown: 8.5,
+      unlockLevel: 3,
+      maxRank: 5,
+      upgradeBaseCost: 70,
+      color: '#80f4ff',
+      desc: 'Замораживает врагов вокруг. По замороженным взрывы сильнее',
+      rankDesc: 'Улучшение: бьёт дальше, замораживает дольше'
+    },
+    turret: {
+      id: 'turret',
+      name: 'Авто-турель',
+      short: 'турель',
+      key: 'E',
+      cost: 36,
+      cooldown: 12.5,
+      unlockLevel: 4,
+      maxRank: 5,
+      upgradeBaseCost: 80,
+      color: '#ffd85e',
+      desc: 'Ставит турель, она сама стреляет по врагам',
+      rankDesc: 'Улучшение: турель сильнее и стоит дольше'
+    },
+    overcharge: {
+      id: 'overcharge',
+      name: 'Перегрузка Бездны',
+      short: 'перегрузка',
+      key: 'R',
+      cost: 40,
+      cooldown: 15.0,
+      duration: 5.0,
+      unlockLevel: 5,
+      maxRank: 5,
+      upgradeBaseCost: 85,
+      color: '#b882ff',
+      desc: 'Молния бьёт врагов рядом, танк ненадолго быстрее',
+      rankDesc: 'Улучшение: молния сильнее, ускорение дольше'
+    }
+  };
+
+  // What an enemy asks from the player (specs/readable-fights/). Colour and shape say the same.
+  // No list explains them in the game: a hint names each enemy when it is first met, the
+  // bestiary in the main menu tells the rest (js/lessons.js).
+  // None of the colours is the green of the player or the gold of the goal. Each is light enough
+  // (luminance 0.4) that it or the black line around it has a contrast of 3:1 on any floor.
+  IS.ROLES = {
+    assault: { color: '#ff8878', glyph: 'M12 2l11 20H1z' },
+    blast: { color: '#ffa632', glyph: 'M12 0l3 6.800L22 4l-2.600 7L24 14.500l-6.500 1.400L18 24l-6-4.500L6 24l.5-8.100L0 14.500 4.600 11 2 4l7 2.800z' },
+    ranged: { color: '#f2f5fa', glyph: 'M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24zM12 4.500a7.500 7.500 0 1 1 0 15 7.500 7.500 0 0 1 0-15zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z' },
+    element: { color: '#ff86de', glyph: 'M12 0c4 6.500 8.500 10 8.500 15.300a8.500 8.500 0 0 1-17 0C3.500 10 8 6.500 12 0z' },
+    support: { color: '#4fe0ff', glyph: 'M8 0h8v8h8v8h-8v8H8v-8H0V8h8z' }
+  };
+  // Attacks with a warning (specs/readable-fights/, scenario 4). Seconds, px, share of the damage.
+  // They replace ordinary shots: the damage to a tank that stands still stays within 10%.
+  // lock: the line of the sniper stands still for so long. lesson: opens with the learning plan.
+  IS.STRIKES = {
+    sniper: { warn: 0.9, lock: 0.55, speed: 1.6 },
+    scout: { warn: 0.6, act: 0.6, rest: 1.1, cd: 6.5, near: 80, reach: 230, speed: 430, hit: 0.8, lesson: 'charge' },
+    heavy: { warn: 1, rest: 1, cd: 9, reach: 120, radius: 135, hit: 1.2 }
+  };
+  IS.SIGNS = { own: '#57ff8a', danger: '#ff3b30', boss: '#ff8878' };
+
+  IS.ENEMY_TYPES = {
+    scout: {
+      id: 'scout',
+      role: 'assault',
+      name: 'Гончая Бездны',
+      color: '#a34a2f',
+      trim: '#e08955',
+      radius: 13,
+      hp: 46,
+      speed: 118,
+      damage: 11,
+      fireRate: 1.35,
+      projSpeed: 310,
+      range: 280,
+      xp: 18,
+      gold: [6, 13],
+      weight: 35
+    },
+    soldier: {
+      id: 'soldier',
+      role: 'assault',
+      name: 'Железный Легионер',
+      color: '#6b4752',
+      trim: '#c98899',
+      radius: 15,
+      hp: 82,
+      speed: 82,
+      damage: 17,
+      fireRate: 1.55,
+      projSpeed: 300,
+      range: 330,
+      xp: 26,
+      gold: [9, 18],
+      weight: 40
+    },
+    sniper: {
+      id: 'sniper',
+      role: 'ranged',
+      name: 'Егерь Рока',
+      color: '#3f5a75',
+      trim: '#7ec4ff',
+      radius: 14,
+      hp: 64,
+      speed: 90,
+      damage: 25,
+      fireRate: 2.1,
+      projSpeed: 470,
+      range: 460,
+      xp: 34,
+      gold: [12, 24],
+      weight: 18
+    },
+    heavy: {
+      id: 'heavy',
+      role: 'assault',
+      name: 'Джаггернаут',
+      color: '#52433a',
+      trim: '#d49a4a',
+      radius: 18,
+      hp: 175,
+      speed: 58,
+      damage: 28,
+      fireRate: 2.0,
+      projSpeed: 280,
+      range: 310,
+      brickPower: 2,
+      xp: 52,
+      gold: [18, 34],
+      weight: 16
+    },
+    mortar: {
+      id: 'mortar',
+      role: 'ranged',
+      name: 'Осадная Мортира',
+      color: '#5c2d3b',
+      trim: '#ff6659',
+      radius: 17,
+      hp: 115,
+      speed: 52,
+      damage: 34,
+      fireRate: 3.1,
+      projSpeed: 220,
+      range: 480,
+      isMortar: true,
+      xp: 48,
+      gold: [16, 30],
+      weight: 14
+    },
+    kamikaze: {
+      id: 'kamikaze',
+      role: 'blast',
+      name: 'Адский Брандер',
+      color: '#7a2018',
+      trim: '#ff4d2e',
+      radius: 13,
+      hp: 42,
+      speed: 144,
+      damage: 44,
+      fireRate: 9.0,
+      projSpeed: 260,
+      range: 46,
+      isKamikaze: true,
+      xp: 28,
+      gold: [10, 18],
+      weight: 16
+    },
+    flamer: {
+      id: 'flamer',
+      role: 'element',
+      name: 'Инфернальный Огнемётчик',
+      color: '#753318',
+      trim: '#ff8c2e',
+      radius: 16,
+      hp: 112,
+      speed: 78,
+      damage: 10,
+      fireRate: 0.34,
+      projSpeed: 290,
+      range: 205,
+      isFlamer: true,
+      xp: 38,
+      gold: [13, 24],
+      weight: 16
+    },
+    cryo: {
+      id: 'cryo',
+      role: 'element',
+      name: 'Крио-Страж',
+      color: '#235275',
+      trim: '#7ef5ff',
+      radius: 15,
+      hp: 96,
+      speed: 86,
+      damage: 18,
+      fireRate: 1.45,
+      projSpeed: 365,
+      range: 360,
+      isCryo: true,
+      xp: 38,
+      gold: [13, 25],
+      weight: 16
+    },
+    medic: {
+      id: 'medic',
+      role: 'support',
+      name: 'Техно-Жрец',
+      color: '#23543b',
+      trim: '#6eff96',
+      radius: 15,
+      hp: 95,
+      speed: 80,
+      damage: 14,
+      fireRate: 1.9,
+      projSpeed: 310,
+      range: 300,
+      isMedic: true,
+      xp: 44,
+      gold: [15, 28],
+      weight: 12
+    },
+    tesla: {
+      id: 'tesla',
+      role: 'element',
+      name: 'Тесла-Танк',
+      color: '#3c2966',
+      trim: '#b882ff',
+      radius: 16,
+      hp: 108,
+      speed: 84,
+      damage: 15,
+      fireRate: 1.75,
+      projSpeed: 385,
+      range: 340,
+      isTesla: true,
+      xp: 46,
+      gold: [16, 28],
+      weight: 14
+    },
+    shieldbearer: {
+      id: 'shieldbearer',
+      role: 'support',
+      name: 'Фаланга-Щитовик',
+      color: '#3a4654',
+      trim: '#73c2ff',
+      radius: 18,
+      hp: 160,
+      speed: 62,
+      damage: 21,
+      fireRate: 1.85,
+      projSpeed: 300,
+      range: 290,
+      hasFrontShield: true,
+      xp: 50,
+      gold: [18, 32],
+      weight: 14
+    },
+    sapper: {
+      id: 'sapper',
+      role: 'blast',
+      name: 'Сапёр Цитадели',
+      color: '#4f381c',
+      trim: '#ffcf38',
+      radius: 16,
+      hp: 125,
+      speed: 78,
+      damage: 24,
+      fireRate: 1.55,
+      projSpeed: 310,
+      range: 240,
+      isSapper: true,
+      xp: 48,
+      gold: [18, 34],
+      weight: 11
+    }
+  };
+
+  // 10 Ascension Difficulty Levels (unlocked after defeating Floor 5 Victory Boss!)
+  IS.ASCENSION_LEVELS = [
+    { level: 0,  name: 'Обычный поход',       gloryMult: 1.00, desc: 'Без усложнений.' },
+    { level: 1,  name: 'I · Закалённый Легион', gloryMult: 1.15, desc: 'Враги и боссы крепче.' },
+    { level: 2,  name: 'II · Огненная Дисциплина', gloryMult: 1.25, desc: 'Враги бьют сильнее.' },
+    { level: 3,  name: 'III · Скудный Ремонт', gloryMult: 1.35, desc: 'Ещё меньше ремкомплектов.' },
+    { level: 4,  name: 'IV · Сапёры Цитадели',  gloryMult: 1.45, desc: 'Сапёры ломают сталь уже с первого этажа.' },
+    { level: 5,  name: 'V · Элитный Штурм',     gloryMult: 1.60, desc: 'Элиты заметно больше.' },
+    { level: 6,  name: 'VI · Хрупкий Орёл',     gloryMult: 1.75, desc: 'Орёл слабее.' },
+    { level: 7,  name: 'VII · Бронебойные Боссы', gloryMult: 1.95, desc: 'Боссы быстрее и ломают сталь.' },
+    { level: 8,  name: 'VIII · Жадность Кузни', gloryMult: 2.15, desc: 'В кузнице всё дороже.' },
+    { level: 9,  name: 'IX · Ярость Авангарда', gloryMult: 2.35, desc: 'Враги быстрее и чаще стреляют.' },
+    { level: 10, name: 'X · Владыка Железа',    gloryMult: 2.75, desc: 'Рейды на Орла вдвое больше.' }
+  ];
+
+  // Multipliers over the base curve in EnemyTank. "Лёгкая" is that curve itself.
+  // pack: size of a room's pack; rooms fill up, so the real growth is smaller.
+  // elite: chance that an ordinary enemy of a pack is elite instead.
+  // "Вознесение" adds its steps on top of the rules of "Тяжёлая".
+  IS.DIFFICULTIES = [
+    // foe: whose picture stands on the card
+    { id: 'easy',   foe: 'scout', name: 'Лёгкая',  hp: 1,    bossHp: 1,    dmg: 1,   pack: 1,    elite: 0,    flask: 0,  glory: 1,
+      desc: 'Ошибки прощаются.' },
+    { id: 'normal', foe: 'soldier', name: 'Обычная', hp: 1.25, bossHp: 1.2,  dmg: 1.6, pack: 1.15, elite: 0.07, flask: 0,  glory: 1.25,
+      desc: 'Враги бьют больно.', reward: 'Славы больше.' },
+    { id: 'hard',   foe: 'heavy', name: 'Тяжёлая', hp: 1.5,  bossHp: 1.45, dmg: 2.3, pack: 1.3,  elite: 0.18, flask: -1, glory: 1.6,
+      desc: 'Много элиты, мало ремонта.', reward: 'Славы куда больше.' },
+    { id: 'ascension', name: 'Вознесение', desc: 'Победите на «Тяжёлой».' }
+  ];
+  IS.difficultyRules = function (id) {
+    var key = id === 'ascension' ? 'hard' : id;
+    return IS.DIFFICULTIES.find(function (d) { return d.id === key; }) || IS.DIFFICULTIES[0];
+  };
+  IS.gloryMult = function (id, level) {
+    return IS.difficultyRules(id).glory * (IS.ASCENSION_LEVELS[level] || IS.ASCENSION_LEVELS[0]).gloryMult;
+  };
+
+  // glyph: a shape in a 24x24 box, drawn over the elite and in the pause
+  IS.ELITE_AFFIXES = [
+    { id: 'fast', label: 'Ускоренный' },
+    { id: 'fiery', label: 'Огненный' },
+    { id: 'multishot', label: 'Залповый' },
+    { id: 'vampiric', label: 'Вампир' },
+    { id: 'shielded', label: 'Щитоносец' },
+    { id: 'miner', label: 'Минёр' },
+    { id: 'berserker', label: 'Берсерк' },
+    { id: 'sniper', label: 'Снайпер' },
+    { id: 'summoner', label: 'Призыватель' }
+  ];
+
+  // Behaviour kept for the second half of a run: the first elite of a room may get one from this
+  // strength on (floor 6 of the first circle). Shooting from the usual distance is the wrong answer.
+  IS.TRICK_POWER = 6;
+  IS.TRICK_CHANCE = 0.6;
+  IS.TRICKS = {
+    absorb:  { warn: 0.6, act: 2.0, cd: 3.4, reach: 460 },
+    ring:    { warn: 1.6, act: 0,   cd: 5.0, reach: 480, inner: 120, outer: 440 },
+    harpoon: { warn: 0.7, act: 4.0, cd: 6.0, reach: 300, leash: 230 }
+  };
+  IS.ELITE_TRICKS = [
+    { id: 'absorb', label: 'Поглотитель' },
+    { id: 'ring', label: 'Обстрельщик' },
+    { id: 'harpoon', label: 'Гарпунщик' }
+  ];
+  // One word over an elite: the property that changes the fight most. The order of the tables above
+  // cannot say it, because the seeded choice goes by that order.
+  IS.ELITE_MAIN = ['absorb', 'ring', 'harpoon', 'summoner', 'miner', 'vampiric', 'shielded', 'sniper', 'multishot', 'fiery', 'berserker', 'fast'];
+
+  IS.BOSSES = {
+    crusher: {
+      id: 'crusher',
+      name: 'Крушитель-МК1',
+      subtitle: 'Король Кирпичей',
+      color: '#7a1f1b',
+      trim: '#ff8a47',
+      radius: 28,
+      hp: 950,
+      speed: 74,
+      damage: 32,
+      xp: 260,
+      gold: [120, 180]
+    },
+    moloch: {
+      id: 'moloch',
+      name: 'Багровый Молох',
+      subtitle: 'Владыка Осады',
+      color: '#5e1424',
+      trim: '#ffb638',
+      radius: 30,
+      hp: 1450,
+      speed: 68,
+      damage: 40,
+      xp: 420,
+      gold: [180, 260]
+    },
+    leviathan: {
+      id: 'leviathan',
+      name: 'Ледяной Левиафан',
+      subtitle: 'Владыка Вечной Мерзлоты',
+      color: '#173e61',
+      trim: '#80f4ff',
+      radius: 31,
+      hp: 1750,
+      speed: 74,
+      damage: 42,
+      xp: 520,
+      gold: [220, 320]
+    },
+    behemoth: {
+      id: 'behemoth',
+      name: 'Чумной Бегемот',
+      subtitle: 'Гниющий Осадный Титан',
+      color: '#254a24',
+      trim: '#9cff52',
+      radius: 33,
+      hp: 2050,
+      speed: 64,
+      damage: 46,
+      xp: 600,
+      gold: [250, 370]
+    },
+    iron_lord: {
+      id: 'iron_lord',
+      name: 'Железный Владыка',
+      subtitle: 'Повелитель Стали и Ужаса',
+      color: '#3b0c18',
+      trim: '#ff3b3b',
+      radius: 32,
+      hp: 2150,
+      speed: 80,
+      damage: 48,
+      xp: 680,
+      gold: [280, 420]
+    },
+    drowned_admiral: {
+      id: 'drowned_admiral',
+      name: 'Адмирал Пучины',
+      subtitle: 'Хозяин Затонувших Дамб',
+      color: '#13474f',
+      trim: '#5ef2e6',
+      radius: 30,
+      hp: 1620,
+      speed: 72,
+      damage: 41,
+      xp: 480,
+      gold: [210, 310]
+    },
+    dune_scorpion: {
+      id: 'dune_scorpion',
+      name: 'Пепельный Скорпион',
+      subtitle: 'Снайпер-Тиран Дюн',
+      color: '#6e4816',
+      trim: '#ffcf5c',
+      radius: 29,
+      hp: 1580,
+      speed: 82,
+      damage: 44,
+      xp: 500,
+      gold: [220, 320]
+    },
+    archon_tesla: {
+      id: 'archon_tesla',
+      name: 'Архонт Теслы',
+      subtitle: 'Повелитель Грозового Шпиля',
+      color: '#25216b',
+      trim: '#78d2ff',
+      radius: 30,
+      hp: 1850,
+      speed: 75,
+      damage: 45,
+      xp: 560,
+      gold: [240, 350]
+    },
+    crimson_cardinal: {
+      id: 'crimson_cardinal',
+      name: 'Багровый Кардинал',
+      subtitle: 'Инквизитор Костей',
+      color: '#590d22',
+      trim: '#ff5275',
+      radius: 31,
+      hp: 1920,
+      speed: 74,
+      damage: 46,
+      xp: 580,
+      gold: [250, 360]
+    },
+    gear_juggernaut: {
+      id: 'gear_juggernaut',
+      name: 'Шестерённый Колосс',
+      subtitle: 'Бронированный Механизм Свода',
+      color: '#4f4328',
+      trim: '#ffb84d',
+      radius: 33,
+      hp: 2020,
+      speed: 65,
+      damage: 47,
+      xp: 620,
+      gold: [260, 380]
+    }
+  };
+
+  // Active Crew Tactical Orders ([V], shared cooldown) + Live Combat Callouts!
+  IS.CREW_ORDERS = {
+    commander: {
+      id: 'commander',
+      name: 'Огненная Метка',
+      cooldown: 16,
+      color: '#ffd85e',
+      desc: 'Босс или сильнейший враг ненадолго становится уязвимее.',
+      callout: 'Цель помечена — сосредоточить огонь!'
+    },
+    driver: {
+      id: 'driver',
+      name: 'Полевой Форсаж',
+      cooldown: 16,
+      color: '#ff8a3d',
+      desc: 'Чинит танк и ненадолго ускоряет его.',
+      callout: 'Броня залатана — даю полный газ!'
+    },
+    gunner: {
+      id: 'gunner',
+      name: 'Снайперский Пробой',
+      cooldown: 16,
+      color: '#ff5268',
+      desc: 'Очень сильный выстрел сквозь врагов и сталь.',
+      callout: 'Сквозной выстрел — чисто в цель!'
+    },
+    loader: {
+      id: 'loader',
+      name: 'Перегрузка Реактора',
+      cooldown: 16,
+      color: '#6ec6ff',
+      desc: 'Возвращает больше половины энергии, умения готовы раньше.',
+      callout: 'Реактор на максимум — все системы готовы!'
+    }
+  };
+
+  // Campaign Route Node Bonuses (shown on 2-3 floor Campaign Route Map!)
+  IS.ROUTE_BONUSES = [
+    { id: 'camp',  name: 'Привал', word: 'Ремонт танка и Орла',       color: '#6eff80', desc: 'Ремонт танка, Орлу +350 HP, +1 ремкомплект' },
+    { id: 'vault', name: 'Тайник', word: 'Золотой сундук',       color: '#ffd85e', desc: 'Золотой сундук, золото +25%' },
+    { id: 'forge', name: 'Кузня Похода', word: 'Скидка в кузнице', color: '#ff9c38', desc: 'Цены в кузнице −30%, стены починены' },
+    { id: 'elite', name: 'Элитный Бой', word: 'Уникальная вещь у стража',  color: '#d97aff', desc: 'Уникальный предмет у стража' }
+  ];
+
+  IS.TANK_UPGRADES = [
+    {
+      id: 'gunBore',
+      name: 'Калибр орудия',
+      icon: '💥',
+      maxLevel: 8,
+      baseCost: 55,
+      costStep: 55,
+      desc: 'Пушка бьёт сильнее, а потом и лучше ломает кирпич'
+    },
+    {
+      id: 'autoloader',
+      name: 'Автомат заряжания',
+      icon: '⚙️',
+      maxLevel: 8,
+      baseCost: 55,
+      costStep: 55,
+      desc: 'Пушка стреляет чаще, умения готовы раньше'
+    },
+    {
+      id: 'plating',
+      name: 'Реактивная броня',
+      icon: '🛡️',
+      maxLevel: 8,
+      baseCost: 50,
+      costStep: 50,
+      desc: 'Танк крепче, попадания по нему слабее'
+    },
+    {
+      id: 'engine',
+      name: 'Турбодизель Бездны',
+      icon: '🔥',
+      maxLevel: 8,
+      baseCost: 50,
+      costStep: 50,
+      desc: 'Танк быстрее, таран сильнее'
+    },
+    {
+      id: 'reactor',
+      name: 'Рунный реактор',
+      icon: '⚡',
+      maxLevel: 8,
+      baseCost: 55,
+      costStep: 55,
+      desc: 'Больше энергии, и она быстрее возвращается'
+    },
+    {
+      id: 'fieldRepair',
+      name: 'Полевая рембаза',
+      icon: '🔧',
+      maxLevel: 8,
+      baseCost: 60,
+      costStep: 60,
+      desc: 'Танк и Орёл чинятся сами, а потом прибавятся и ремкомплекты'
+    }
+  ];
+
+  // Gold for giving back all points of the branches
+  IS.TREE_RESET_COST = 120;
+
+  IS.TANK_TIERS = [
+    { minPts: 0,  code: 'Mk I',   name: 'Разведчик Святилища' },
+    { minPts: 6,  code: 'Mk II',  name: 'Штурмовой Крестоносец' },
+    { minPts: 14, code: 'Mk III', name: 'Тяжёлый Инквизитор' },
+    { minPts: 24, code: 'Mk IV',  name: 'Дредноут Апокалипсиса' },
+    { minPts: 36, code: 'Mk V',   name: 'Титан Вечной Кузни' }
+  ];
+
+  IS.CAMPAIGN_FLOORS = 10;
+
+  // How many enemies a floor has. Only ordinary enemies are added: elite chances per
+  // room stay, and an ordinary enemy pays less, so a floor's total grows only slightly.
+  IS.ENEMY_DENSITY = {
+    packMult: 1.6,         // room packs at the start of a floor
+    packPerFloor: 0.25,    // extra enemies per room for every floor after the first
+    waveMult: 1.4,         // siege waves and convoy ambushes
+    raidExtra: 1,          // extra tanks in a raid on the Eagle
+    raidCap: 5,            // no new raid while this many raiders are alive
+    reinforceLimit: 34,    // altars and forges stop sending enemies at this number
+    patrolLimit: 36,
+    bossSummonLimit: 24,   // a boss calls helpers only below this number
+    normalReward: 0.6      // experience, gold and drop chance of an ordinary enemy
+  };
+
+  // Strong moments (specs/quick-joy/), real seconds
+  IS.MOMENTS = {
+    stopTime: 0.06,   // an elite dies: the game stands still
+    stopWait: 0.5,    // and not more often than this
+    slowTime: 0.5,    // a boss dies: slow motion
+    slowScale: 0.25,
+    shakePx: 5,       // the farthest the picture moves
+    rowTime: 3,       // kills less than this apart are a row
+    rowOrbs: { 5: 'heal', 10: 'mana', 15: 'frost_seal' }
+  };
+
+  // Pace of a floor (specs/quick-joy/): no empty time, no long wait for a reward
+  IS.QUICK = {
+    near: 620,          // an enemy closer than this makes it a fight
+    emptyDelay: 0.7,    // seconds without a living enemy before a group comes; for a new player longer
+    emptyDelayNew: 0.9,
+    group: 3,           // tanks in the first group of a floor; on the first floors of a new player 2, then 3
+    groupMax: 6,        // every next group is one tank larger, so the task cannot wait forever
+    roadDelay: 2,       // seconds without an enemy near, then the nearest living ones come
+    groupFrom: 470,     // how far from the player on the way to the goal it appears
+    waveFrom: 620,      // a siege wave starts this far from the Eagle, not at the northern gate
+    wavePause: 4,       // between waves of a siege; with building open there is time to build
+    wavePauseBuild: 8.5,
+    calmCart: 2,        // speed of the convoy while nobody is near
+    rewardWait: 12,     // seconds of fight without a reward, then the next kill gives one
+    powers: ['censer', 'frost_seal', 'reliquary']
+  };
+
+  // How strong an enemy looks. Depends on the floor only, so nothing is saved.
+  // kit: painted armour (0 = none), glow: colour of the outline or null,
+  // size: growth of the picture (the hitbox stays).
+  var CIRCLE_RANK_COLOR = '#f4e7b2';
+  var RANK_COLORS = ['#c9ced6', '#c9ced6', '#ffb24a', '#ff5a2e', '#ff2d55'];
+  // New circle: floor 1 of the next one goes on where floor 10 left off. Items, gold and prices
+  // follow the strength; enemies have their own growth, in shares of floor 10 of the first circle.
+  IS.CIRCLE = {
+    levels: 10,
+    hp: 1.35, hpGrowth: 1.2,
+    boss: 1.44, bossGrowth: 1.2,
+    dmg: 1.7, bossDmg: 1.2, dmgGrowth: 1.12,
+    raisePrice: 350
+  };
+  IS.powerLevel = function (floor, circle) {
+    return Math.max(1, floor || 1) + (Math.max(1, circle || 1) - 1) * IS.CIRCLE.levels;
+  };
+
+  // All raiders together take at most this share of the Eagle's HP per second, on any floor:
+  // about 50 seconds on the usual difficulty to come back and stop them.
+  IS.RAID_EAGLE_DPS = { easy: 0.015, normal: 0.02, hard: 0.03 };
+
+  IS.enemyRank = function (floor, circle) {
+    var f = Math.max(1, floor || 1);
+    var abyss = f > IS.CAMPAIGN_FLOORS;
+    var step = Math.min(5, Math.ceil(f / 2));
+    return {
+      kit: circle > 1 ? 5 : (step >= 2 ? step : 0),
+      glow: abyss ? '#b45cff' : circle > 1 ? CIRCLE_RANK_COLOR : (f % 2 === 0 ? RANK_COLORS[step - 1] : null),
+      size: 1 + (circle > 1 ? 0.18 : Math.min(0.18, (f - 1) * 0.02))
+    };
+  };
+
+  // Risk-of-Rain / ARPG Proc Coefficients: slow heavy weapons proc on-hit effects at 100%,
+  // while rapid/pellet weapons scale down so Gatling/Flamer never break chain/leech/freeze balance!
+  IS.WEAPON_PROC_COEFF = {
+    heavy: 1.0,
+    rail: 1.0,
+    plasma: 0.90,
+    frost: 0.85,
+    acid: 0.82,
+    standard: 0.80,
+    lightning: 0.72,
+    twin: 0.52,
+    shotgun: 0.36,
+    flame: 0.34,
+    gatling: 0.30
+  };
+
+  IS.CREW_RANKS = ['Новобранец', 'Ефрейтор', 'Сержант', 'Ветеран', 'Гвардеец', 'Офицер', 'Легенда'];
+
+  IS.CREW_ROSTER = [
+    {
+      id: 'commander',
+      role: 'Командир',
+      name: 'Инквизитор Вальтер',
+      icon: '🎖️',
+      unlockFloor: 2,
+      unlockText: 'Этаж 2',
+      accentColor: '#ffd85e',
+      quote: '«Железный Орёл не падёт, пока над башней реет наш штандарт!»',
+      passiveDesc: 'Больше опыта и золота',
+      perks: {
+        tier1: {
+          reqLevel: 2,
+          options: [
+            { id: 'eagle_eye', name: 'Зоркий глаз', desc: 'Криты чаще' },
+            { id: 'siege_tactician', name: 'Тактик осады', desc: 'Сильнее бьёт боссов и алтари' }
+          ]
+        },
+        tier2: {
+          reqLevel: 4,
+          options: [
+            { id: 'eagle_blessing', name: 'Клятва Орла', desc: 'Орёл крепче и чинится сам' },
+            { id: 'treasure_hunter', name: 'Охотник за реликвиями', desc: 'Редкие вещи чаще' }
+          ]
+        }
+      }
+    },
+    {
+      id: 'driver',
+      role: 'Механик-водитель',
+      name: 'Железный Брут',
+      icon: '🛞',
+      unlockFloor: 3,
+      unlockText: 'Этаж 3',
+      accentColor: '#ff8a3d',
+      quote: '«Выжмем из этих траков всё! Пусть их стены трещат под нашей бронёй.»',
+      passiveDesc: 'Танк быстрее и крепче',
+      perks: {
+        tier1: {
+          reqLevel: 2,
+          options: [
+            { id: 'evasion_drift', name: 'Мастер манёвра', desc: 'Часть снарядов проходит мимо' },
+            { id: 'bulldozer', name: 'Бульдозер', desc: 'Таран сильнее, корпус сносит слабый кирпич' }
+          ]
+        },
+        tier2: {
+          reqLevel: 4,
+          options: [
+            { id: 'nitro_leech', name: 'Кровавый таран', desc: 'Таран по врагу чинит танк' },
+            { id: 'iron_momentum', name: 'Стальной напор', desc: 'На ходу танк получает меньше урона' }
+          ]
+        }
+      }
+    },
+    {
+      id: 'gunner',
+      role: 'Наводчик',
+      name: 'Снайпер Кассия',
+      icon: '🎯',
+      unlockFloor: 5,
+      unlockText: 'Этаж 5',
+      accentColor: '#ff5268',
+      quote: '«Лазер наведён. Назови цель — и от неё останется лишь пепел.»',
+      passiveDesc: 'Пушка бьёт сильнее, особенно критом',
+      perks: {
+        tier1: {
+          reqLevel: 2,
+          options: [
+            { id: 'ap_shells', name: 'Бронебойные', desc: 'Снаряды пробивают больше врагов' },
+            { id: 'ricochet_shot', name: 'Рикошет', desc: 'Снаряд ещё раз отскакивает от стали' }
+          ]
+        },
+        tier2: {
+          reqLevel: 4,
+          options: [
+            { id: 'cluster_rounds', name: 'Осколочный заряд', desc: 'Взрывы шире' },
+            { id: 'inferno_crits', name: 'Адские криты', desc: 'Криты поджигают врагов' }
+          ]
+        }
+      }
+    },
+    {
+      id: 'loader',
+      role: 'Инженер-заряжающий',
+      name: 'Рунный техник Грим',
+      icon: '🔧',
+      unlockFloor: 7,
+      unlockText: 'Этаж 7',
+      accentColor: '#6ec6ff',
+      quote: '«Рунные катушки на полной мощности. Энергия потечёт рекой!»',
+      passiveDesc: 'Пушка стреляет чаще, умения сильнее',
+      perks: {
+        tier1: {
+          reqLevel: 2,
+          options: [
+            { id: 'rapid_cycle', name: 'Ускоритель циклов', desc: 'Умения готовы раньше' },
+            { id: 'soul_siphon', name: 'Поглотитель искр', desc: 'Убийства дают энергию' }
+          ]
+        },
+        tier2: {
+          reqLevel: 4,
+          options: [
+            { id: 'auto_aegis', name: 'Аварийная Эгида', desc: 'Щит включается сам, когда танк почти разбит' },
+            { id: 'twin_mortar', name: 'Двойная мортира', desc: 'Мортира Ада бьёт дважды' }
+          ]
+        }
+      }
+    }
+  ];
+
+  IS.LEVEL_TALENTS = [
+    {
+      id: 'multishot',
+      name: 'Дополнительный ствол',
+      icon: '🔫',
+      maxStacks: 3,
+      desc: 'Ещё один снаряд за выстрел, но каждый слабее'
+    },
+    {
+      id: 'drone',
+      name: 'Боевой дрон',
+      icon: '🛸',
+      maxStacks: 3,
+      desc: 'Дрон летает рядом и сам стреляет по врагам'
+    },
+    {
+      id: 'fire_aura',
+      name: 'Инфернальная аура',
+      icon: '🔥',
+      maxStacks: 3,
+      desc: 'Огненное кольцо жжёт врагов рядом с танком'
+    },
+    {
+      id: 'explosive_shells',
+      name: 'Фугасные боеголовки',
+      icon: '💥',
+      maxStacks: 4,
+      desc: 'Взрывы шире и сильнее'
+    },
+    {
+      id: 'chain_arc',
+      name: 'Штормовые разряды',
+      icon: '⚡',
+      maxStacks: 3,
+      desc: 'Молния от выстрела перескакивает на врагов рядом'
+    },
+    {
+      id: 'auto_mortar',
+      name: 'Авто-мортира',
+      icon: '☄️',
+      maxStacks: 3,
+      desc: 'Мортира сама бьёт по врагам'
+    },
+    {
+      id: 'wallbreaker',
+      name: 'Стенолом',
+      icon: '🧱',
+      maxStacks: 3,
+      desc: 'Снаряды пробивают врагов и рушат кирпич с одного выстрела'
+    },
+    {
+      id: 'overdrive',
+      name: 'Овердрайв затвора',
+      icon: '⚙️',
+      maxStacks: 4,
+      desc: 'Пушка стреляет чаще, танк быстрее, умения готовы раньше'
+    },
+    {
+      id: 'ricochet_storm',
+      name: 'Рикошетный шторм',
+      icon: '🎯',
+      maxStacks: 3,
+      desc: 'Снаряды отскакивают от стен, криты чаще и сильнее'
+    },
+    {
+      id: 'vampiric_citadel',
+      name: 'Кровавый бастион',
+      icon: '🛡️',
+      maxStacks: 4,
+      desc: 'Танк крепче и чинится, когда попадает. Орёл сразу чинится'
+    }
+  ];
+
+  IS.TANK_CLASSES = [
+    {
+      id: 'paladin',
+      name: 'Паладин Святилища',
+      short: 'Паладин',
+      icon: '🛡️',
+      cost: 0,
+      weaponStyle: 'standard',
+      nativeStyles: ['standard', 'twin', 'shotgun'],
+      weaponName: 'Освящённая 75-мм пушка',
+      starterSkill: 'fan',
+      role: 'Прощает ошибки. Подходит для начала',
+      desc: 'Толстая броня, и Орёл держится дольше. Умение: веерный залп.',
+      bonuses: { maxHp: 50, eagleMaxHp: 100, armor: 3 }
+    },
+    {
+      id: 'pyro',
+      name: 'Пиромант Осады',
+      short: 'Пиромант',
+      icon: '🔥',
+      cost: 220,
+      weaponStyle: 'flame',
+      nativeStyles: ['flame', 'heavy', 'acid'],
+      weaponName: 'Огнемёт Инквизиции',
+      starterSkill: 'mortar',
+      role: 'Жжёт и взрывает толпы',
+      desc: 'Взрывы шире, огонь жжёт сильнее. Умение: мортира.',
+      bonuses: { splash: 22, fireDamagePct: 15 } // fireDamagePct: only while the cannon ignites targets
+    },
+    {
+      id: 'techno',
+      name: 'Штормовой Инженер',
+      short: 'Инженер',
+      icon: '⚡',
+      cost: 480,
+      weaponStyle: 'plasma',
+      nativeStyles: ['plasma', 'lightning', 'gatling'],
+      weaponName: 'Разрядник Теслы',
+      starterSkill: 'turret',
+      role: 'Ставит турели, чаще применяет умения',
+      desc: 'Больше турелей и энергии. Умение: турель.',
+      bonuses: { maxTurrets: 1, cooldownReduction: 0.15, maxEnergy: 25 }
+    },
+    {
+      id: 'cryo_sniper',
+      name: 'Ледяной Снайпер',
+      short: 'Снайпер',
+      icon: '❄️',
+      cost: 850,
+      weaponStyle: 'frost',
+      nativeStyles: ['frost', 'rail'],
+      weaponName: 'Крио-копьё Забвения',
+      starterSkill: 'nova',
+      role: 'Быстрый, бьёт насквозь',
+      desc: 'Часто бьёт в уязвимое место. Умение: нова.',
+      bonuses: { critChance: 15, pierce: 1, moveSpeed: 14 }
+    }
+  ];
+
+  // Class cannons: every style belongs to exactly one class. Any tank may still mount any cannon (Cube recipes need it).
+  IS.TEMPER_DMG_PCT = 7; // base damage per tempering level (used by both the stats and the UI text)
+  IS.NATIVE_WEAPON = { dmgMult: 1.20, dropChance: 0.60 };
+  IS.WEAPON_STYLE_LABELS = {
+    standard: 'Штурмовая', twin: 'Спаренная', shotgun: 'Картечь', flame: 'Огнемёт', heavy: 'Гаубица', acid: 'Кислотомёт',
+    plasma: 'Плазма', lightning: 'Молния', gatling: 'Гатлинг', frost: 'Крио-копьё', rail: 'Рельсотрон'
+  };
+  IS.getWeaponClass = function (style) {
+    return IS.TANK_CLASSES.find(function (c) { return c.nativeStyles.indexOf(style) !== -1; }) || null;
+  };
+  IS.isNativeWeapon = function (classId, style) {
+    var cls = IS.getWeaponClass(style);
+    return !!cls && cls.id === classId;
+  };
+
+  // goal: what to do, the same words in the line, on the card and on a route. why: one line for the card.
+  IS.FLOOR_MODES = {
+    altars: { id: 'altars', goal: 'Разбейте алтари', why: 'Когда падут все, выйдет босс' },
+    siege: { id: 'siege', goal: 'Защитите Орла', why: 'Враги идут волнами, за последней выйдет босс' },
+    escort: { id: 'escort', goal: 'Проводите Орла к порталу', why: 'Он едет, пока вы рядом' },
+    forges: { id: 'forges', goal: 'Захватите горны', why: 'Постойте в круге, и горн станет вашим' },
+    hunt: { id: 'hunt', goal: 'Уничтожьте титанов', why: 'Когда падут все, выйдет босс' }
+  };
+
+  // desc: what the altar does now; bossDesc: what the boss gets if it is still standing
+  IS.ALTAR_ROLES = {
+    shield: { id: 'shield', name: 'Алтарь Щита', icon: '🛡️', color: '#63b8ff', desc: 'прикрывает остальные алтари', bossDesc: 'у босса будет щит' },
+    blood:  { id: 'blood',  name: 'Алтарь Крови', icon: '🩸', color: '#ff4268', desc: 'лечит врагов рядом', bossDesc: 'босс будет лечиться попаданиями' },
+    wrath:  { id: 'wrath',  name: 'Алтарь Гнева', icon: '🔥', color: '#ff852b', desc: 'чаще шлёт отряды к Орлу', bossDesc: 'босс будет быстрее' },
+    abyss:  { id: 'abyss',  name: 'Алтарь Бездны', icon: '🌑', color: '#b56eff', desc: 'на этаже темно', bossDesc: 'босс будет бить кольцами Бездны' }
+  };
+
+  IS.BUILD_EVOLUTIONS = [
+    {
+      id: 'storm_net',
+      name: '⚡ Грозовая Сеть',
+      reqText: 'Дрон-спутник + Руна Шторма',
+      desc: 'Дроны бьют молниями врагов рядом с собой.'
+    },
+    {
+      id: 'meteor_rain',
+      name: '☄️ Метеоритный Дождь',
+      reqText: 'Огненная Аура + Руна Инферно',
+      desc: 'Каждые 2.4 с на ближайшего врага падает метеор.'
+    },
+    {
+      id: 'cryo_shatter_storm',
+      name: '❄️ Осколочный Шторм',
+      reqText: 'Сдвоенный Залп + Руна Мороза',
+      desc: 'Замедленный враг при гибели разлетается на 6 осколков.'
+    },
+    {
+      id: 'plague_harvest',
+      name: '☣️ Чумная Жатва',
+      reqText: 'Вампир Цитадели + Руна Чумы',
+      desc: 'Кислота чинит танк и Орла и переходит с убитых на соседей.'
+    }
+  ];
+
+  IS.ABYSS_MUTATIONS = [
+    { id: 'split_kamikaze',    name: 'Деление Камикадзе', word: 'Из элиты вылетают камикадзе',  icon: '💣', desc: 'Убитая элита выпускает 2 камикадзе' },
+    { id: 'vamp_elites',       name: 'Кровожадные Элиты', word: 'Элита лечится, попадая по вам',  icon: '🩸', desc: 'Элита лечится, попадая по вам' },
+    { id: 'hyper_projectiles', name: 'Гипер-снаряды', word: 'Снаряды врагов быстрее',      icon: '⚡', desc: 'Снаряды врагов быстрее на 30%' },
+    { id: 'explosive_death',   name: 'Посмертный Взрыв', word: 'Убитые враги взрываются',   icon: '🔥', desc: 'Убитые враги взрываются через 0.9 с' },
+    { id: 'shielded_vanguard', name: 'Щиты Авангарда', word: 'У всех врагов щиты',     icon: '🛡️', desc: 'У всех врагов щит на 25% HP' },
+    { id: 'double_patrol',     name: 'Двойной Штурм', word: 'Вдвое больше рейдов, больше золота',      icon: '🚨', desc: 'Двойные рейды, волны и золото +35%' }
+  ];
+
+  // word: what a route card says about the rule. cost and gain with the numbers are in the hint over it;
+  // verify_balance.js compares them with the rule.
+  IS.RIFT_MODIFIERS = [
+    {
+      id: 'normal',
+      name: 'Обычный спуск',
+      icon: '🌀',
+      cost: '',
+      gain: '',
+      mods: { enemyHpMult: 1.0, enemyDmgMult: 1.0, eliteMult: 1.0, lootBonus: 0, goldMult: 1.0, xpMult: 1.0 }
+    },
+    {
+      id: 'mirror_ricochet',
+      name: 'Зеркальный Рикошет',
+      word: 'Рикошеты от стали, редких вещей больше',
+      icon: '🪞',
+      cost: 'Все снаряды дважды отскакивают от стали',
+      gain: 'Редкие вещи чаще, золото +25%',
+      mods: { enemyHpMult: 1.05, enemyDmgMult: 1.05, eliteMult: 1.2, lootBonus: 30, goldMult: 1.25, xpMult: 1.20, mirrorRicochet: true }
+    },
+    {
+      id: 'glass_world',
+      name: 'Стеклянный Мир',
+      word: 'Урон у всех вдвое выше, опыта больше',
+      icon: '💎',
+      cost: 'Весь урон ×2.2: и ваш, и вражеский',
+      gain: 'Опыт +60%, золото +50%',
+      mods: { enemyHpMult: 0.9, enemyDmgMult: 2.2, playerDmgMult: 2.2, eliteMult: 1.3, lootBonus: 20, goldMult: 1.50, xpMult: 1.60, glassWorld: true }
+    },
+    {
+      id: 'blood_pact',
+      name: 'Кровавый Договор',
+      word: 'Убийства чинят, ремкомплекты нет',
+      icon: '🩸',
+      cost: 'Ремкомплекты не работают',
+      gain: 'Убийство чинит 10% прочности, золото +40%',
+      mods: { enemyHpMult: 1.15, enemyDmgMult: 1.15, eliteMult: 1.5, lootBonus: 25, goldMult: 1.40, xpMult: 1.30, bloodPact: true }
+    },
+    {
+      id: 'breakout',
+      name: 'Прорыв из Окружения',
+      word: 'Старт в тылу врага, сундуков больше',
+      icon: '🚨',
+      cost: 'Старт у портала, в тылу врага',
+      gain: '2 золотых сундука, опыт +45%',
+      mods: { enemyHpMult: 1.10, enemyDmgMult: 1.12, eliteMult: 1.6, lootBonus: 28, goldMult: 1.45, xpMult: 1.45, breakout: true, extraChests: 2 }
+    },
+    {
+      id: 'abyss_dark',
+      name: 'Затмение Бездны',
+      word: 'Темно, враги крепче, опыта больше',
+      icon: '🌑',
+      cost: 'Темно, у врагов +20% HP',
+      gain: 'Опыт +55%',
+      mods: { enemyHpMult: 1.20, enemyDmgMult: 1.10, eliteMult: 1.3, lootBonus: 15, goldMult: 1.25, xpMult: 1.55, dark: true }
+    },
+    {
+      id: 'iron_blitz',
+      name: 'Штурмовой Блиц',
+      word: 'Враги быстрее, сундуков больше',
+      icon: '⚡',
+      cost: 'Враги быстрее на 22%',
+      gain: '2 золотых сундука, золото +60%',
+      mods: { enemyHpMult: 1.05, enemyDmgMult: 1.12, enemySpdMult: 1.22, eliteMult: 1.3, lootBonus: 18, goldMult: 1.60, xpMult: 1.15, extraChests: 2 }
+    }
+  ];
+
+  // Progressive Roguelite Weapon Unlocks (permanently unlocked across runs)
+  IS.WEAPON_UNLOCKS = [
+    { style: 'standard', name: 'Штурмовая пушка',       icon: '🔫', starter: true,  reqText: 'Открыто сразу' },
+    { style: 'twin',     name: 'Спаренный автопулемёт', icon: '💥', starter: true,  reqText: 'Открыто сразу' },
+    { style: 'heavy',    name: 'Осадная гаубица',       icon: '💣', starter: true,  reqText: 'Открыто сразу' },
+    { style: 'shotgun',  name: 'Осадная картечница',    icon: '💢', reqType: 'kills',  reqVal: 20, reqText: 'Убить 20 врагов' },
+    { style: 'flame',    name: 'Инферно-огнемёт',       icon: '🔥', reqType: 'bosses', reqVal: 1,  reqText: 'Победить босса' },
+    { style: 'rail',     name: 'Штормовой рельсотрон',  icon: '⇶',  reqType: 'level',  reqVal: 4,  reqText: 'Достичь 4-го уровня' },
+    { style: 'plasma',   name: 'Плазмомёт Теслы',       icon: '⚡', reqType: 'chests', reqVal: 4,  reqText: 'Открыть 4 сундука' },
+    { style: 'frost',    name: 'Крио-копьё',            icon: '❄️', reqType: 'floor',  reqVal: 2,  reqText: 'Дойти до 2-го этажа' },
+    { style: 'acid',     name: 'Чумной кислотомёт',     icon: '☣️', reqType: 'floor',  reqVal: 3,  reqText: 'Дойти до 3-го этажа' },
+    { style: 'gatling',  name: 'Вулкан-Гатлинг',        icon: '🌀', reqType: 'bosses', reqVal: 2,  reqText: 'Победить 2 боссов' }
+  ];
+
+  // 5 Mythic Weapon Evolution Recipes — normalized base DPS (~1.35x Rare + signature mechanics & 2 tactical branches!)
+  IS.FUSION_RECIPES = [
+    {
+      id: 'armageddon_volcano',
+      inputs: ['flame', 'heavy'],
+      name: 'Вулкан Армагеддона',
+      icon: '☄️',
+      style: 'heavy',
+      desc: 'Ядра поджигают, криты ломают сталь.',
+      base: { dmg: 54, rof: 1.30, projSpeed: 430, brickPower: 4, splash: 98, burn: true, critBreaksSteel: true, knockback: 24, count: 1, spread: 0 },
+      affixes: [{ key: 'damagePct', value: 24 }, { key: 'splash', value: 22 }, { key: 'critChance', value: 12 }],
+      branches: [
+        { id: 'cataclysm', name: 'Катаклизм', word: 'Огромный взрыв, отбрасывает', desc: 'Радиус взрыва 128, +18% урона, отбрасывает', mods: { dmgMult: 1.18, splash: 128, knockback: 34 } },
+        { id: 'barrage',   name: 'Шквал Магмы', word: 'Три ядра, стреляет чаще',      desc: '3 ядра слабее обычных, +18% скорострельности', mods: { dmgMult: 0.45, count: 3, spread: 0.16, rofMult: 1.18, splash: 78 } }
+      ]
+    },
+    {
+      id: 'zeus_lance',
+      inputs: ['plasma', 'rail'],
+      name: 'Копьё Зевса',
+      icon: '🌩️',
+      style: 'lightning',
+      desc: 'Луч пробивает врагов и бьёт молнией соседних.',
+      base: { dmg: 42, rof: 1.75, projSpeed: 880, brickPower: 3, pierce: 4, chainLightning: 5, critBreaksSteel: true, count: 1, spread: 0 },
+      affixes: [{ key: 'critChance', value: 14 }, { key: 'critDmg', value: 42 }, { key: 'skillPower', value: 28 }],
+      branches: [
+        { id: 'thunderlord', name: 'Владыка Бури', word: 'Молния по многим целям',  desc: 'Молния по 8 целям, +40% мощи умений', mods: { chainLightning: 8, extraAffix: { key: 'skillPower', value: 40 } } },
+        { id: 'sky_sniper',  name: 'Снайпер Небес', word: 'Бьёт насквозь, криты сильнее', desc: 'Пробитие 7, +16% урона, +55% урона крита', mods: { pierce: 7, dmgMult: 1.16, extraAffix: { key: 'critDmg', value: 55 } } }
+      ]
+    },
+    {
+      id: 'blizzard_scatter',
+      inputs: ['frost', 'shotgun'],
+      name: 'Ледяной Шквал Бури',
+      icon: '❄️',
+      style: 'frost',
+      desc: 'Веер осколков отбрасывает, криты замораживают.',
+      base: { dmg: 10, rof: 1.55, projSpeed: 520, brickPower: 2, pierce: 2, chill: true, critFreeze: true, knockback: 24, count: 6, spread: 0.25 },
+      affixes: [{ key: 'critChance', value: 14 }, { key: 'damagePct', value: 20 }, { key: 'fireRatePct', value: 12 }],
+      branches: [
+        { id: 'winter_storm', name: 'Вечная Зима', word: 'Широкий веер, отбрасывает',    desc: '8 осколков, сильнее отбрасывает, −15% урона', mods: { count: 8, dmgMult: 0.85, spread: 0.30, knockback: 32 } },
+        { id: 'ice_needle',   name: 'Ледяная Игла', word: 'Кучный веер, бьёт насквозь',   desc: '4 осколка кучно, +45% урона, пробитие 5', mods: { count: 4, spread: 0.11, pierce: 5, dmgMult: 1.45 } }
+      ]
+    },
+    {
+      id: 'plague_shredder',
+      inputs: ['acid', 'gatling'],
+      name: 'Чумной Шредер',
+      icon: '☣️',
+      style: 'gatling',
+      desc: 'Быстрая стрельба кислотой, пули рикошетят.',
+      base: { dmg: 9.5, rof: 7.6, projSpeed: 590, brickPower: 2, acid: true, ricochet: 2, splash: 26, count: 1, spread: 0.09 },
+      affixes: [{ key: 'lifesteal', value: 6 }, { key: 'fireRatePct', value: 16 }, { key: 'damagePct', value: 16 }],
+      branches: [
+        { id: 'ricochet_vortex', name: 'Вихрь Рикошетов', word: 'Стреляет чаще, больше рикошетов', desc: '+18% скорострельности, 4 рикошета', mods: { rofMult: 1.18, ricochet: 4 } },
+        { id: 'plague_rain',     name: 'Чумной Дождь', word: 'Большой взрыв, лечит за урон',    desc: 'Радиус взрыва 52, +15% урона, +5% вампиризма', mods: { splash: 52, dmgMult: 1.15, extraAffix: { key: 'lifesteal', value: 5 } } }
+      ]
+    },
+    {
+      id: 'imperial_triplex',
+      inputs: ['twin', 'standard'],
+      name: 'Имперский Триплекс',
+      icon: '👑',
+      style: 'twin',
+      desc: 'Залп из нескольких стволов: пробивает и рикошетит.',
+      base: { dmg: 12, rof: 2.35, projSpeed: 600, brickPower: 2, pierce: 1, ricochet: 1, critChance: 16, count: 3, spread: 0.11 },
+      affixes: [{ key: 'damagePct', value: 22 }, { key: 'critDmg', value: 38 }, { key: 'fireRatePct', value: 12 }],
+      branches: [
+        { id: 'five_barrels',   name: 'Пятиствол Императора', word: 'Пять стволов, стреляет чаще', desc: '5 стволов, −32% урона каждого, +12% скорострельности', mods: { count: 5, spread: 0.15, dmgMult: 0.68, rofMult: 1.12 } },
+        { id: 'armor_arbiter',  name: 'Бронебойный Судья', word: 'Бьёт насквозь, криты ломают сталь',    desc: '3 ствола, пробитие 4, +18% урона, криты ломают сталь', mods: { count: 3, pierce: 4, critBreaksSteel: true, dmgMult: 1.18 } }
+      ]
+    }
+  ];
+
+  // Permanent Roguelite Citadel Base Upgrades (persist across runs + visually evolve your Sanctuary!)
+  IS.EAGLE_REPAIR = 300; // what one repair in the forge gives the Eagle
+
+  IS.BASE_UPGRADES = [
+    {
+      id: 'walls',
+      name: 'Цитадель',
+      maxLevel: 4,
+      gloryCost: [45, 95, 165, 260],
+      desc: 'Орёл и стены крепче'
+    },
+    {
+      id: 'towers',
+      name: 'Башни',
+      maxLevel: 4,
+      gloryCost: [55, 110, 180, 280],
+      desc: 'Ещё башня у Орла',
+      more: 'Башни стреляют сами'
+    },
+    {
+      id: 'beacon',
+      name: 'Маяк',
+      maxLevel: 4,
+      gloryCost: [40, 85, 150, 240],
+      desc: 'Орёл чинит себя и вас',
+      more: 'Танк чинится рядом с Орлом'
+    },
+    {
+      id: 'forge',
+      name: 'Кузница',
+      maxLevel: 4,
+      gloryCost: [45, 95, 165, 260],
+      desc: 'В кузнице дешевле',
+      more: 'И редкие вещи там чаще'
+    },
+    {
+      id: 'vault',
+      name: 'Сейф',
+      maxLevel: 4,
+      gloryCost: [40, 80, 140, 220],
+      desc: 'Ещё место для вещи',
+      more: 'И немного золота в начале этажа'
+    }
+  ];
+
+  IS.BUILD_BLUEPRINTS = [
+    { id: 'brick',  name: 'Кирпич',   icon: '🧱', art: 'ui_brick',    cost: 15, desc: 'Укрытие, 5 HP' },
+    { id: 'steel',  name: 'Сталь',    icon: '🛡️', art: 'ui_steel',    cost: 45, desc: 'Обычные снаряды не берут' },
+    { id: 'mine',   name: 'Мина',     icon: '💣', art: 'ui_mine',     cost: 28, desc: 'Взрывается под врагом' },
+    { id: 'turret', name: 'Турель',   icon: '🗼', art: 'base_towers', cost: 85, desc: 'Стоит до конца этажа, не больше 4' }
+  ];
+
+  // ==================== BOSS TROPHIES (one per boss from floor 3; each changes a rule and has a price) ====================
+  IS.TROPHY_FLOOR = 3;
+  // boss: only this boss offers it. The boss of floor 1 gives no trophy, so his saw is a common one.
+  // good, bad: the words on a card; gain, cost: the exact rule, in the hint over it
+  IS.TROPHIES = [
+    { id: 'saw',      name: 'Пила',               gain: 'Таран режет и сталь, а бьёт вдвое сильнее',             cost: 'Таран откатывается на 40% дольше',
+      good: 'Таран режет сталь и бьёт вдвое сильнее', bad: 'Таран готов реже' },
+    { id: 'furnace',  name: 'Печь',               boss: 'moloch',           gain: 'Каждый 6-й выстрел добавляет снаряд мортиры',       cost: 'Танк на 10% медленнее',
+      good: 'Иногда выстрел добавляет снаряд мортиры', bad: 'Танк медленнее' },
+    { id: 'ice',      name: 'Вечный лёд',         boss: 'leviathan',        gain: 'Враги рядом с Орлом замедлены',                     cost: 'Огонь танка больше не поджигает',
+      good: 'Рядом с Орлом враги медленнее', bad: 'Ваш огонь не поджигает' },
+    { id: 'vat',      name: 'Чумной чан',         boss: 'behemoth',         gain: 'Убитые враги оставляют кислотную лужу',             cost: 'Лужа вредит и танку',
+      good: 'Убитые враги оставляют кислоту', bad: 'Кислота вредит и вам' },
+    { id: 'crown',    name: 'Железная корона',    boss: 'iron_lord',           gain: 'Убитая элита ещё 8 с воюет за вас',                cost: 'У элиты на 20% больше прочности',
+      good: 'Убитая элита недолго воюет за вас', bad: 'Элита крепче' },
+    { id: 'anchor',   name: 'Якорь',              boss: 'drowned_admiral',  gain: 'После секунды на месте выстрелы на 30% сильнее',           cost: 'На ходу выстрелы на 10% слабее',
+      good: 'Постояли на месте: выстрелы сильнее', bad: 'На ходу выстрелы слабее' },
+    { id: 'sting',    name: 'Жало',               boss: 'dune_scorpion',    gain: 'Первый снаряд по целому врагу бьёт вдвое',          cost: 'Скорострельность ниже на 10%',
+      good: 'Первый снаряд по целому врагу бьёт вдвое', bad: 'Пушка стреляет реже' },
+    { id: 'coil',     name: 'Катушка',            boss: 'archon_tesla',     gain: 'Построенные стены бьют врагов током',         cost: 'Стройка дороже на 30%',
+      good: 'Ваши стены бьют врагов током', bad: 'Стройка дороже' },
+    { id: 'vow',      name: 'Обет',               boss: 'crimson_cardinal', gain: 'Ремкомплект чинит и Орла',                          cost: 'На один ремкомплект меньше',
+      good: 'Ремкомплект чинит и Орла', bad: 'Ремкомплектов меньше' },
+    { id: 'flywheel', name: 'Маховик',            boss: 'gear_juggernaut',  gain: 'Каждое убийство: +2% скорострельности, до 30%',     cost: 'Одно попадание по танку сбрасывает всё',
+      good: 'С каждым убийством стреляете чаще', bad: 'Попадание по танку сбрасывает всё' },
+    { id: 'powder',   name: 'Пороховой погреб',   gain: 'Убитый враг взрывается и поджигает соседей',        cost: 'Танк получает на 10% больше урона',
+      good: 'Убитый враг взрывается и жжёт соседей', bad: 'Урон по танку выше' },
+    { id: 'sapper',   name: 'Сапёрная сумка',     gain: 'Таран оставляет за собой мину',                     cost: 'Таран тратит на 40% больше энергии',
+      good: 'Таран оставляет мину', bad: 'Таран тратит больше энергии' },
+    { id: 'stern',    name: 'Кормовое орудие',    gain: 'Каждый выстрел бьёт и назад',                       cost: 'Вперёд снаряды на 10% слабее',
+      good: 'Каждый выстрел бьёт и назад', bad: 'Вперёд выстрелы слабее' },
+    { id: 'rime',     name: 'Иней',               gain: 'Крит замедляет врага',                              cost: 'Урон крита ниже на 20%',
+      good: 'Крит замедляет врага', bad: 'Крит слабее' },
+    { id: 'horn',     name: 'Охотничий рог',      gain: 'За убитую элиту: ремкомплект',                      cost: 'За обычных врагов ремкомплекта нет',
+      good: 'За убитую элиту даётся ремкомплект', bad: 'С обычных врагов ремкомплектов нет' },
+    { id: 'ransom',   name: 'Откуп',              gain: 'Треть урона по танку оплачивает золото',             cost: 'Единица урона стоит 1 золото',
+      good: 'Золото оплачивает треть урона по танку', bad: 'Золото тает в бою' },
+    { id: 'brink',    name: 'Последний рубеж',    gain: 'Прочность ниже трети: выстрелы на 40% сильнее',     cost: 'Ремкомплект чинит на треть меньше',
+      good: 'Прочности мало: выстрелы сильнее', bad: 'Ремкомплект чинит меньше' },
+    { id: 'sentry',   name: 'Ледовый караул',     gain: 'Снаряды турелей замедляют врагов',                  cost: 'Урон турелей ниже на 20%',
+      good: 'Турели замедляют врагов', bad: 'Турели бьют слабее' },
+    { id: 'mirror',   name: 'Осколок зеркала',    gain: 'Отбитые щитом снаряды взрываются',                  cost: 'Щит откатывается на 30% дольше',
+      good: 'Отбитые щитом снаряды взрываются', bad: 'Щит готов реже' },
+    { id: 'leash',    name: 'Цепь Орла',          gain: 'Рядом с Орлом умения откатываются в 1,5 раза быстрее', cost: 'Вдали от Орла: на 15% медленнее',
+      good: 'Рядом с Орлом умения готовы раньше', bad: 'Вдали от Орла позже' },
+    // Opened by contracts: they join from the next run and never in the Daily Run
+    { id: 'pump',     contract: true, name: 'Кровавый насос',        gain: 'Каждое убийство чинит 2% прочности',             cost: 'Прочность танка ниже на 15%',
+      good: 'Каждое убийство чинит танк', bad: 'Прочность танка ниже' },
+    { id: 'core',     contract: true, name: 'Бронебойный сердечник', gain: 'Снаряды пробивают ещё двух врагов',              cost: 'Выстрелы на 12% слабее',
+      good: 'Снаряды пробивают врагов насквозь', bad: 'Выстрелы слабее' },
+    { id: 'rod',      contract: true, name: 'Громоотвод',            gain: 'Каждый 5-й выстрел бьёт током трёх врагов',      cost: 'Запас энергии меньше на 25%',
+      good: 'Иногда выстрел бьёт врагов током', bad: 'Запас энергии меньше' },
+    { id: 'clock',    contract: true, name: 'Часовой механизм',      gain: 'После умения 3 с стреляете на 35% чаще',         cost: 'Умения тратят на 25% больше энергии',
+      good: 'После умения стреляете чаще', bad: 'Умения тратят больше энергии' },
+    { id: 'surge',    contract: true, name: 'Разгон',                gain: 'После тарана следующий выстрел втрое сильнее',   cost: 'Сам таран бьёт вдвое слабее',
+      good: 'После тарана выстрел втрое сильнее', bad: 'Сам таран слабее' },
+    { id: 'purse',    contract: true, name: 'Казна',                 gain: 'За каждые 100 золота +2% урона, до 30%',         cost: 'В кузнице всё дороже на 25%',
+      good: 'Чем больше золота, тем сильнее выстрелы', bad: 'В кузнице всё дороже' }
+  ];
+  // What two trophies give only together
+  IS.TROPHY_PAIRS = [
+    { ids: ['vat', 'ice'],       text: 'Замедленному врагу лужа вредит вдвое' },
+    { ids: ['vat', 'rime'],      text: 'Замедленному врагу лужа вредит вдвое' },
+    { ids: ['vat', 'sentry'],    text: 'Замедленному врагу лужа вредит вдвое' },
+    { ids: ['vat', 'powder'],    text: 'Лужа горит' },
+    { ids: ['vat', 'coil'],      text: 'Ток из лужи бьёт ещё двух врагов' },
+    { ids: ['mirror', 'powder'], text: 'Отбитые снаряды поджигают' },
+    { ids: ['crown', 'powder'],  text: 'Союзная элита в конце взрывается' },
+    { ids: ['saw', 'sapper'],    text: 'Таран оставляет вторую мину в конце' }
+  ];
+  IS.trophy = function (id) {
+    return IS.TROPHIES.find(function (t) { return t.id === id; }) || null;
+  };
+  // ==================== CONTRACTS ====================
+  // Goals between runs; the conditions are in contracts.js under the same id. They open variety,
+  // never strength. The order is from easy to hard: it decides which goals a new player sees.
+  // n: how much is needed. mode: 'sum' over all runs, 'max' the best run, 'run' within one run.
+  // hint: a hidden contract shows this instead of its text until it is finished.
+  IS.CONTRACTS = [
+    { id: 'dry',     n: 1,   mode: 'run', text: 'Победите босса без ремкомплектов',                         reward: { trophy: 'pump' } },
+    { id: 'paladin', n: 4,   mode: 'max', text: 'Дойдите Паладином до 4-го этажа',                          reward: { kit: 'paladin' },     tank: 'paladin' },
+    { id: 'calm',    n: 1,   mode: 'run', text: 'Пройдите этаж, на котором Орёл не получил урона',          reward: { paint: 'temple' } },
+    { id: 'ash',     n: 100, mode: 'sum', text: 'Сожгите 100 врагов',                                       reward: { paint: 'ash' } },
+    { id: 'rail',    n: 1,   mode: 'run', text: 'Убейте 3 врагов одним выстрелом рельсотрона',              reward: { trophy: 'core' } },
+    { id: 'quick',   n: 1,   mode: 'run', text: 'Победите Молоха быстрее чем за минуту',                    reward: { paint: 'coal' } },
+    { id: 'mythic',  n: 1,   mode: 'run', text: 'Соберите мифическую пушку в Кубе',                         reward: { trophy: 'rod' } },
+    { id: 'pyro',    n: 5,   mode: 'max', text: 'Дойдите Пиромантом до 5-го этажа',                         reward: { kit: 'pyro' },        tank: 'pyro' },
+    { id: 'techno',  n: 5,   mode: 'max', text: 'Дойдите Инженером до 5-го этажа',                          reward: { kit: 'techno' },      tank: 'techno' },
+    { id: 'sniper',  n: 5,   mode: 'max', text: 'Дойдите Снайпером до 5-го этажа',                          reward: { kit: 'cryo_sniper' }, tank: 'cryo_sniper' },
+    { id: 'thaw',    n: 1,   mode: 'run', text: 'Победите Левиафана, ни разу не замёрзнув',                 reward: { paint: 'polar' } },
+    { id: 'pact',    n: 2,   mode: 'run', text: 'Пройдите 2 этажа с «Кровавым Договором» за один поход',    reward: { paint: 'crimson' } },
+    { id: 'guard',   n: 1,   mode: 'run', text: 'Победите босса с 5-го этажа, сохранив Орла почти целым', more: 'У Орла должно остаться не меньше 90% прочности', reward: { trophy: 'clock' } },
+    { id: 'hard5',   n: 1,   mode: 'run', text: 'Победите босса 5-го этажа на «Тяжёлой»',                   reward: { paint: 'steel' } },
+    { id: 'throne',  n: 1,   mode: 'run', text: 'Победите босса 10-го этажа',                               reward: { paint: 'gold' } },
+    { id: 'ram',     n: 1,   mode: 'run', text: 'Убейте элиту тараном',                                     reward: { trophy: 'surge' },    hint: 'Танку не всегда нужна пушка' },
+    { id: 'purse',   n: 1,   mode: 'run', text: 'Держите при себе 1000 золота',                             reward: { trophy: 'purse' },    hint: 'Полный кошель тоже оружие' },
+    { id: 'proud',   n: 2,   mode: 'run', text: 'Откажитесь от двух трофеев за один поход',                 reward: { paint: 'ghost' },     hint: 'Гордый уходит с пустыми руками' }
+  ];
+  // Another start for a tank: a cannon of its own kind and another first skill, equal strength.
+  // dmgMult levels the damage with the usual start; base: a cannon that has no common kind.
+  IS.KITS = {
+    paladin:     { name: 'Штурмовик', style: 'shotgun', skill: 'shield', weaponName: 'Картечница штурмовика', dmgMult: 1.25 },
+    pyro:        { name: 'Осадный', style: 'heavy', skill: 'fan', weaponName: 'Гаубица осады', dmgMult: 1.04 },
+    techno:      { name: 'Грозовой', style: 'lightning', skill: 'overcharge', weaponName: 'Грозовая катушка', dmgMult: 1,
+      base: { style: 'lightning', dmg: 42, rof: 1.3, projSpeed: 600, brickPower: 1, chainLightning: 5 } },
+    cryo_sniper: { name: 'Рельсовый', style: 'rail', skill: 'mortar', weaponName: 'Полевой рельсотрон', dmgMult: 0.86 }
+  };
+  // color: the hue of the whole tank; light: darker below 1, lighter above. cost: for Glory.
+  IS.PAINTS = [
+    { id: 'temple',  name: 'Храмовая',  color: '#5b8a7c', light: 0.95 },
+    { id: 'ash',     name: 'Пепельная', color: '#8d8780', light: 0.95 },
+    { id: 'coal',    name: 'Угольная',  color: '#4a4650', light: 0.6 },
+    { id: 'polar',   name: 'Полярная',  color: '#bcd6ea', light: 1.45 },
+    { id: 'crimson', name: 'Багровая',  color: '#b3222e', light: 0.95 },
+    { id: 'steel',   name: 'Стальная',  color: '#4f86c6', light: 1 },
+    { id: 'gold',    name: 'Золотая',   color: '#f0b429', light: 1.25 },
+    { id: 'ghost',   name: 'Призрачная', color: '#8f6fe0', light: 1.15 },
+    { id: 'marsh',   name: 'Болотная',  color: '#7d8a35', light: 0.95, cost: 400 },
+    { id: 'sand',    name: 'Песчаная',  color: '#cf9f62', light: 1.15, cost: 700 },
+    { id: 'amber',   name: 'Янтарная',  color: '#e0701a', light: 1.1,  cost: 1200 }
+  ];
+  IS.paint = function (id) {
+    return IS.PAINTS.find(function (p) { return p.id === id; }) || null;
+  };
+  // The second boss inside the chimera of an Abyss floor
+  IS.chimeraBossId = function (floor) {
+    var second = IS.FLOOR_THEMES[(floor + 3) % IS.FLOOR_THEMES.length];
+    return second.bossId === 'iron_lord' ? 'leviathan' : second.bossId;
+  };
+
+  // ==================== EQUIPMENT SETS (2/4 & 4/4 BONUSES) ====================
+  IS.ITEM_SETS = {
+    inferno: {
+      id: 'inferno',
+      name: 'Сет Инферно',
+      color: '#ff6e2e',
+      art: 'tal_fire_aura',
+      bonus2Title: 'Пылающий След',
+      bonus2Desc: 'Танк на ходу поджигает врагов рядом. Радиус взрыва +25%.',
+      bonus4Title: 'Детонация Пепла',
+      bonus4Desc: 'Горящий враг при гибели взрывается: 140% урона, поджигает соседей.'
+    },
+    storm: {
+      id: 'storm',
+      name: 'Сет Шторма',
+      color: '#66b8ff',
+      art: 'tal_chain',
+      bonus2Title: 'Грозовой Рывок',
+      bonus2Desc: 'Таран бьёт молниями вокруг и оглушает на 1.1 с. Его откат −25%.',
+      bonus4Title: 'Матрица Теслы',
+      bonus4Desc: 'Каждые 2.2 с молния бьёт 3 врагов. Умения дешевле на 25%.'
+    },
+    citadel: {
+      id: 'citadel',
+      name: 'Сет Цитадели',
+      color: '#ffd85e',
+      art: 'base_walls',
+      bonus2Title: 'Благословение Орла',
+      bonus2Desc: 'Рядом с Орлом: +22% урона, −20% урона по танку. Каждый 3-й выстрел чинит Орла на 12 HP.',
+      bonus4Title: 'Несокрушимый Бастион',
+      bonus4Desc: 'Турели стреляют чаще на 45%. Раз в 8 с барьер гасит удар.'
+    },
+    abyss: {
+      id: 'abyss',
+      name: 'Сет Бездны',
+      color: '#d175ff',
+      art: 'ui_rift',
+      bonus2Title: 'Жатва Крови',
+      bonus2Desc: '+10% вампиризма, +18% шанса крита. После крита враг получает +25% урона.',
+      bonus4Title: 'Эхо Пустоты',
+      bonus4Desc: 'Каждый 4-й выстрел: ещё 3 снаряда сквозь стены, 130% урона.'
+    }
+  };
+  IS.ITEM_SET_IDS = ['inferno', 'storm', 'citadel', 'abyss'];
+
+  // ==================== HAND-PAINTED GOTHIC ART ICON REGISTRY ====================
+  var RECIPE_ART = {
+    armageddon_volcano: 'evo_armageddon',
+    zeus_lance: 'evo_zeus',
+    blizzard_scatter: 'evo_blizzard',
+    plague_shredder: 'evo_plague',
+    imperial_triplex: 'evo_imperial'
+  };
+  var WEAPON_ART = {
+    standard: 'wpn_standard',
+    twin: 'wpn_twin',
+    heavy: 'wpn_heavy',
+    shotgun: 'wpn_shotgun',
+    flame: 'wpn_flame',
+    rail: 'wpn_rail',
+    plasma: 'wpn_plasma',
+    lightning: 'wpn_plasma',
+    frost: 'wpn_frost',
+    acid: 'wpn_acid',
+    gatling: 'wpn_gatling'
+  };
+  var SLOT_ART = {
+    cannon: 'slot_cannon',
+    hull: 'slot_hull',
+    tracks: 'slot_tracks',
+    relic: 'slot_relic'
+  };
+  var CLASS_ART = {
+    paladin: 'class_paladin',
+    pyro: 'class_pyro',
+    techno: 'class_techno',
+    cryo_sniper: 'class_cryo'
+  };
+  var TRICK_ART = {
+    eagle_eye: 'wpn_rail', siege_tactician: 'ui_skull', eagle_blessing: 'crest', treasure_hunter: 'ui_chest',
+    evasion_drift: 'slot_tracks', bulldozer: 'skill_dash', nitro_leech: 'tal_vamp', iron_momentum: 'slot_hull',
+    ap_shells: 'trophy_core', ricochet_shot: 'ui_steel', cluster_rounds: 'tal_explosive', inferno_crits: 'wpn_flame',
+    rapid_cycle: 'trophy_clock', soul_siphon: 'tal_chain', auto_aegis: 'skill_shield', twin_mortar: 'tal_mortar'
+  };
+  var CREW_ART = {
+    commander: 'crew_commander',
+    gunner: 'crew_gunner',
+    driver: 'crew_mechanic',
+    mechanic: 'crew_mechanic',
+    loader: 'crew_loader'
+  };
+  var BASE_ART = {
+    walls: 'base_walls',
+    towers: 'base_towers',
+    beacon: 'base_beacon',
+    forge: 'base_forge',
+    vault: 'base_vault'
+  };
+  var TALENT_ART = {
+    multishot: 'tal_multi',
+    multi_shot: 'tal_multi',
+    drone: 'tal_drone',
+    orbit_drone: 'tal_drone',
+    fire_aura: 'tal_fire_aura',
+    explosive_shells: 'tal_explosive',
+    chain_arc: 'tal_chain',
+    auto_mortar: 'tal_mortar',
+    wallbreaker: 'tal_wallbreaker',
+    overdrive: 'tal_overdrive',
+    ricochet_storm: 'wpn_rail',
+    vampiric_citadel: 'tal_vamp'
+  };
+  var TANK_UPG_ART = {
+    gunBore: 'slot_cannon',
+    cannon_caliber: 'slot_cannon',
+    plating: 'slot_hull',
+    reactive_armor: 'slot_hull',
+    autoloader: 'tal_overdrive',
+    engine: 'slot_tracks',
+    turbo_engine: 'slot_tracks',
+    reactor: 'slot_relic',
+    arcane_reactor: 'slot_relic',
+    fieldRepair: 'ui_repair',
+    citadel_ward: 'base_walls'
+  };
+  var RUNE_ART = {
+    inferno: 'wpn_flame',
+    frost: 'wpn_frost',
+    storm: 'wpn_plasma',
+    plague: 'wpn_acid',
+    blood: 'tal_vamp'
+  };
+  var RIFT_ART = {
+    normal: 'ui_rift',
+    mirror_ricochet: 'wpn_rail',
+    glass_world: 'evo_blizzard',
+    blood_pact: 'tal_vamp',
+    breakout: 'tal_wallbreaker',
+    abyss_dark: 'ui_skull',
+    iron_blitz: 'tal_overdrive'
+  };
+  var MODE_ART = {
+    altars: 'base_beacon',
+    siege: 'base_walls',
+    escort: 'crest',
+    forges: 'base_forge',
+    hunt: 'ui_skull'
+  };
+  var EMOJI_ART = {
+    '🛡️': 'slot_hull', '🛡': 'slot_hull',
+    '🔥': 'wpn_flame', '🌋': 'evo_armageddon',
+    '⚡': 'tal_chain', '🌩️': 'evo_zeus', '🌩': 'evo_zeus',
+    '❄️': 'wpn_frost', '❄': 'wpn_frost',
+    '☣️': 'wpn_acid', '☣': 'wpn_acid',
+    '🔫': 'wpn_standard', '💥': 'tal_explosive', '💢': 'wpn_shotgun',
+    '💣': 'ui_mine', '☄️': 'tal_mortar', '☄': 'tal_mortar',
+    '🎯': 'wpn_rail', '⚙️': 'tal_overdrive', '⚙': 'tal_overdrive',
+    '🩸': 'tal_vamp', '💚': 'tal_vamp', '❤️': 'tal_vamp',
+    '💎': 'evo_blizzard', '🔋': 'slot_relic', '🔮': 'ui_cube',
+    '🧱': 'ui_brick', '🗼': 'base_towers', '🏰': 'base_walls',
+    '🏦': 'base_vault', '⚒️': 'base_forge', '⚒': 'base_forge',
+    '🔧': 'ui_repair', '🔒': 'ui_lock', '🏆': 'ui_glory',
+    '🦅': 'crest', '💀': 'ui_skull', '🌀': 'ui_rift',
+    '🌑': 'ui_rift', '🚨': 'tal_wallbreaker', '🛸': 'tal_drone',
+    '💨': 'slot_tracks', '🌪️': 'evo_plague', '🌪': 'evo_plague',
+    '⚔️': 'slot_cannon', '⚔': 'slot_cannon', '✨': 'base_beacon',
+    '👑': 'evo_imperial', '✦': 'base_beacon', '★': 'ui_glory',
+    '⛩️': 'base_beacon', '🚂': 'crest', '🪞': 'wpn_rail',
+    '🎲': 'ui_chest', '🪖': 'slot_hull', '⏱️': 'wpn_frost',
+    '⇶': 'wpn_rail', '🧬': 'ui_rift', '🎖️': 'crew_commander'
+  };
+  // Signs that systems draw as colour pictures. Written as codes: no emoji in the source.
+  var EMOJI_RX = /(?:[\uD83C-\uD83E][\uDC00-\uDFFF]|[\u231A\u231B\u23E9-\u23FA\u2600-\u2604\u2614\u2615\u2620-\u2623\u2638\u2692-\u2699\u26A0\u26A1\u26CF-\u26FD\u2728\u2744\u2747\u2763\u2764\u267B\u2B06\u2B07]|[\u2190-\u2BFF]\uFE0F)[\uFE0F\u200D]*/g;
+  var canvasImgCache = {};
+
+  IS.Icons = {
+    path: function (id) {
+      return 'assets/icons/' + (id || 'crest') + '.jpg';
+    },
+    img: function (id, cls, alt) {
+      return '<img class="art-icon' + (cls ? (' ' + cls) : '') + '" src="assets/icons/' + (id || 'crest') + '.jpg" alt="' + (alt || '') + '" draggable="false">';
+    },
+    itemId: function (item) {
+      if (!item) return 'slot_cannon';
+      if (item.recipeId && RECIPE_ART[item.recipeId]) return RECIPE_ART[item.recipeId];
+      if (item.slot === 'cannon') return WEAPON_ART[item.style] || 'wpn_standard';
+      return SLOT_ART[item.slot] || 'slot_cannon';
+    },
+    item: function (item, cls) {
+      return IS.Icons.img(IS.Icons.itemId(item), cls, item ? item.name : '');
+    },
+    // The same picture the item has on the tank and on the ground, so that four hulls do not look alike
+    itemPicture: function (item) {
+      var id = item.recipeId && RECIPE_ART[item.recipeId];
+      return id ? IS.Icons.img(id, 'item-picture', item.name)
+        : '<img class="item-picture" src="' + IS.Sprites.url(IS.Sprites.forItem(item)) + '" alt="' + item.name + '" draggable="false">';
+    },
+    weapon: function (style, cls) { return IS.Icons.img(WEAPON_ART[style] || 'wpn_standard', cls); },
+    recipe: function (id, cls) { return IS.Icons.img(RECIPE_ART[id] || 'ui_cube', cls); },
+    slot: function (slotId, cls) { return IS.Icons.img(SLOT_ART[slotId] || 'slot_cannon', cls); },
+    classPortrait: function (id, cls) { return IS.Icons.img(CLASS_ART[id] || 'class_paladin', cls); },
+    crew: function (id, cls) { return IS.Icons.img(CREW_ART[id] || 'crew_commander', cls); },
+    trick: function (id, cls) { return IS.Icons.img(TRICK_ART[id], cls); },
+    crewSrc: function (id) { return 'assets/icons/' + (CREW_ART[id] || 'crew_commander') + '.jpg'; },
+    base: function (id, cls) { return IS.Icons.img(BASE_ART[id] || 'base_walls', cls); },
+    talent: function (id, cls) { return IS.Icons.img(TALENT_ART[id] || 'tal_explosive', cls); },
+    skill: function (id, cls) { return IS.Icons.img('skill_' + id, cls); },
+    boss: function (id, cls) { return IS.Icons.img('boss_' + id, cls); },
+    trophy: function (id, cls) { return IS.Icons.img('trophy_' + id, cls, (IS.trophy(id) || {}).name); },
+    tankUpgrade: function (id, cls) { return IS.Icons.img(TANK_UPG_ART[id] || 'slot_cannon', cls); },
+    rune: function (id, cls) { return IS.Icons.img(RUNE_ART[id] || 'wpn_flame', cls); },
+    rift: function (id, cls) { return IS.Icons.img(RIFT_ART[id] || 'ui_rift', cls); },
+    mode: function (id, cls) { return IS.Icons.img(MODE_ART[id] || 'base_beacon', cls); },
+    set: function (setId, cls) {
+      var s = IS.ITEM_SETS && IS.ITEM_SETS[setId];
+      return IS.Icons.img(s ? s.art : 'ui_cube', cls);
+    },
+    mapEmoji: function (em) {
+      return EMOJI_ART[em] || 'base_beacon';
+    },
+    // Text for the screen without colour emoji. Plain signs (check, cross, star) stay.
+    plain: function (text) {
+      return String(text === undefined || text === null ? '' : text)
+        .replace(EMOJI_RX, '').replace(/ {2,}/g, ' ').replace(/^ +/, '');
+    },
+    // The same as safe HTML: the first emoji becomes its painted icon.
+    rich: function (text) {
+      var src = String(text === undefined || text === null ? '' : text);
+      var found = src.match(EMOJI_RX);
+      var body = IS.Icons.plain(src).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      if (!found) return body;
+      var em = found[0];
+      var art = EMOJI_ART[em] || EMOJI_ART[em.replace('\uFE0F', '')] || EMOJI_ART[em + '\uFE0F'];
+      return (art ? IS.Icons.img(art, 'xs') + ' ' : '') + body;
+    },
+    getCanvasImage: function (id, onLoad) {
+      var key = id || 'base_beacon';
+      var entry = canvasImgCache[key];
+      if (!entry) {
+        if (typeof Image === 'undefined') return null;
+        var im = new Image();
+        entry = { img: im, loaded: false, failed: false, cbs: [] };
+        canvasImgCache[key] = entry;
+        im.onload = function () {
+          entry.loaded = true;
+          var list = entry.cbs.slice();
+          entry.cbs.length = 0;
+          for (var i = 0; i < list.length; i++) list[i]();
+        };
+        im.onerror = function () {
+          entry.failed = true;
+          entry.cbs.length = 0;
+        };
+        im.src = 'assets/icons/' + key + '.jpg';
+      }
+      if (entry.loaded) return entry.img;
+      if (entry.failed) return null;
+      if (onLoad && entry.cbs.indexOf(onLoad) === -1) entry.cbs.push(onLoad);
+      return null;
+    }
+  };
+
+  // ==================== DETERMINISTIC SEEDED PRNG (MULBERRY32 + DAILY RUN SEED) ====================
+  function hashSeedStr(str) {
+    var h = 2166136261 >>> 0;
+    var s = String(str || 'IRON');
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h || 1;
+  }
+
+  var rngState = 0;
+  var rngSeeded = false;
+  IS.RNG = {
+    seedStr: '',
+    setSeed: function (seedStr) {
+      if (!seedStr) {
+        rngSeeded = false;
+        this.seedStr = '';
+        return;
+      }
+      this.seedStr = String(seedStr);
+      rngState = hashSeedStr(this.seedStr);
+      rngSeeded = true;
+    },
+    clear: function () {
+      rngSeeded = false;
+      this.seedStr = '';
+    },
+    next: function () {
+      if (!rngSeeded) return Math.random();
+      rngState = (rngState + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(rngState ^ (rngState >>> 15), 1 | rngState);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    },
+    // Number from 0 to 1 for a key. Does not touch the shared sequence above.
+    at: function (key) {
+      var t = (hashSeedStr(key) + 0x6D2B79F5) >>> 0;
+      t = Math.imul(t ^ (t >>> 15), 1 | t);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    },
+    // Runs fn on its own sequence for a key, then puts the shared one back where it was
+    withSeed: function (key, fn) {
+      var state = rngState, seeded = rngSeeded, str = this.seedStr;
+      this.setSeed(key);
+      try {
+        return fn();
+      } finally {
+        rngState = state;
+        rngSeeded = seeded;
+        this.seedStr = str;
+      }
+    },
+    getDailySeed: function () {
+      var d = new Date();
+      var y = d.getFullYear();
+      var m = String(d.getMonth() + 1).padStart(2, '0');
+      var day = String(d.getDate()).padStart(2, '0');
+      return y + '-' + m + '-' + day;
+    }
+  };
+
+  IS.UTILS = {
+    clamp: function (v, min, max) {
+      return v < min ? min : (v > max ? max : v);
+    },
+    rand: function (min, max) {
+      return min + IS.RNG.next() * (max - min);
+    },
+    randInt: function (min, max) {
+      return Math.floor(min + IS.RNG.next() * (max - min + 1));
+    },
+    pick: function (arr) {
+      return arr[Math.floor(IS.RNG.next() * arr.length)];
+    },
+    dist: function (x1, y1, x2, y2) {
+      var dx = x2 - x1;
+      var dy = y2 - y1;
+      return Math.sqrt(dx * dx + dy * dy);
+    },
+    angleDiff: function (a, b) {
+      var d = b - a;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    },
+    lerpAngle: function (a, b, t) {
+      return a + IS.UTILS.angleDiff(a, b) * t;
+    }
+  };
+})(window.IronSanctuary);

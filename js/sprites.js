@@ -1,0 +1,342 @@
+// Painted sprites for tanks, enemies, drops and field objects.
+// Files live in assets/sprites and are made by scripts/art/cut.mjs (drawn by an image
+// service) or scripts/art/forged.mjs (painted by code).
+window.IronSanctuary = window.IronSanctuary || {};
+(function (IS) {
+  'use strict';
+
+  // name: [length on the field, pivot x, pivot y]
+  //   length: size of the picture's longer side in world units;
+  //   pivot: the point (0..1 of width and height) that sits on the object's centre
+  //   and that the sprite turns around.
+  // An entry means that assets/sprites/<name>.png exists.
+  var MANIFEST = {
+    armor_bastion: [45, 0.5, 0.5],
+    armor_cuirass: [45, 0.5, 0.5],
+    armor_gothic: [45, 0.5, 0.5],
+    armor_riveted: [45, 0.5, 0.5],
+    body_cryo: [40, 0.433, 0.5],
+    body_paladin: [37, 0.5, 0.5],
+    body_pyro: [37, 0.487, 0.5],
+    body_techno: [36, 0.5, 0.5],
+    boss_archon_tesla_gun: [46, 0.262, 0.5],
+    boss_archon_tesla_hull: [47, 0.49, 0.496],
+    boss_behemoth_gun: [46, 0.328, 0.5],
+    boss_behemoth_hull: [51, 0.484, 0.498],
+    boss_crimson_cardinal_gun: [46, 0.302, 0.5],
+    boss_crimson_cardinal_hull: [47, 0.491, 0.498],
+    boss_crusher_gun: [47, 0.26, 0.5],
+    boss_crusher_hull: [51, 0.448, 0.494],
+    boss_drowned_admiral_gun: [46, 0.276, 0.5],
+    boss_drowned_admiral_hull: [50, 0.457, 0.498],
+    boss_dune_scorpion_gun: [46, 0.264, 0.5],
+    boss_dune_scorpion_hull: [50, 0.455, 0.491],
+    boss_gear_juggernaut_gun: [46, 0.264, 0.5],
+    boss_gear_juggernaut_hull: [50, 0.474, 0.494],
+    boss_iron_lord_gun: [46, 0.262, 0.5],
+    boss_iron_lord_hull: [51, 0.452, 0.496],
+    boss_leviathan_gun: [46, 0.302, 0.5],
+    boss_leviathan_hull: [54, 0.48, 0.497],
+    boss_moloch_gun: [46, 0.288, 0.5],
+    boss_moloch_hull: [50, 0.458, 0.499],
+    decor_ash_desert: [240, 0.5, 0.5],
+    decor_blood_cathedral: [240, 0.5, 0.5],
+    decor_catacombs: [240, 0.5, 0.5],
+    decor_clockwork_vault: [240, 0.5, 0.5],
+    decor_frost_ring: [240, 0.5, 0.5],
+    decor_lava_bridges: [240, 0.5, 0.5],
+    decor_obsidian_arena: [240, 0.5, 0.5],
+    decor_storm_spire: [240, 0.5, 0.5],
+    decor_sunken_crypt: [240, 0.5, 0.5],
+    decor_toxic_ruins: [240, 0.5, 0.5],
+    drop_censer: [31, 0.5, 0.5],
+    drop_frost_seal: [26, 0.5, 0.5],
+    drop_gold: [26, 0.5, 0.5],
+    drop_heal: [26, 0.5, 0.5],
+    drop_mana: [26, 0.5, 0.5],
+    drop_reliquary: [26, 0.5, 0.5],
+    eagle: [46, 0.5, 0.5],
+    eagle_royal: [46, 0.5, 0.5],
+    foe_cryo_gun: [31, 0.319, 0.5],
+    foe_cryo_hull: [42, 0.478, 0.494],
+    foe_flamer_gun: [33, 0.262, 0.5],
+    foe_flamer_hull: [39, 0.493, 0.497],
+    foe_heavy_gun: [38, 0.319, 0.5],
+    foe_heavy_hull: [38, 0.499, 0.497],
+    foe_kamikaze_hull: [42, 0.467, 0.5],
+    foe_medic_gun: [26, 0.338, 0.5],
+    foe_medic_hull: [38, 0.5, 0.5],
+    foe_mortar_gun: [29, 0.4, 0.5],
+    foe_mortar_hull: [38, 0.483, 0.495],
+    foe_sapper_gun: [28, 0.296, 0.5],
+    foe_sapper_hull: [42, 0.43, 0.498],
+    foe_scout_gun: [25, 0.281, 0.5],
+    foe_scout_hull: [40, 0.5, 0.496],
+    foe_shieldbearer_gun: [30, 0.262, 0.5],
+    foe_shieldbearer_hull: [42, 0.404, 0.499],
+    foe_sniper_gun: [50, 0.208, 0.5],
+    foe_sniper_hull: [42, 0.55, 0.497],
+    foe_soldier_gun: [35, 0.273, 0.5],
+    foe_soldier_hull: [38, 0.508, 0.497],
+    foe_tesla_gun: [33, 0.27, 0.5],
+    foe_tesla_hull: [38, 0.493, 0.492],
+    fx_blast_1: [60, 0.5, 0.5],
+    fx_blast_2: [60, 0.5, 0.5],
+    fx_blast_3: [60, 0.5, 0.5],
+    fx_burst: [60, 0.5, 0.5],
+    fx_cart: [60, 0.5, 0.5],
+    fx_crack_1: [60, 0.5, 0.45],
+    fx_crack_2: [60, 0.5, 0.5],
+    fx_crater: [60, 0.5, 0.5],
+    fx_drone: [20, 0.478, 0.493],
+    fx_frost: [60, 0.5, 0.5],
+    fx_rail: [60, 0.5, 0.5],
+    fx_rune: [60, 0.498, 0.5],
+    fx_shatter: [60, 0.5, 0.5],
+    fx_shield: [38, 0.5, 0.5],
+    fx_smoke: [60, 0.5, 0.5],
+    fx_splash: [60, 0.5, 0.5],
+    gun_acid: [41, 0.25, 0.5],
+    gun_flame: [41, 0.25, 0.5],
+    gun_frost: [48, 0.237, 0.5],
+    gun_gatling: [41, 0.29, 0.5],
+    gun_heavy: [43, 0.256, 0.5],
+    gun_lightning: [42, 0.256, 0.5],
+    gun_plasma: [36, 0.294, 0.5],
+    gun_rail: [50, 0.231, 0.5],
+    gun_shotgun: [38, 0.306, 0.5],
+    gun_standard: [43, 0.235, 0.5],
+    gun_twin: [44, 0.27, 0.5],
+    mine: [22, 0.5, 0.5],
+    portal_ring: [62, 0.5, 0.5],
+    portal_vortex: [40, 0.5, 0.5],
+    prop_altar: [46, 0.5, 0.64],
+    prop_barrel_acid: [33, 0.5, 0.52],
+    prop_barrel_cryo: [33, 0.5, 0.52],
+    prop_barrel_fire: [33, 0.5, 0.52],
+    prop_chest: [40, 0.5, 0.5],
+    prop_chest_cursed: [40, 0.5, 0.5],
+    prop_chest_golden: [40, 0.5, 0.5],
+    prop_chest_golden_open: [40, 0.5, 0.5],
+    prop_chest_open: [40, 0.5, 0.5],
+    prop_pylon: [42, 0.5, 0.66],
+    rank_2: [43, 0.5, 0.5],
+    rank_3: [43, 0.5, 0.5],
+    rank_4: [43, 0.5, 0.5],
+    rank_5: [43, 0.5, 0.5],
+    relic_crystal: [9, 0.5, 0.5],
+    relic_eye: [9, 0.5, 0.5],
+    relic_heart: [9, 0.5, 0.5],
+    relic_seal: [9, 0.5, 0.5],
+    shot_acid: [22, 0.5, 0.5],
+    shot_enemy: [22, 0.5, 0.5],
+    shot_flame: [22, 0.5, 0.5],
+    shot_frost: [22, 0.5, 0.5],
+    shot_gatling: [22, 0.5, 0.5],
+    shot_heavy: [22, 0.5, 0.5],
+    shot_lightning: [22, 0.5, 0.5],
+    shot_plasma: [22, 0.5, 0.5],
+    shot_rail: [22, 0.5, 0.5],
+    shot_shell: [22, 0.5, 0.5],
+    shot_shotgun: [22, 0.5, 0.5],
+    tile_bush: [38, 0.5, 0.5],
+    tile_grate: [38, 0.5, 0.5],
+    tile_steel: [38, 0.5, 0.5],
+    tile_steel_2: [38, 0.5, 0.5],
+    tile_steel_side: [38, 0.5, 0.5],
+    torch_base: [14, 0.5, 0.4],
+    torch_flame: [15, 0.5, 0.85],
+    tower_base: [42, 0.5, 0.5],
+    tower_gun: [40, 0.38, 0.5],
+    tracks_assault: [38, 0.5, 0.5],
+    tracks_phantom: [38, 0.5, 0.5],
+    tracks_spiked: [38, 0.5, 0.5],
+    tracks_steel: [38, 0.5, 0.5]
+  };
+
+  // Grey seamless textures of the floor and walls: assets/sprites/<name>.jpg
+  var TEXTURES = ['tex_lava', 'tex_liquid', 'tex_floor_stone', 'tex_wall_brick', 'tex_wall_core', 'tex_floor_cracked', 'tex_floor_sand', 'tex_floor_metal', 'tex_ice', 'tex_rock'];
+
+  var cache = {};
+
+  var loaded = 0;
+
+  function load(name) {
+    var e = cache[name];
+    if (e) return e;
+    e = cache[name] = { img: null, ready: false, tints: {}, glows: {} };
+    var isTexture = TEXTURES.indexOf(name) !== -1;
+    if ((!MANIFEST[name] && !isTexture) || typeof Image === 'undefined') return e;
+    var im = new Image();
+    e.img = im;
+    im.onload = function () { e.ready = true; loaded++; };
+    im.src = 'assets/sprites/' + name + (isTexture ? '.jpg' : '.png');
+    return e;
+  }
+
+  function canvas(w, h) {
+    var c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+
+  // Solid silhouette in one colour (white for the hit flash). Pixels are only
+  // drawn, never read back, so this works over file://.
+  function tint(e, color) {
+    if (e.tints[color]) return e.tints[color];
+    var c = canvas(e.img.width, e.img.height);
+    var x = c.getContext('2d');
+    x.drawImage(e.img, 0, 0);
+    x.globalCompositeOperation = 'source-in';
+    x.fillStyle = color;
+    x.fillRect(0, 0, c.width, c.height);
+    e.tints[color] = c;
+    return c;
+  }
+
+  // A grey picture coloured as a whole: white becomes the colour, black stays black.
+  function colored(e, color) {
+    var key = 'c' + color;
+    if (e.tints[key]) return e.tints[key];
+    var c = canvas(e.img.width, e.img.height);
+    var x = c.getContext('2d');
+    x.drawImage(e.img, 0, 0);
+    x.globalCompositeOperation = 'multiply';
+    x.fillStyle = color;
+    x.fillRect(0, 0, c.width, c.height);
+    x.globalCompositeOperation = 'destination-in';
+    x.drawImage(e.img, 0, 0);
+    e.tints[key] = c;
+    return c;
+  }
+
+  // The picture in another paint: hue of the colour, light and shade of the drawing. A little of
+  // the old colour stays, so that brass, glass and rust can still be told apart.
+  function painted(e, paint) {
+    var key = 'p' + paint.id;
+    if (e.tints[key]) return e.tints[key];
+    var c = canvas(e.img.width, e.img.height);
+    var x = c.getContext('2d');
+    x.drawImage(e.img, 0, 0);
+    x.globalCompositeOperation = 'color';
+    x.globalAlpha = 0.85;
+    x.fillStyle = paint.color;
+    x.fillRect(0, 0, c.width, c.height);
+    x.globalCompositeOperation = paint.light < 1 ? 'multiply' : 'color-dodge';
+    x.globalAlpha = 1;
+    var v = Math.round(255 * (paint.light < 1 ? paint.light : 1 - 1 / paint.light));
+    x.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+    x.fillRect(0, 0, c.width, c.height);
+    x.globalCompositeOperation = 'destination-in';
+    x.drawImage(e.img, 0, 0);
+    e.tints[key] = c;
+    return c;
+  }
+
+  // Soft coloured outline, made once per sprite and colour: shadowBlur on every
+  // frame would be slow. Half the size is enough for something this blurred.
+  function glow(e, color) {
+    if (e.glows[color]) return e.glows[color];
+    var pad = Math.round(Math.max(e.img.width, e.img.height) * 0.12);
+    var c = canvas((e.img.width + pad * 2) / 2, (e.img.height + pad * 2) / 2);
+    var x = c.getContext('2d');
+    x.scale(0.5, 0.5);
+    x.shadowColor = color;
+    x.shadowBlur = pad * 0.4; // not scaled by the canvas transform
+    x.drawImage(e.img, pad, pad);
+    x.drawImage(e.img, pad, pad);
+    e.glows[color] = { img: c, pad: pad };
+    return e.glows[color];
+  }
+
+  IS.Sprites = {
+    MANIFEST: MANIFEST,
+    TEXTURES: TEXTURES,
+
+    // Grows with every loaded picture: ready tiles are rebuilt when it changes.
+    loadedCount: function () { return loaded; },
+
+    // The picture itself (sprite or texture), or null while it is not available.
+    image: function (name) {
+      var e = load(name);
+      return e.ready ? e.img : null;
+    },
+
+    // Shadow in the shape of the sprite. dx, dy: offset in the current axes.
+    shadow: function (ctx, name, dx, dy, scale) {
+      var m = MANIFEST[name];
+      if (!m || !load(name).ready) return;
+      var im = tint(load(name), '#000000');
+      var k = (m[0] * (scale || 1)) / Math.max(im.width, im.height);
+      var a = ctx.globalAlpha;
+      ctx.globalAlpha = a * 0.5;
+      ctx.drawImage(im, dx - im.width * k * m[1], dy - im.height * k * m[2], im.width * k, im.height * k);
+      ctx.globalAlpha = a;
+    },
+
+    // Sprite of an item lying on the ground or flying to the interface.
+    forItem: function (item) {
+      var prefix = { cannon: 'gun_', hull: 'armor_', tracks: 'tracks_', relic: 'relic_' };
+      return item ? prefix[item.slot] + IS.Loot.getItemKind(item) : null;
+    },
+
+    url: function (name) {
+      return MANIFEST[name] ? 'assets/sprites/' + name + '.png' : null;
+    },
+
+    // Draws the sprite around the current origin; nothing while the picture is loading.
+    // opts: fit (length instead of the manifest's), scale, flash (0..1 white), tint (colour),
+    // color (for grey art: colours it as a whole), paint (an entry of IS.PAINTS), glow (colour), glowAlpha, flipY
+    draw: function (ctx, name, opts) {
+      var m = MANIFEST[name];
+      if (!m) return;
+      var e = load(name);
+      if (!e.ready) return;
+      var o = opts || {};
+      var k = ((o.fit || m[0]) * (o.scale || 1)) / Math.max(e.img.width, e.img.height);
+      var w = e.img.width * k, h = e.img.height * k;
+      var x = -w * m[1], y = -h * m[2];
+      // The field is drawn without smoothing, which would make a shrunken sprite grainy.
+      var smooth = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = true;
+      if (o.flipY) { ctx.save(); ctx.scale(1, -1); }
+      if (o.glow) {
+        var g = glow(e, o.glow), a = ctx.globalAlpha;
+        ctx.globalAlpha = a * (o.glowAlpha === undefined ? 1 : o.glowAlpha);
+        ctx.imageSmoothingQuality = 'low';
+        ctx.drawImage(g.img, x - g.pad * k, y - g.pad * k, w + g.pad * 2 * k, h + g.pad * 2 * k);
+        ctx.globalAlpha = a;
+      }
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(o.paint ? painted(e, o.paint) : (o.color ? colored(e, o.color) : e.img), x, y, w, h);
+      if (o.tint) {
+        var ta = ctx.globalAlpha;
+        ctx.globalAlpha = ta * 0.45;
+        ctx.drawImage(tint(e, o.tint), x, y, w, h);
+        ctx.globalAlpha = ta;
+      }
+      if (o.flash > 0) {
+        var fa = ctx.globalAlpha;
+        ctx.globalAlpha = fa * Math.min(1, o.flash);
+        ctx.drawImage(tint(e, '#ffffff'), x, y, w, h);
+        ctx.globalAlpha = fa;
+      }
+      if (o.flipY) ctx.restore();
+      ctx.imageSmoothingEnabled = smooth;
+    },
+
+    // Distance from the pivot to the right edge: where the barrel ends.
+    muzzle: function (name) {
+      var m = MANIFEST[name], im = m && load(name).img;
+      if (!im || !im.width) return 25;
+      return m[0] * (im.width / Math.max(im.width, im.height)) * (1 - m[1]);
+    },
+
+    preload: function () {
+      Object.keys(MANIFEST).concat(TEXTURES).forEach(load);
+    }
+  };
+
+  IS.Sprites.preload();
+})(window.IronSanctuary);

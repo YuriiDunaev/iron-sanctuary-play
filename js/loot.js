@@ -1,0 +1,915 @@
+window.IronSanctuary = window.IronSanctuary || {};
+
+(function (IS) {
+  var U = IS.UTILS;
+  var nextItemUid = 1;
+
+  // Radically distinct weapon archetypes so every cannon drop plays & feels completely different!
+  var CANNON_BASES = [
+    { name: 'Штурмовая пушка', gender: 'f',       tag: 'штурм',    style: 'standard', dmg: 26, rof: 2.25, projSpeed: 500, brickPower: 1, critChance: 12, spread: 0, count: 1 },
+    { name: 'Спаренный автопулемёт', gender: 'm', tag: 'спарка',   style: 'twin',     dmg: 14, rof: 2.60, projSpeed: 510, brickPower: 1, spread: 0.08, count: 2 },
+    { name: 'Осадная гаубица', gender: 'f',       tag: 'гаубица',  style: 'heavy',    dmg: 62, rof: 1.05, projSpeed: 390, brickPower: 3, splash: 74, knockback: 18, spread: 0, count: 1 },
+    { name: 'Инферно-огнемёт', gender: 'm',       tag: 'огнемёт',  style: 'flame',    dmg: 19, rof: 3.20, projSpeed: 380, brickPower: 1, burn: true, splash: 42, spread: 0.08, count: 1 },
+    { name: 'Штормовой рельсотрон', gender: 'm',  tag: 'рельса',   style: 'rail',     dmg: 46, rof: 1.45, projSpeed: 840, brickPower: 2, pierce: 3, critChance: 10, spread: 0, count: 1 },
+    { name: 'Осадная картечница', gender: 'f',    tag: 'картечь',  style: 'shotgun',  dmg: 12, rof: 1.35, projSpeed: 430, brickPower: 2, knockback: 22, spread: 0.28, count: 6 },
+    { name: 'Плазмомёт Теслы', gender: 'm',       tag: 'плазма',    style: 'plasma',   dmg: 27, rof: 2.00, projSpeed: 530, brickPower: 1, chainLightning: 3, spread: 0.02, count: 1 },
+    { name: 'Крио-копьё', gender: 'n',            tag: 'крио',     style: 'frost',    dmg: 25, rof: 2.40, projSpeed: 560, brickPower: 1, chill: true, pierce: 1, spread: 0.01, count: 1 },
+    { name: 'Чумной кислотомёт', gender: 'm',     tag: 'кислота',  style: 'acid',     dmg: 28, rof: 1.70, projSpeed: 420, brickPower: 1, acid: true, splash: 54, spread: 0.04, count: 1 },
+    { name: 'Вулкан-Гатлинг', gender: 'm',        tag: 'гатлинг',  style: 'gatling',  dmg: 8,  rof: 7.40, projSpeed: 560, brickPower: 1, ricochet: 1, spread: 0.11, count: 1 }
+  ];
+
+  var HULL_BASES = [
+    { kind: 'riveted', name: 'Клёпаный корпус', gender: 'm', hp: 55, armor: 5 },
+    { kind: 'cuirass', name: 'Катакомбная кираса', gender: 'f', hp: 80, armor: 8 },
+    { kind: 'bastion', name: 'Бастионная броня', gender: 'f', hp: 105, armor: 12 },
+    { kind: 'gothic', name: 'Готический панцирь', gender: 'm', hp: 70, armor: 10 }
+  ];
+
+  var TRACK_BASES = [
+    { kind: 'steel', name: 'Стальные траки', gender: 'p', speed: 18, dashCd: 0.06 },
+    { kind: 'assault', name: 'Штурмовые гусеницы', gender: 'p', speed: 30, dashCd: 0.12 },
+    { kind: 'spiked', name: 'Шипованный привод', gender: 'm', speed: 24, dashCd: 0.08 },
+    { kind: 'phantom', name: 'Призрачные звенья', gender: 'p', speed: 36, dashCd: 0.15 }
+  ];
+
+  var RELIC_BASES = [
+    { kind: 'seal', name: 'Печать Святилища', gender: 'f', energy: 22, energyRegen: 2.4 },
+    { kind: 'crystal', name: 'Кристалл Орла', gender: 'm', energy: 30, energyRegen: 3.0 },
+    { kind: 'heart', name: 'Сердце Кузни', gender: 'n', energy: 26, energyRegen: 3.4 },
+    { kind: 'eye', name: 'Око Бездны', gender: 'n', energy: 35, energyRegen: 2.6 }
+  ];
+
+  // Adjectives agree with the noun: he, she, it, they (gender of a base)
+  var PREFIXES = [
+    { m: 'Кровавый', f: 'Кровавая', n: 'Кровавое', p: 'Кровавые' },
+    { m: 'Железный', f: 'Железная', n: 'Железное', p: 'Железные' },
+    { m: 'Пылающий', f: 'Пылающая', n: 'Пылающее', p: 'Пылающие' },
+    { m: 'Древний', f: 'Древняя', n: 'Древнее', p: 'Древние' },
+    { m: 'Проклятый', f: 'Проклятая', n: 'Проклятое', p: 'Проклятые' },
+    { m: 'Штормовой', f: 'Штормовая', n: 'Штормовое', p: 'Штормовые' },
+    { m: 'Священный', f: 'Священная', n: 'Священное', p: 'Священные' },
+    { m: 'Титановый', f: 'Титановая', n: 'Титановое', p: 'Титановые' },
+    { m: 'Багровый', f: 'Багровая', n: 'Багровое', p: 'Багровые' }
+  ];
+  // Adjectives that repeat the base or argue with it; the next one is taken instead
+  var PREFIX_CLASH = {
+    'Штормовой рельсотрон': ['Штормовой'],
+    'Крио-копьё': ['Пылающий'],
+    'Стальные траки': ['Железный', 'Титановый'],
+    'Печать Святилища': ['Священный']
+  };
+  var SUFFIXES = ['Тирана', 'Рока', 'Бездны', 'Стража', 'Ярости', 'Молнии', 'Осады', 'Вампира', 'Пепла'];
+
+  // 'Печать Святилища' after an adjective: 'печать Святилища'
+  function lowerFirstWord(name) {
+    return name.replace(/^\S+/, function (w) { return w.toLowerCase(); });
+  }
+
+  function magicName(base, affixCount) {
+    var at = PREFIXES.indexOf(U.pick(PREFIXES));
+    while ((PREFIX_CLASH[base.name] || []).indexOf(PREFIXES[at].m) !== -1) at = (at + 1) % PREFIXES.length;
+    var name = PREFIXES[at][base.gender] + ' ' + lowerFirstWord(base.name);
+    if (affixCount >= 2) {
+      var suffix = U.pick(SUFFIXES);
+      // 'Око Бездны' already says whose it is
+      if (!/ [А-ЯЁ]/.test(base.name)) name += ' ' + suffix;
+    }
+    return name;
+  }
+
+  // Names in older saves: every adjective was masculine, every noun in small letters
+  // Unique items from saves made before their ids changed: the name tells which one it is
+  function tidyUnique(item) {
+    if (!item || !item.uniqueId || !item.name) return item;
+    if (UNIQUE_TEMPLATES.some(function (u) { return u.uniqueId === item.uniqueId; })) return item;
+    var name = item.name.replace('★ ', '');
+    var own = UNIQUE_TEMPLATES.find(function (u) { return u.slot === item.slot && u.name === name; });
+    if (own) item.uniqueId = own.uniqueId;
+    return item;
+  }
+
+  function tidyName(item) {
+    if (!item || !item.name) return item;
+    tidyUnique(item);
+    var star = item.name.indexOf('★ ') === 0 ? '★ ' : '';
+    var name = item.name.slice(star.length);
+    var pre = PREFIXES.find(function (x) { return name.indexOf(x.m + ' ') === 0; });
+    if (!pre) return item;
+    var rest = name.slice(pre.m.length + 1);
+    var bases = { cannon: CANNON_BASES, hull: HULL_BASES, tracks: TRACK_BASES, relic: RELIC_BASES }[item.slot] || [];
+    var base = bases.find(function (b) { return rest.toLowerCase().indexOf(b.name.toLowerCase()) === 0; });
+    if (base) item.name = star + pre[base.gender] + ' ' + lowerFirstWord(base.name) + rest.slice(base.name.length);
+    return item;
+  }
+
+  var RARE_FIRST = ['Гнев', 'Клык', 'Молот', 'Щит', 'Ужас', 'Коготь', 'Клинок', 'Гром', 'Оплот'];
+  var RARE_SECOND = ['Стали', 'Тьмы', 'Орла', 'Кузни', 'Бездны', 'Огня', 'Черепа', 'Рока', 'Цитадели'];
+
+  var AFFIX_POOL = [
+    { key: 'damagePct', word: 'сильнее бьёт', label: '+{v}% урона', min: 8, max: 22, slots: ['cannon', 'relic'] },
+    { key: 'fireRatePct', word: 'чаще стреляет', label: '+{v}% скорострельности', min: 6, max: 18, slots: ['cannon', 'tracks'] },
+    { key: 'critChance', word: 'чаще криты', label: '+{v}% шанса крита', min: 4, max: 12, slots: ['cannon', 'relic'] },
+    { key: 'critDmg', word: 'сильнее криты', label: '+{v}% урона крита', min: 15, max: 40, slots: ['cannon', 'relic'] },
+    { key: 'maxHp', word: 'больше прочности', label: '+{v} HP', min: 25, max: 75, slots: ['hull', 'relic'] },
+    { key: 'armor', word: 'крепче броня', label: '+{v} брони', min: 3, max: 11, slots: ['hull', 'tracks'] },
+    { key: 'hpRegen', word: 'чинит танк', label: '+{v} HP/с', min: 1, max: 4, slots: ['hull', 'relic'] },
+    { key: 'moveSpeed', word: 'быстрее едет', label: '+{v} к скорости', min: 10, max: 28, slots: ['tracks'] },
+    { key: 'lifesteal', word: 'лечит за урон', label: '+{v}% вампиризма', min: 3, max: 8, slots: ['cannon', 'relic'] },
+    { key: 'splash', word: 'шире взрыв', label: '+{v} к радиусу взрыва', min: 14, max: 32, slots: ['cannon'] },
+    { key: 'ricochet', word: 'рикошет', label: '+{v} к рикошетам', min: 1, max: 2, flat: true, slots: ['cannon'] },
+    { key: 'pierce', word: 'пробивает насквозь', label: '+{v} к пробитию', min: 1, max: 2, flat: true, slots: ['cannon'] },
+    { key: 'maxEnergy', word: 'больше энергии', label: '+{v} энергии', min: 15, max: 40, slots: ['relic', 'hull'] },
+    { key: 'skillPower', word: 'сильнее умения', label: '+{v}% мощи умений', min: 10, max: 28, slots: ['relic', 'cannon'] },
+    { key: 'goldFind', word: 'больше золота', label: '+{v}% золота', min: 12, max: 35, slots: ['relic', 'tracks'] },
+    { key: 'eagleAura', word: 'чинит Орла', label: 'Орлу +{v} HP/с', min: 2, max: 6, slots: ['relic', 'hull'] }
+  ];
+
+  var UNIQUE_TEMPLATES = [
+    {
+      slot: 'cannon',
+      name: 'Гнев Бастиона',
+      style: 'heavy',
+      uniqueId: 'bastion_wrath',
+      uniqueDesc: 'Залп из 3 разрывных снарядов.',
+      base: { dmg: 18, rof: 1.95, projSpeed: 490, brickPower: 3, splash: 36, count: 3, spread: 0.17 },
+      fixedAffixes: [
+        { key: 'damagePct', value: 20 },
+        { key: 'critChance', value: 10 },
+        { key: 'splash', value: 18 }
+      ]
+    },
+    {
+      slot: 'cannon',
+      name: 'Клык Бездны',
+      style: 'flame',
+      uniqueId: 'abyss_fang',
+      uniqueDesc: 'Снаряды пробивают и поджигают врагов.',
+      base: { dmg: 38, rof: 2.25, projSpeed: 540, brickPower: 2, pierce: 2, burn: true, splash: 26, count: 1, spread: 0 },
+      fixedAffixes: [
+        { key: 'lifesteal', value: 9 },
+        { key: 'damagePct', value: 28 },
+        { key: 'critDmg', value: 40 }
+      ]
+    },
+    {
+      slot: 'cannon',
+      name: 'Молот Грозы',
+      style: 'lightning',
+      uniqueId: 'storm_hammer',
+      uniqueDesc: 'Снаряды бьют молнией соседних врагов.',
+      base: { dmg: 34, rof: 2.4, projSpeed: 600, brickPower: 2, chainLightning: 3, count: 1, spread: 0 },
+      fixedAffixes: [
+        { key: 'fireRatePct', value: 18 },
+        { key: 'critChance', value: 12 },
+        { key: 'skillPower', value: 25 }
+      ]
+    },
+    {
+      slot: 'cannon',
+      name: 'Ледяной Жнец',
+      style: 'frost',
+      uniqueId: 'ice_reaper',
+      uniqueDesc: '3 копья замедляют врагов, криты замораживают.',
+      base: { dmg: 22, rof: 2.15, projSpeed: 540, brickPower: 1, pierce: 1, chill: true, critFreeze: true, count: 3, spread: 0.14 },
+      fixedAffixes: [
+        { key: 'critChance', value: 14 },
+        { key: 'damagePct', value: 20 },
+        { key: 'skillPower', value: 20 }
+      ]
+    },
+    {
+      slot: 'cannon',
+      name: 'Вулкан Преисподней',
+      style: 'gatling',
+      uniqueId: 'hell_vulcan',
+      uniqueDesc: 'Пули рикошетят от стали и поджигают врагов.',
+      base: { dmg: 11, rof: 7.4, projSpeed: 570, brickPower: 1, burn: true, count: 1, spread: 0.08 },
+      fixedAffixes: [
+        { key: 'ricochet', value: 2 },
+        { key: 'fireRatePct', value: 22 },
+        { key: 'critDmg', value: 35 }
+      ]
+    },
+    {
+      slot: 'cannon',
+      name: 'Чумная Пасть',
+      style: 'acid',
+      uniqueId: 'plague_maw',
+      uniqueDesc: '2 кислотные бомбы. Враг в кислоте получает +22% урона.',
+      base: { dmg: 21, rof: 2.1, projSpeed: 450, brickPower: 2, acid: true, splash: 46, count: 2, spread: 0.12 },
+      fixedAffixes: [
+        { key: 'splash', value: 20 },
+        { key: 'lifesteal', value: 6 },
+        { key: 'damagePct', value: 22 }
+      ]
+    },
+    {
+      slot: 'cannon',
+      name: 'Осадный Громобой',
+      style: 'shotgun',
+      uniqueId: 'siege_thunderer',
+      uniqueDesc: 'Залп из 7 снарядов ломает кирпич и отбрасывает врагов.',
+      base: { dmg: 12, rof: 1.75, projSpeed: 460, brickPower: 3, knockback: 26, count: 7, spread: 0.28 },
+      fixedAffixes: [
+        { key: 'damagePct', value: 24 },
+        { key: 'critChance', value: 12 },
+        { key: 'pierce', value: 1 }
+      ]
+    },
+    {
+      slot: 'cannon',
+      name: 'Копьё Звёздного Огня',
+      style: 'rail',
+      uniqueId: 'starfire_rail',
+      uniqueDesc: 'Пробивает врагов и бьёт молнией, криты ломают сталь.',
+      base: { dmg: 44, rof: 1.75, projSpeed: 740, brickPower: 3, pierce: 4, chainLightning: 2, critBreaksSteel: true, count: 1, spread: 0 },
+      fixedAffixes: [
+        { key: 'critChance', value: 16 },
+        { key: 'critDmg', value: 50 },
+        { key: 'damagePct', value: 22 }
+      ]
+    },
+    {
+      slot: 'hull',
+      name: 'Панцирь Вечного Бастиона',
+      uniqueId: 'bastion_hull',
+      uniqueDesc: 'Отражает 35% урона.',
+      base: { hp: 165, armor: 18 },
+      fixedAffixes: [
+        { key: 'maxHp', value: 85 },
+        { key: 'hpRegen', value: 5 },
+        { key: 'eagleAura', value: 7 }
+      ]
+    },
+    {
+      slot: 'hull',
+      name: 'Броня Железного Инквизитора',
+      uniqueId: 'inquisitor_hull',
+      uniqueDesc: 'Самый прочный корпус.',
+      base: { hp: 195, armor: 22 },
+      fixedAffixes: [
+        { key: 'maxHp', value: 110 },
+        { key: 'armor', value: 10 },
+        { key: 'hpRegen', value: 6 }
+      ]
+    },
+    {
+      slot: 'tracks',
+      name: 'Призрачные Траки Хаоса',
+      uniqueId: 'phantom_tracks',
+      uniqueDesc: 'Таран оставляет мины. Его откат −35%.',
+      base: { speed: 46, dashCd: 0.35 },
+      fixedAffixes: [
+        { key: 'moveSpeed', value: 26 },
+        { key: 'fireRatePct', value: 15 },
+        { key: 'armor', value: 8 }
+      ]
+    },
+    {
+      slot: 'relic',
+      name: 'Эгида Золотого Орла',
+      uniqueId: 'eagle_aegis',
+      uniqueDesc: '+14 энергии за убийство.',
+      base: { energy: 55, energyRegen: 5.5 },
+      fixedAffixes: [
+        { key: 'eagleAura', value: 10 },
+        { key: 'skillPower', value: 35 },
+        { key: 'lifesteal', value: 6 }
+      ]
+    },
+    {
+      slot: 'relic',
+      name: 'Реактор Первородной Кузни',
+      uniqueId: 'forge_reactor',
+      uniqueDesc: 'Усиливает урон, криты и умения.',
+      base: { energy: 65, energyRegen: 6.2 },
+      fixedAffixes: [
+        { key: 'damagePct', value: 24 },
+        { key: 'critChance', value: 12 },
+        { key: 'skillPower', value: 42 }
+      ]
+    }
+  ];
+
+  // Smooth 10-Floor ARPG Item Scaling (Floor 1..10: 1.0x -> 1.81x at F5 -> 3.80x at F10 — controlled power budget!)
+  function scaleVal(val, level, mult) {
+    var lvl = Math.max(1, level || 1);
+    var tierCurve = Math.pow(1.16, lvl - 1);
+    return Math.max(1, Math.round(val * tierCurve * mult));
+  }
+
+  // The same item at another level: numbers follow the level, properties stay
+  function scaleItem(item, src, level) {
+    var from = src.level || 1;
+    var ratio = Math.pow(1.16, level - from);
+    var pct = (1 + (level - 1) * 0.14) / (1 + (from - 1) * 0.14);
+    var st = Object.assign({}, src.stats);
+    ['dmg', 'hp', 'armor', 'energy'].forEach(function (k) {
+      if (st[k]) st[k] = Math.max(1, Math.round(st[k] * ratio));
+    });
+    if (st.speed) st.speed = Math.max(1, Math.round(st.speed + (level - from) * 3));
+    if (st.energyRegen) st.energyRegen = Math.max(0.5, +(st.energyRegen + (level - from) * 0.35).toFixed(1));
+    item.stats = st;
+    item.affixes = (src.affixes || []).map(function (a) {
+      var meta = AFFIX_POOL.find(function (p) { return p.key === a.key; });
+      if (!meta || meta.flat) return Object.assign({}, a);
+      var v = Math.max(1, Math.round(a.value * pct));
+      return { key: a.key, value: v, text: meta.label.replace('{v}', v) };
+    });
+    item.level = level;
+    item.value = Math.max(5, Math.round(src.value * (45 + level * 22) / (45 + from * 22)));
+    return item;
+  }
+
+  // An item from the vault works at the strength of the floor and opens up to its own level.
+  // item.full keeps its real numbers while it is held back.
+  function limitItem(item, power) {
+    if ((item.level || 1) <= power) return item;
+    item.full = { level: item.level, stats: item.stats, affixes: item.affixes, value: item.value, temper: item.temper || 0 };
+    item.temper = 0;
+    return refitItem(item, power);
+  }
+
+  function refitItem(item, power) {
+    tidyName(item);
+    if (!item || !item.full) return item;
+    if (power >= item.full.level) return releaseItem(item);
+    scaleItem(item, item.full, power);
+    item.temper = Math.max(item.temper || 0, Math.min(item.full.temper, power - 1));
+    return item;
+  }
+
+  function releaseItem(item) {
+    if (!item || !item.full) return item;
+    var f = item.full;
+    item.level = f.level;
+    item.stats = f.stats;
+    item.affixes = f.affixes;
+    item.value = f.value;
+    item.temper = Math.max(item.temper || 0, f.temper);
+    delete item.full;
+    return item;
+  }
+
+  // kit: another start from IS.KITS, or nothing
+  function createStarterEquipment(classId, kit) {
+    var cls = IS.TANK_CLASSES.find(function (c) { return c.id === classId; }) || IS.TANK_CLASSES[0];
+    var start = kit ? kit.style : cls.weaponStyle;
+    var baseCannon = (kit && kit.base) || CANNON_BASES.find(function (b) { return b.style === start; }) || CANNON_BASES[0];
+    return {
+      cannon: {
+        uid: nextItemUid++,
+        slot: 'cannon',
+        rarity: classId && classId !== 'paladin' ? 'magic' : 'common',
+        level: 1,
+        isStarter: true,
+        name: (kit || cls).weaponName || 'Ржавая 75-мм пушка',
+        style: baseCannon.style,
+        temper: 0,
+        rune: null,
+        stats: {
+          dmg: kit ? Math.round(baseCannon.dmg * kit.dmgMult) : baseCannon.dmg,
+          rof: baseCannon.rof,
+          projSpeed: baseCannon.projSpeed,
+          brickPower: baseCannon.brickPower || 1,
+          count: baseCannon.count || 1,
+          spread: baseCannon.spread || 0,
+          splash: baseCannon.splash || 0,
+          pierce: baseCannon.pierce || 0,
+          chainLightning: baseCannon.chainLightning || 0,
+          burn: !!baseCannon.burn,
+          chill: !!baseCannon.chill,
+          acid: !!baseCannon.acid,
+          ricochet: baseCannon.ricochet || 0,
+          critChance: baseCannon.critChance || 0,
+          knockback: baseCannon.knockback || 0
+        },
+        affixes: [],
+        value: 20
+      },
+      hull: {
+        uid: nextItemUid++,
+        slot: 'hull',
+        rarity: 'common',
+        level: 1,
+        isStarter: true,
+        name: 'Клёпаный корпус ополченца',
+        stats: { hp: 50, armor: 4 },
+        affixes: [],
+        value: 15
+      },
+      tracks: {
+        uid: nextItemUid++,
+        slot: 'tracks',
+        rarity: 'common',
+        level: 1,
+        isStarter: true,
+        name: 'Старые траки',
+        stats: { speed: 12, dashCd: 0 },
+        affixes: [],
+        value: 15
+      },
+      relic: {
+        uid: nextItemUid++,
+        slot: 'relic',
+        rarity: 'common',
+        level: 1,
+        isStarter: true,
+        name: 'Тусклый амулет Орла',
+        stats: { energy: 15, energyRegen: 2.0 },
+        affixes: [],
+        value: 15
+      }
+    };
+  }
+
+  function rollRarity(floor, bonusChance) {
+    // Quality-over-spam rarity curve: zero white trash from Floor 2+, juicy Rares & Uniques!
+    var bonus = Math.min(45, bonusChance || 0);
+    var flBonus = Math.min(10, (floor - 1) * 2.0);
+    var uChance = 3.5 + flBonus * 0.65 + bonus * 0.22;
+    var rChance = uChance + 20 + flBonus * 1.4 + bonus * 0.55;
+    var mChance = rChance + 42 + bonus * 0.25;
+    var r = IS.RNG.next() * 100;
+    if (r < uChance) return 'unique';
+    if (r < rChance) return 'rare';
+    if (r < mChance || floor >= 2) return 'magic';
+    return 'common';
+  }
+
+  function rollSetForItem(slot, style, uniqueId, rarityId) {
+    if (!IS.ITEM_SET_IDS) return null;
+    if (rarityId === 'common' || rarityId === 'magic') return null;
+    if (rarityId === 'rare' && IS.RNG.next() > 0.42) return null;
+    if (rarityId === 'unique' && IS.RNG.next() > 0.80) return null;
+
+    // Thematic affinity for iconic uniques & weapon styles
+    if (uniqueId === 'abyss_fang' || uniqueId === 'hell_vulcan' || uniqueId === 'forge_reactor' || uniqueId === 'phantom_tracks') return 'inferno';
+    if (uniqueId === 'storm_hammer' || uniqueId === 'starfire_rail') return 'storm';
+    if (uniqueId === 'bastion_hull' || uniqueId === 'eagle_aegis' || uniqueId === 'bastion_wrath') return 'citadel';
+    if (uniqueId === 'ice_reaper' || uniqueId === 'plague_maw' || uniqueId === 'inquisitor_hull') return 'abyss';
+
+    if (slot === 'cannon') {
+      if (style === 'flame' || style === 'heavy') return IS.RNG.next() < 0.72 ? 'inferno' : U.pick(IS.ITEM_SET_IDS);
+      if (style === 'plasma' || style === 'lightning' || style === 'rail') return IS.RNG.next() < 0.72 ? 'storm' : U.pick(IS.ITEM_SET_IDS);
+      if (style === 'acid' || style === 'frost') return IS.RNG.next() < 0.72 ? 'abyss' : U.pick(IS.ITEM_SET_IDS);
+      if (style === 'standard' || style === 'twin') return IS.RNG.next() < 0.65 ? 'citadel' : U.pick(IS.ITEM_SET_IDS);
+    }
+    return U.pick(IS.ITEM_SET_IDS);
+  }
+
+  // Cannon roll for a class: 60% one of its own styles, otherwise a foreign one (no class -> uniform roll)
+  function pickCannon(list, classId) {
+    if (!classId) return U.pick(list);
+    var own = list.filter(function (w) { return IS.isNativeWeapon(classId, w.style); });
+    var foreign = list.filter(function (w) { return !IS.isNativeWeapon(classId, w.style); });
+    if (!own.length || !foreign.length) return U.pick(list);
+    return U.pick(IS.RNG.next() < IS.NATIVE_WEAPON.dropChance ? own : foreign);
+  }
+
+  function generateItem(level, forcedSlot, forcedRarity, unlockedWeapons, classId) {
+    var lvl = Math.max(1, level || 1);
+    var rarityId = forcedRarity || rollRarity(lvl, 0);
+    var rar = IS.RARITIES[rarityId] || IS.RARITIES.common;
+    var allowSet = Array.isArray(unlockedWeapons) && unlockedWeapons.length ? unlockedWeapons : null;
+
+    if (rarityId === 'unique') {
+      // Balance Unique drops evenly across all 4 slots unless a slot is forced
+      var targetSlot = forcedSlot || U.pick(['cannon', 'hull', 'tracks', 'relic']);
+      var candidates = UNIQUE_TEMPLATES.filter(function (u) {
+        if (u.slot !== targetSlot) return false;
+        if (u.slot === 'cannon' && allowSet && u.style !== 'lightning' && allowSet.indexOf(u.style) === -1) return false;
+        return true;
+      });
+      if (!candidates.length) candidates = UNIQUE_TEMPLATES.filter(function (u) { return u.slot === targetSlot; });
+      var ut = targetSlot === 'cannon' ? pickCannon(candidates, classId) : U.pick(candidates.length ? candidates : UNIQUE_TEMPLATES);
+      var uStats = Object.assign({}, ut.base);
+      if (uStats.dmg) uStats.dmg = scaleVal(uStats.dmg, lvl, 1.15);
+      if (uStats.hp) uStats.hp = scaleVal(uStats.hp, lvl, 1.15);
+      if (uStats.armor) uStats.armor = scaleVal(uStats.armor, lvl, 1.1);
+      if (uStats.energy) uStats.energy = scaleVal(uStats.energy, lvl, 1.08);
+
+      var uAffixes = ut.fixedAffixes.map(function (a) {
+        var meta = AFFIX_POOL.find(function (p) { return p.key === a.key; });
+        var v = meta && meta.flat ? a.value : Math.round(a.value * (1 + (lvl - 1) * 0.12));
+        return {
+          key: a.key,
+          value: v,
+          text: meta ? meta.label.replace('{v}', v) : (a.key + ' +' + v)
+        };
+      });
+
+      return {
+        uid: nextItemUid++,
+        slot: ut.slot,
+        rarity: 'unique',
+        level: lvl,
+        name: ut.name,
+        style: ut.style || 'standard',
+        uniqueId: ut.uniqueId,
+        uniqueDesc: ut.uniqueDesc,
+        setId: rollSetForItem(ut.slot, ut.style || 'standard', ut.uniqueId, 'unique'),
+        stats: uStats,
+        affixes: uAffixes,
+        value: Math.round((45 + lvl * 22) * rar.valueMult)
+      };
+    }
+
+    var slot = forcedSlot || U.pick(['cannon', 'hull', 'tracks', 'relic']);
+    var base, stats = {}, style = 'standard', baseName;
+
+    if (slot === 'cannon') {
+      var cannonPool = allowSet
+        ? CANNON_BASES.filter(function (b) { return allowSet.indexOf(b.style) !== -1; })
+        : CANNON_BASES;
+      base = pickCannon(cannonPool.length ? cannonPool : CANNON_BASES, classId);
+      baseName = base.name;
+      style = base.style;
+      stats = {
+        dmg: scaleVal(base.dmg, lvl, rar.powerMult),
+        rof: +(base.rof * (0.94 + IS.RNG.next() * 0.16)).toFixed(2),
+        projSpeed: base.projSpeed,
+        brickPower: base.brickPower + (lvl >= 3 && IS.RNG.next() < 0.35 ? 1 : 0),
+        count: base.count || 1,
+        spread: base.spread || 0,
+        splash: base.splash || 0,
+        pierce: base.pierce || 0,
+        chainLightning: base.chainLightning || 0,
+        burn: !!base.burn,
+        chill: !!base.chill,
+        acid: !!base.acid,
+        ricochet: base.ricochet || 0,
+        critChance: base.critChance || 0,
+        knockback: base.knockback || 0,
+        critBreaksSteel: (base.style === 'rail' && (rarityId === 'rare' || lvl >= 3))
+      };
+    } else if (slot === 'hull') {
+      base = U.pick(HULL_BASES);
+      baseName = base.name;
+      stats = {
+        hp: scaleVal(base.hp, lvl, rar.powerMult),
+        armor: scaleVal(base.armor, lvl, rar.powerMult)
+      };
+    } else if (slot === 'tracks') {
+      base = U.pick(TRACK_BASES);
+      baseName = base.name;
+      stats = {
+        speed: Math.round(base.speed * rar.powerMult + (lvl - 1) * 3),
+        dashCd: +(base.dashCd * rar.powerMult).toFixed(2)
+      };
+    } else {
+      base = U.pick(RELIC_BASES);
+      baseName = base.name;
+      stats = {
+        energy: scaleVal(base.energy, lvl, rar.powerMult),
+        energyRegen: +(base.energyRegen * rar.powerMult + (lvl - 1) * 0.35).toFixed(1)
+      };
+    }
+
+    // Roll distinct affixes without dropping count on duplicates
+    var numAffixes = U.randInt(rar.affixCount[0], rar.affixCount[1]);
+    var pool = AFFIX_POOL.filter(function (a) { return a.slots.indexOf(slot) !== -1; });
+    var affixes = [];
+    for (var i = 0; i < numAffixes && pool.length > 0; i++) {
+      var pickIdx = Math.floor(IS.RNG.next() * pool.length);
+      var pick = pool.splice(pickIdx, 1)[0];
+      var raw = U.randInt(pick.min, pick.max);
+      var val = pick.flat ? raw : Math.round(raw * (1 + (lvl - 1) * 0.14));
+      affixes.push({
+        key: pick.key,
+        value: val,
+        text: pick.label.replace('{v}', val)
+      });
+    }
+
+    // Construct the name (always include weapon archetype tag so Rares are instantly readable!)
+    var name = baseName;
+    if (rarityId === 'magic') {
+      name = magicName(base, affixes.length);
+    } else if (rarityId === 'rare') {
+      name = U.pick(RARE_FIRST) + ' ' + U.pick(RARE_SECOND);
+      if (slot === 'cannon' && base && base.tag) {
+        name += ' · ' + base.tag;
+      }
+    }
+
+    return {
+      uid: nextItemUid++,
+      slot: slot,
+      kind: slot === 'cannon' ? style : base.kind,
+      rarity: rarityId,
+      level: lvl,
+      name: name,
+      style: style,
+      setId: rollSetForItem(slot, style, null, rarityId),
+      stats: stats,
+      affixes: affixes,
+      value: Math.round((24 + lvl * 14) * rar.valueMult)
+    };
+  }
+
+  // Which picture an item uses: the cannon style, or the base of armour, tracks and
+  // relics. Appearance only. Items from older saves have no kind: it comes from the
+  // unique id, the name or the closest stats, so it is the same on every load.
+  var UNIQUE_KINDS = {
+    bastion_hull: 'bastion', inquisitor_hull: 'gothic', phantom_tracks: 'phantom',
+    eagle_aegis: 'seal', forge_reactor: 'heart'
+  };
+  function getItemKind(item) {
+    if (!item) return null;
+    if (item.slot === 'cannon') return item.style || 'standard';
+    if (UNIQUE_KINDS[item.uniqueId]) return UNIQUE_KINDS[item.uniqueId];
+    if (item.kind) return item.kind;
+    var bases = item.slot === 'hull' ? HULL_BASES : (item.slot === 'tracks' ? TRACK_BASES : RELIC_BASES);
+    if (item.isStarter) return bases[0].kind;
+    var low = (item.name || '').toLowerCase();
+    var named = bases.find(function (b) { return low.indexOf(b.name.toLowerCase()) !== -1; });
+    if (named) return named.kind;
+    var st = item.stats || {};
+    var ratio = function (o) {
+      if (item.slot === 'hull') return o.hp / Math.max(1, o.armor);
+      if (item.slot === 'tracks') return (o.speed || 0) / Math.max(0.01, o.dashCd || 0);
+      return o.energy / Math.max(0.1, o.energyRegen);
+    };
+    var want = ratio(st) || 0, best = bases[0];
+    bases.forEach(function (b) {
+      if (Math.abs(ratio(b) - want) < Math.abs(ratio(best) - want)) best = b;
+    });
+    return best.kind;
+  }
+
+  function getItemPrimarySummary(item) {
+    if (!item) return '';
+    if (item.slot === 'cannon') {
+      var st = item.stats || {};
+      var multi = st.count > 1 ? (' ×' + st.count) : '';
+      var trait = '';
+      if (st.chainLightning > 0) trait = ' · Цепь ×' + st.chainLightning;
+      else if (st.pierce > 0) trait = ' · Пробитие ' + st.pierce;
+      else if (st.splash >= 40) trait = ' · Взрыв ' + st.splash;
+      else if (st.ricochet > 0) trait = ' · Рикошет';
+      else if (st.burn) trait = ' · Огонь';
+      else if (st.chill) trait = ' · Крио';
+      else if (st.acid) trait = ' · Кислота';
+      else if (st.critChance > 0) trait = ' · Крит +' + st.critChance + '%';
+      return 'Урон ' + st.dmg + multi + ' · ' + st.rof + '/с' + trait;
+    }
+    if (item.slot === 'hull') {
+      return 'HP +' + item.stats.hp + ' · Броня +' + item.stats.armor;
+    }
+    if (item.slot === 'tracks') {
+      return 'Скорость +' + item.stats.speed;
+    }
+    return 'Энергия +' + item.stats.energy + ' · +' + item.stats.energyRegen + '/с';
+  }
+
+  // classId: whose hands the cannon is rated for (default: current tank; null: class-neutral)
+  function getItemScore(item, classId) {
+    if (!item) return 0;
+    if (classId === undefined) classId = (IS.game && IS.game.player && IS.game.player.classId) || null;
+    var s = 0;
+    if (item.slot === 'cannon') {
+      var tMult = 1 + (item.temper || 0) * IS.TEMPER_DMG_PCT / 100;
+      var tRofBonus = (item.temper || 0) >= 9 ? 1.12 : 1.0;
+      s = (item.stats.dmg * tMult) * (item.stats.count || 1) * (item.stats.rof * tRofBonus);
+      if (classId && IS.isNativeWeapon(classId, item.style)) s *= IS.NATIVE_WEAPON.dmgMult;
+      s += (item.stats.splash || 0) * 0.9 + (item.stats.pierce || 0) * 28 + (item.stats.ricochet || 0) * 26 + (item.stats.critChance || 0) * 2.5 + (item.stats.burn ? 18 : 0) + (item.stats.chill ? 20 : 0) + (item.stats.acid ? 24 : 0) + (item.stats.chainLightning || 0) * 32;
+      if ((item.temper || 0) >= 3) s += 16;
+      if ((item.temper || 0) >= 6) s += 16;
+      if (item.rune) s += 38;
+    }
+    if (item.slot === 'hull') s = item.stats.hp + item.stats.armor * 6.5;
+    if (item.slot === 'tracks') s = item.stats.speed * 3.2 + (item.stats.dashCd || 0) * 120;
+    if (item.slot === 'relic') s = item.stats.energy * 2 + item.stats.energyRegen * 18;
+    var affs = item.affixes || [];
+    for (var i = 0; i < affs.length; i++) {
+      var a = affs[i];
+      if (a.key === 'pierce' || a.key === 'ricochet') s += a.value * 24;
+      else if (a.key === 'lifesteal' || a.key === 'critChance' || a.key === 'eagleAura') s += a.value * 3.5;
+      else s += a.value * 1.4;
+    }
+    if (item.rarity === 'unique') s += 65;
+    if (item.rarity === 'mythic') s += 140;
+    return Math.round(s);
+  }
+
+  // ==================== CUBE ITEM FUSION ====================
+  function findFusionRecipe(itemA, itemB) {
+    if (!itemA || !itemB || itemA.slot !== 'cannon' || itemB.slot !== 'cannon') return null;
+    var sA = itemA.style, sB = itemB.style;
+    for (var i = 0; i < IS.FUSION_RECIPES.length; i++) {
+      var rec = IS.FUSION_RECIPES[i];
+      if ((rec.inputs[0] === sA && rec.inputs[1] === sB) || (rec.inputs[0] === sB && rec.inputs[1] === sA)) {
+        return rec;
+      }
+    }
+    return null;
+  }
+
+  function syncUidCounter(items) {
+    if (!Array.isArray(items)) return;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i] && items[i].uid >= nextItemUid) {
+        nextItemUid = items[i].uid + 1;
+      }
+    }
+  }
+
+  var FUSION_SPEED_BOOST = 1.15; // speed grows less than the rest
+  var FUSION_MAIN = { cannon: 'dmg', hull: 'hp', tracks: 'speed', relic: 'energy' };
+
+  // Rarity and stat growth of a plain fusion (no evolution recipe), or null. The cube
+  // window shows the same numbers.
+  function getFusionOutcome(itemA, itemB, forgeLvl) {
+    if (itemA.rarity === 'mythic' || itemB.rarity === 'mythic') return null;
+    var order = ['common', 'magic', 'rare', 'unique', 'mythic'];
+    var rA = Math.max(0, order.indexOf(itemA.rarity));
+    var rB = Math.max(0, order.indexOf(itemB.rarity));
+    // Only two items of one rarity give the next one; otherwise the higher rarity stays
+    var rarity = order[rA === rB ? rA + 1 : Math.max(rA, rB)];
+    var boost = (rarity === 'mythic' ? 1.32 : 1.24) * (1 + (forgeLvl || 0) * 0.05);
+    return {
+      rarity: rarity,
+      promoted: rA === rB,
+      level: Math.max(itemA.level || 1, itemB.level || 1),
+      boost: boost,
+      main: FUSION_MAIN[itemA.slot], // the stat named in the window
+      mainBoost: itemA.slot === 'tracks' ? FUSION_SPEED_BOOST : boost
+    };
+  }
+
+  // Chance here depends on the pair alone: the outcome shown in the cube is the one that comes out,
+  // and a look into the cube does not move the shared sequence of a Daily Run
+  function fuseItems(itemA, itemB, forgeLvl, branchIdx) {
+    if (!itemA || !itemB || itemA.slot !== itemB.slot) return null;
+    var key = [itemA, itemB].map(function (it) { return it.uid + '|' + it.name; }).sort().join('|');
+    return IS.RNG.withSeed('cube|' + key, function () { return melt(itemA, itemB, forgeLvl, branchIdx); });
+  }
+
+  function melt(itemA, itemB, forgeLvl, branchIdx) {
+    var lvl = Math.max(itemA.level || 1, itemB.level || 1);
+    var fBonus = 1 + (forgeLvl || 0) * 0.05;
+    var recipe = findFusionRecipe(itemA, itemB);
+
+    // 1. MYTHIC WEAPON EVOLUTION WITH 2 TACTICAL BRANCHES!
+    if (recipe) {
+      var bIdx = (branchIdx === 1 && recipe.branches && recipe.branches[1]) ? 1 : 0;
+      var branch = (recipe.branches && recipe.branches[bIdx]) || null;
+      var mStats = Object.assign({}, recipe.base);
+      var bm = (branch && branch.mods) || {};
+      if (bm.count !== undefined) mStats.count = bm.count;
+      if (bm.spread !== undefined) mStats.spread = bm.spread;
+      if (bm.splash !== undefined) mStats.splash = bm.splash;
+      if (bm.pierce !== undefined) mStats.pierce = bm.pierce;
+      if (bm.ricochet !== undefined) mStats.ricochet = bm.ricochet;
+      if (bm.chainLightning !== undefined) mStats.chainLightning = bm.chainLightning;
+      if (bm.knockback !== undefined) mStats.knockback = bm.knockback;
+      if (bm.critBreaksSteel !== undefined) mStats.critBreaksSteel = bm.critBreaksSteel;
+      if (bm.rofMult) mStats.rof = +(mStats.rof * bm.rofMult).toFixed(2);
+      mStats.dmg = scaleVal(mStats.dmg, lvl, 1.05 * fBonus * (bm.dmgMult || 1));
+
+      var mAffixes = recipe.affixes.map(function (a) {
+        var meta = AFFIX_POOL.find(function (p) { return p.key === a.key; });
+        var v = meta && meta.flat ? a.value : Math.round(a.value * (1 + (lvl - 1) * 0.14));
+        return { key: a.key, value: v, text: meta ? meta.label.replace('{v}', v) : (a.key + ' +' + v) };
+      });
+      if (bm.extraAffix) {
+        var eaMeta = AFFIX_POOL.find(function (p) { return p.key === bm.extraAffix.key; });
+        var existEa = mAffixes.find(function (x) { return x.key === bm.extraAffix.key; });
+        if (existEa) {
+          existEa.value += bm.extraAffix.value;
+          if (eaMeta) existEa.text = eaMeta.label.replace('{v}', existEa.value);
+        } else {
+          mAffixes.push({
+            key: bm.extraAffix.key,
+            value: bm.extraAffix.value,
+            text: eaMeta ? eaMeta.label.replace('{v}', bm.extraAffix.value) : (bm.extraAffix.key + ' +' + bm.extraAffix.value)
+          });
+        }
+      }
+      // Inherit 1 extra affix from inputs if unique!
+      var combined = (itemA.affixes || []).concat(itemB.affixes || []);
+      for (var ci = 0; ci < combined.length && mAffixes.length < 5; ci++) {
+        var cand = combined[ci];
+        if (!mAffixes.some(function (x) { return x.key === cand.key; })) {
+          mAffixes.push(Object.assign({}, cand));
+        }
+      }
+      var recipeSets = {
+        armageddon_volcano: 'inferno',
+        zeus_lance: 'storm',
+        blizzard_scatter: 'abyss',
+        plague_shredder: 'abyss',
+        imperial_triplex: 'citadel'
+      };
+      return {
+        uid: nextItemUid++,
+        slot: 'cannon',
+        rarity: 'mythic',
+        level: lvl,
+        name: recipe.name + (branch ? (' · ' + branch.name) : ''),
+        style: recipe.style,
+        uniqueId: recipe.id,
+        uniqueDesc: branch ? (branch.name + ': ' + branch.desc) : recipe.desc,
+        setId: recipeSets[recipe.id] || itemA.setId || itemB.setId || 'inferno',
+        evolved: true,
+        branchId: branch ? branch.id : null,
+        temper: Math.max(itemA.temper || 0, itemB.temper || 0),
+        rune: itemA.rune || itemB.rune || null,
+        stats: mStats,
+        affixes: mAffixes,
+        value: Math.round((85 + lvl * 35) * IS.RARITIES.mythic.valueMult),
+        recipeId: recipe.id
+      };
+    }
+
+    // 2. UNIVERSAL CUBE FUSION (Same Slot -> Requires BOTH inputs of matching tier to promote! No trash-to-Mythic exploit!)
+    var outcome = getFusionOutcome(itemA, itemB, forgeLvl);
+    if (!outcome) return null;
+    var nextRar = outcome.rarity;
+
+    // If fusing into Mythic armor/tracks/relic or Mythic cannon, supercharge the stronger base item!
+    var baseItem = getItemScore(itemA, null) >= getItemScore(itemB, null) ? itemA : itemB;
+    var otherItem = baseItem === itemA ? itemB : itemA;
+    var out = JSON.parse(JSON.stringify(baseItem));
+    delete out.full; // melted at the strength it has here
+    out.uid = nextItemUid++;
+    out.rarity = nextRar;
+    out.level = lvl;
+    out.fused = true;
+
+    var boost = outcome.boost;
+    if (out.stats.dmg) out.stats.dmg = Math.round(out.stats.dmg * boost);
+    if (out.stats.hp) out.stats.hp = Math.round(out.stats.hp * boost);
+    if (out.stats.armor) out.stats.armor = Math.round(out.stats.armor * (1.20 * fBonus));
+    if (out.stats.speed) out.stats.speed = Math.round(out.stats.speed * FUSION_SPEED_BOOST);
+    if (out.stats.energy) out.stats.energy = Math.round(out.stats.energy * boost);
+    if (out.stats.energyRegen) out.stats.energyRegen = +(out.stats.energyRegen * 1.20).toFixed(1);
+    if (out.slot === 'cannon') {
+      out.temper = Math.max(itemA.temper || 0, itemB.temper || 0);
+      out.rune = itemA.rune || itemB.rune || null;
+    }
+
+    // Merge affixes from both items (up to 5 distinct affixes!)
+    var merged = (baseItem.affixes || []).map(function (a) { return Object.assign({}, a); });
+    var otherAff = otherItem.affixes || [];
+    for (var oi = 0; oi < otherAff.length && merged.length < 5; oi++) {
+      var oa = otherAff[oi];
+      var existing = merged.find(function (m) { return m.key === oa.key; });
+      if (existing) {
+        existing.value = Math.round(existing.value + Math.max(1, oa.value * 0.45));
+        var meta = AFFIX_POOL.find(function (p) { return p.key === existing.key; });
+        if (meta) existing.text = meta.label.replace('{v}', existing.value);
+      } else {
+        merged.push(Object.assign({}, oa));
+      }
+    }
+    out.affixes = merged;
+    out.setId = baseItem.setId || otherItem.setId || (nextRar === 'mythic' ? rollSetForItem(out.slot, out.style, out.uniqueId, 'mythic') : null);
+    if (nextRar === 'mythic' && out.name.indexOf('★') !== 0) {
+      out.name = '★ ' + out.name;
+      out.uniqueDesc = out.uniqueDesc || 'Выковано в кубе из двух вещей.';
+    }
+    out.value = Math.round((45 + lvl * 24) * IS.RARITIES[nextRar].valueMult);
+    return out;
+  }
+
+  IS.Loot = {
+    scaleItem: scaleItem,
+    limitItem: limitItem,
+    refitItem: refitItem,
+    tidyName: tidyName,
+    tidyUnique: tidyUnique,
+    releaseItem: releaseItem,
+    UNIQUES: UNIQUE_TEMPLATES,
+    CANNONS: CANNON_BASES,
+    createStarterEquipment: createStarterEquipment,
+    generateItem: generateItem,
+    rollRarity: rollRarity,
+    getItemPrimarySummary: getItemPrimarySummary,
+    getItemScore: getItemScore,
+    getItemKind: getItemKind,
+    // What an affix does, in a word or two without its number
+    affixWord: function (key) {
+      var meta = AFFIX_POOL.find(function (p) { return p.key === key; });
+      return meta ? meta.word : '';
+    },
+    ITEM_KINDS: {
+      cannon: CANNON_BASES.map(function (b) { return b.style; }).concat('lightning'),
+      hull: HULL_BASES.map(function (b) { return b.kind; }),
+      tracks: TRACK_BASES.map(function (b) { return b.kind; }),
+      relic: RELIC_BASES.map(function (b) { return b.kind; })
+    },
+    findFusionRecipe: findFusionRecipe,
+    fuseItems: fuseItems,
+    // The same item, but only to look at: it takes no number of its own
+    previewFusion: function (itemA, itemB, forgeLvl, branchIdx) {
+      var keep = nextItemUid;
+      var item = fuseItems(itemA, itemB, forgeLvl, branchIdx);
+      nextItemUid = keep;
+      return item;
+    },
+    getFusionOutcome: getFusionOutcome,
+    syncUidCounter: syncUidCounter
+  };
+})(window.IronSanctuary);

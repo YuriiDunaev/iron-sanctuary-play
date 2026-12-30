@@ -579,12 +579,13 @@
     },
     act: function (g, e, m, rule) {
       var p = g.player, c = m.ring, d = U.dist(p.x, p.y, c.x, c.y);
+      m.past = Math.max(m.past, rule.warn);
+      SHAPES.fence.warn(g, e, m); // a pike that is late by a frame lands now
       // The iron is red-hot: he who drives over it is hurt, the way out is free
       if (m.wait <= 0 && Math.abs(d - c.r) < p.radius && Math.abs(U.angleDiff(c.a, Math.atan2(p.y - c.y, p.x - c.x))) > rule.gap) {
         m.wait = 0.6;
         g._bossBlow(e, rule);
       }
-      m.past = Math.max(m.past, rule.warn);
       if (m.t > 0) return;
       IS.Sound.playBossBlow('fire');
       g.shakeScreen(0.5);

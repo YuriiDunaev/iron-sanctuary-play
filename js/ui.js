@@ -1027,6 +1027,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     }, 3450);
   };
 
+  // Something is written over the fight: the card of the goal or a banner
+  UIManager.prototype.messageUp = function () {
+    return this.els.bannerContainer.children.length > 0 || !this.els.goalCard.classList.contains('hidden');
+  };
+
   // A banner with the face and the name of the boss
   UIManager.prototype.showBossArrival = function (boss, text) {
     if (!this.isModalOpen()) this.els.bannerContainer.innerHTML = '';

@@ -177,6 +177,19 @@
       g.saveMeta();
     },
 
+    // The hint to show now, if there is one. On a phone it has the place of the banners, so it waits for them.
+    next: function (g) {
+      if (!g.lessons || g.lessonHint || (IS.Touch.on && g.ui.messageUp())) return null;
+      var self = this;
+      return IS.LESSONS.find(function (l) { return l.text && !g.meta.taught[l.id] && self.open(g, l.id) && l.when(g); }) || null;
+    },
+
+    // The hint is about to say it: a banner with the same words is not needed
+    saysNext: function (g, id) {
+      var next = this.next(g);
+      return !!next && next.id === id;
+    },
+
     // One line at a time. It does not stop the fight.
     update: function (g, dt) {
       if (!g.lessons) return;
@@ -191,14 +204,11 @@
         g.ui.showLessonHint('');
         return;
       }
-      for (var i = 0; i < IS.LESSONS.length; i++) {
-        var next = IS.LESSONS[i];
-        if (!next.text || taught[next.id] || !this.open(g, next.id) || !next.when(g)) continue;
-        taught[next.id] = 1;
-        g.lessonHint = { id: next.id, age: 0 };
-        g.ui.showLessonHint((IS.Touch.on && next.touch) || next.text);
-        return;
-      }
+      var next = this.next(g);
+      if (!next) return;
+      taught[next.id] = 1;
+      g.lessonHint = { id: next.id, age: 0 };
+      g.ui.showLessonHint((IS.Touch.on && next.touch) || next.text);
     },
 
     // Buttons to highlight: open and not used yet

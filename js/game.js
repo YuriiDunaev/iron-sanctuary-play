@@ -4348,7 +4348,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         en.aggro = true;
         this.enemies.push(en);
       }
-      this.ui.showBanner('Отряд врага идёт к Орлу', 'danger');
+      if (!IS.Lessons.saysNext(this, 'eagle')) this.ui.showBanner('Отряд врага идёт к Орлу', 'danger');
     }
   };
 

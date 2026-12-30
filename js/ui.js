@@ -854,6 +854,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     };
     ['set-fullscreen', 'btn-full', 'btn-pause-full'].forEach(function (id) { byId(id).addEventListener('click', turnFull); });
     byId('set-home-screen').addEventListener('click', function () { self.showHomeWay(true); });
+    byId('btn-turn-full').addEventListener('click', function () { self.fullFromTurn(); });
+    this.noTurn = !(window.screen && screen.orientation && screen.orientation.lock);
+    this.syncTurn();
     byId('btn-home-way-close').addEventListener('click', function () { self.showHomeWay(false); });
     document.addEventListener('fullscreenchange', function () { self.syncSettings(); });
     this._syncFull();
@@ -890,10 +893,37 @@ window.IronSanctuary = window.IronSanctuary || {};
     var way = document.getElementById('home-way');
     way.classList.toggle('hidden', !on);
     if (on) IS.HomeScreen.leave(this.game).then(function (moved) {
-      document.getElementById('home-way-progress').textContent = moved ? 'Прогресс перейдёт туда' : 'Прогресс там начнётся заново';
+      document.getElementById('home-way-progress').textContent = moved === 'run' ? 'Рейд и прогресс перейдут' : moved ? 'Прогресс перейдёт туда' : 'Прогресс там начнётся заново';
     });
     way.previousElementSibling.classList.toggle('hidden', on);
+    if (!on && this.wayFromTurn) { // back to the request to turn the phone, or to the fight when it is turned
+      this.wayFromTurn = false;
+      document.getElementById('settings-screen').classList.add('hidden');
+      if (this.paused) this.togglePause();
+      return;
+    }
     document.getElementById(on ? 'btn-home-way-close' : 'set-home-screen').focus({ preventScroll: true });
+  };
+
+  // The button under the request to turn the phone. An iPhone gets the steps, the fight is on pause meanwhile
+  UIManager.prototype.fullFromTurn = function () {
+    var self = this;
+    if (!document.fullscreenEnabled) {
+      this.wayFromTurn = true;
+      document.getElementById('settings-screen').classList.remove('hidden');
+      if (!this.paused) this.togglePause();
+      this.showHomeWay(true);
+      return;
+    }
+    Promise.resolve(document.fullscreenElement || document.documentElement.requestFullscreen()).then(function () {
+      if (!self.noTurn) return screen.orientation.lock('landscape');
+    }).catch(function () { if (document.fullscreenElement) self.noTurn = true; }) // refused: the player turns the phone
+      .then(function () { self.syncTurn(); });
+  };
+
+  UIManager.prototype.syncTurn = function () {
+    var can = document.fullscreenEnabled ? !document.fullscreenElement || !this.noTurn : navigator.standalone === false;
+    document.getElementById('btn-turn-full').classList.toggle('hidden', !can);
   };
 
   UIManager.prototype.syncSettings = function () {
@@ -920,6 +950,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     flip('set-equip', !this.game.meta.manualEquip);
     flip('set-shake', !this.game.meta.noShake);
     flip('set-fullscreen', !!document.fullscreenElement);
+    this.syncTurn();
     document.getElementById('set-fullscreen').classList.toggle('hidden', !document.fullscreenEnabled);
     // An iPhone gives the full screen only to videos: the row opens the way over the home screen
     document.getElementById('set-home-screen').classList.toggle('hidden', !!document.fullscreenEnabled || navigator.standalone !== false);

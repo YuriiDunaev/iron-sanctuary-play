@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
   <link rel="apple-touch-icon" href="assets/icons/app_icon.png" />
   <title>TANKONAUT</title>
-  <link rel="stylesheet" href="styles.css?v=33a4dce9" />
+  <link rel="stylesheet" href="styles.css?v=ec44b17c" />
 </head>
 <body>
   <!-- Over everything until the menu can be shown, and before a fight whose pictures are still on the way -->
@@ -118,7 +118,14 @@
 
     <!-- A phone: the stick under the left thumb, and a request to turn the phone -->
     <div id="touch-stick" class="hidden"><i></i></div>
-    <div id="turn-phone"><svg viewBox="0 0 64 64" width="72" height="72" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="26" width="44" height="26" rx="4"/><path d="M34 8c12 0 20 6 22 16M56 24l-7-4M56 24l4-8"/></svg><b>Поверните телефон на бок</b></div>
+    <div id="turn-phone">
+      <div class="turn-ask">
+        <svg viewBox="0 0 312 60" stroke-width="4" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M156 10c50 0 86 10 98 34M240 36l15 9 9-16"/></svg>
+        <div class="turn-view"></div>
+        <b>Поверните телефон набок</b>
+      </div>
+      <button class="gothic-btn menu-big hidden" id="btn-turn-full"><svg viewBox="0 0 24 24" width="26" height="26" stroke-width="2" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>Во весь экран</button>
+    </div>
 
     <!-- Build Mode Floating Bar (Citadel Fortress Builder!) -->
     <div id="build-bar" class="hidden"></div>
@@ -579,8 +586,8 @@
   <script src="js/renderer.js?v=1670a715"></script>
   <script src="js/touch.js?v=4d1d9c16"></script>
   <script src="js/update.js?v=80a54e63"></script>
-  <script src="js/homescreen.js?v=c1dc3a69"></script>
-  <script src="js/ui.js?v=d028b2fc"></script>
+  <script src="js/homescreen.js?v=0d89060a"></script>
+  <script src="js/ui.js?v=d68dc785"></script>
   <script src="js/game.js?v=a1370191"></script>
 </body>
 </html>

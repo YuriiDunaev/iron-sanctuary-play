@@ -73,7 +73,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (copy && Date.now() - copy.at >= STAY) this.clear();
     },
 
-    // Called when the steps open. Gives true when the whole copy lies in the cookies
+    // Called when the steps open. Gives what lies in the cookies: 'run' with the profile, 'profile' alone or false
     leave: function (game) {
       var self = this, saves = {};
       if (!this.moves()) return Promise.resolve(false);
@@ -94,7 +94,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         var there = read();
         if (!there || there.text !== text) { self.clear(); return false; }
         setTimeout(function () { self.expire(); }, STAY + 1000);
-        return true;
+        return saves[KEYS[2]] ? 'run' : 'profile';
       }).catch(function () { return false; });
     },
 

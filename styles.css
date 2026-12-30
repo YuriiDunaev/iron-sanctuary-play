@@ -2440,17 +2440,21 @@ body.touch.building .skill-slot, body.touch.building .flask-btn, body.touch.buil
   body.touch:has(#top-hud:not(.hidden)):not(.window-open):not(:has(#gameover-screen:not(.hidden))) #turn-phone {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 18px;
     position: absolute;
     inset: 0;
     z-index: 90;
+    padding: max(24px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom));
     background: #0d090b;
     color: #ffe299;
-    font-size: 20px;
   }
 }
+.turn-ask { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.turn-ask svg { width: min(312px, 100%); height: 60px; margin-bottom: -8px; }
+.turn-view { width: min(312px, 100%); aspect-ratio: 312 / 144; border: 4px solid #ffe299; border-radius: 22px; background: url('assets/icons/menu_scene.jpg') center / cover; }
+.turn-ask b { margin-top: 28px; font-family: var(--head-font); font-size: 32px; font-weight: 600; line-height: 1.15; text-align: center; text-wrap: balance; }
+#btn-turn-full { flex: none; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 14px; width: 100%; height: 64px; font-size: 24px; }
+#btn-turn-full.hidden { display: none; }
+#btn-turn-full svg { color: var(--gold); }
 
 /* ==================== RIFT BIOME PILLS ==================== */
 /* ==================== CREW LIVE TANK VISUALS STRIP ==================== */

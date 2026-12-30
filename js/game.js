@@ -3345,7 +3345,12 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   Game.prototype.isStronger = function (item) {
-    return IS.Loot.getItemScore(item) > IS.Loot.getItemScore(this.player.equipment[item.slot]);
+    return this.compareToWorn(item).sign > 0;
+  };
+
+  // The same judgement everywhere: the arrow, the advice, what is put on by itself
+  Game.prototype.compareToWorn = function (item) {
+    return IS.Loot.compareItems(item, this.player.equipment[item.slot], this.player.classId);
   };
 
   Game.prototype.tankNeedsRepair = function () {
@@ -3488,10 +3493,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     var dropIdx = this._findNearestGroundItem(64);
     if (dropIdx !== -1) {
       var it = this.lootDrops[dropIdx].data;
-      var delta = IS.Loot.getItemScore(it) - IS.Loot.getItemScore(p.equipment[it.slot]);
+      var sign = this.compareToWorn(it).sign;
       var sellG = Math.max(5, Math.round(it.value * 0.65));
-      var tag = delta > 0 ? ('▲ лучше на ' + delta) : (delta === 0 ? 'не лучше' : ('▼ хуже на ' + (-delta)));
-      if (IS.Touch.on) this.ui.setContextPrompt((delta > 0 ? 'Лучше: ' : (delta < 0 ? 'Хуже: ' : 'Не лучше: ')) + it.name, [['Надеть', 'equipNearestGroundItem'], ['Продать: ' + sellG + '●', 'sellNearestGroundItem']]);
+      var tag = sign > 0 ? '▲ лучше' : (sign < 0 ? '▼ хуже' : 'почти как надетая');
+      if (IS.Touch.on) this.ui.setContextPrompt((sign > 0 ? 'Лучше: ' : (sign < 0 ? 'Хуже: ' : 'Почти такая же: ')) + it.name, [['Надеть', 'equipNearestGroundItem'], ['Продать: ' + sellG + '●', 'sellNearestGroundItem']]);
       else this.ui.setContextPrompt('[Z] Надеть: ' + it.name + ' (' + tag + ') · [X] Продать за ' + sellG + '●');
       return;
     }
@@ -6408,7 +6413,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           this.lootDrops.splice(i, 1);
         } else if (d.kind === 'item') {
           var rar = IS.RARITIES[d.data.rarity];
-          var isUpgrade = IS.Loot.getItemScore(d.data) > IS.Loot.getItemScore(p.equipment[d.data.slot]);
+          var isUpgrade = this.isStronger(d.data);
 
           if (isUpgrade && this._autoEquips(d.data)) {
             var sold = p.equipDirect(d.data).soldGold; // the old item, when the bag is full
@@ -6562,10 +6567,13 @@ window.IronSanctuary = window.IronSanctuary || {};
     return true;
   };
 
-  // Something that "Продать слабое" would sell
+  // What "Продать слабое" sells: not a point better than the worn one, and nothing special
+  Game.prototype._isJunk = function (it) {
+    return it.rarity !== 'unique' && it.rarity !== 'mythic' && IS.Loot.getItemScore(it) <= IS.Loot.getItemScore(this.player.equipment[it.slot]);
+  };
+
   Game.prototype.hasJunk = function () {
-    var self = this;
-    return this.player.inventory.some(function (it) { return it.rarity !== 'unique' && it.rarity !== 'mythic' && !self.isStronger(it); });
+    return this.player.inventory.some(this._isJunk, this);
   };
 
   Game.prototype.salvageJunk = function () {
@@ -6574,9 +6582,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var count = 0;
     for (var i = p.inventory.length - 1; i >= 0; i--) {
       var it = p.inventory[i];
-      if (it.rarity === 'unique' || it.rarity === 'mythic') continue;
-      var eq = p.equipment[it.slot];
-      if (IS.Loot.getItemScore(it) <= IS.Loot.getItemScore(eq)) {
+      if (this._isJunk(it)) {
         gained += Math.max(4, Math.round(it.value * 0.38));
         p.inventory.splice(i, 1);
         count++;

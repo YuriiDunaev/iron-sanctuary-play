@@ -1093,8 +1093,20 @@ body.window-open .crew-recruit-banner {
   color: #b5a38c;
 }
 
-.delta-pos { color: #57e36b; font-weight: 700; }
-.delta-neg { color: #ff5959; font-weight: 700; }
+.tt-compare { width: 330px; font-size: 14px; }
+.tt-compare .tt-name { font-size: 17px; }
+.tt-compare .tt-type { font-size: 13px; }
+.tt-compare table { width: 100%; border-collapse: collapse; }
+.tt-compare th { padding: 0 0 4px; font-size: 13px; font-weight: 400; color: #a39582; }
+.tt-compare td { padding: 3px 0; color: #f3e4c3; }
+.tt-compare :is(th, td):not(:first-child) { width: 74px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tt-compare td:last-child { color: #a39582; }
+.tt-compare .up td:nth-child(2) { color: #57e36b; font-weight: 700; }
+.tt-compare .down td:nth-child(2) { color: #ff8f7d; font-weight: 700; }
+.tt-compare .same td { color: #7d7061; }
+.tt-swap { margin-top: 6px; line-height: 1.3; color: #a39582; }
+.tt-swap.up { color: #57e36b; }
+.tt-swap.down { color: #ff8f7d; }
 
 /* ==================== BUTTONS & TITLE SCREENS ==================== */
 .gothic-btn {
@@ -2990,6 +3002,9 @@ button.gear-tile:focus-visible, .equip-slot:focus-visible .gear-tile, .rune-chip
 .gp-text b { font-family: var(--head-font); font-size: 25px; font-weight: 500; line-height: 1.15; }
 .gp-text em, .gp-text span { font-size: 16px; font-style: normal; line-height: 1.3; color: #b7a88d; }
 .gp-text .better { color: #57ff8a; }
+.gp-more { font-style: normal; }
+.gp-picture { position: relative; }
+.gp-picture .gp-set { position: absolute; left: 0; top: 0; width: 28%; height: auto; aspect-ratio: 1; margin: 0; border: 0; border-radius: 3px; }
 .gp-text .worse { color: #ff8f7d; }
 .gp-actions { display: flex; align-items: center; gap: 10px; }
 .gp-actions:empty { display: none; }
@@ -3960,5 +3975,20 @@ body.touch .skill-place .tank-card-body { max-width: none; }
   .trophy-card .pick-name { font-size: 18px; }
   .pick-foot .gothic-btn { min-height: 44px; }
   .forge-stop { grid-template-rows: 76px minmax(0, 1fr) 44px; }
-  .forge-stop .gp-text b { font-size: 17px; }
+  .forge-stop .gp-text b { font-size: 17px; line-height: 1.1; }
+  .forge-stop .gp-text { gap: 1px; }
+  .forge-stop > .gear-pick { padding: 3px 12px; }
+}
+/* Phones: the main thing in one word, where two do not fit */
+@media (max-height: 520px) {
+  .forge-stop .gp-more { display: none; }
+}
+@media (max-height: 520px) and (max-width: 700px) {
+  .gp-more { display: none; }
+  .forge-stop > .gear-pick { padding: 3px 10px; }
+  .forge-stop .gp-body { gap: 8px; }
+  .forge-stop .gp-text { gap: 1px; }
+  .forge-stop .gp-text b { font-size: 18px; line-height: 1.05; }
+  .forge-stop .gp-text em { line-height: 1.15; }
+  .forge-stop .gp-actions { width: 108px; }
 }

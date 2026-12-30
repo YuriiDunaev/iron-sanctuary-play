@@ -2101,12 +2101,30 @@ window.IronSanctuary = window.IronSanctuary || {};
     return out.join('. ');
   }
 
+  // What the item gives and takes against the worn one: two short lines instead of a number.
+  // About the same: the lines say what is different, and nothing is advised.
+  UIManager.prototype._changeWords = function (item) {
+    var p = this.game.player, worn = p.equipment[item.slot], c = IS.Loot.compareItems(item, worn, p.classId);
+    if (!worn) return '<em class="better">▲ Лучше</em>';
+    var sets = p.stats.setCounts || {}, other = worn.setId !== item.setId;
+    if (other && item.setId && sets[item.setId] % 2 === 1) c.gain.unshift('соберётся комплект');
+    if (other && worn.setId && sets[worn.setId] && sets[worn.setId] % 2 === 0) c.loss.unshift('распадётся комплект');
+    var line = function (cls, sign, verdict, words) {
+      if (!words.length) return '';
+      var text = verdict ? verdict + ': ' + words[0] : words[0].charAt(0).toUpperCase() + words[0].slice(1);
+      if (words[1]) text += '<i class="gp-more">, ' + words[1] + '</i>';
+      return '<em class="' + cls + '">' + sign + ' ' + text + '</em>';
+    };
+    var up = line('better', '▲', c.sign > 0 ? 'Лучше' : '', c.gain), down = line('worse', '▼', c.sign < 0 ? 'Хуже' : '', c.loss);
+    return (c.sign < 0 ? down + up : up + down) || '<em>Почти такая же</em>';
+  };
+
   // The bag, the best first. After a press on a worn item its kind stands before the others
   UIManager.prototype._bagEntries = function () {
-    var p = this.game.player, kind = GEAR_SLOTS.indexOf(this.gearPick) !== -1 ? this.gearPick : null;
+    var g = this.game, p = g.player, kind = GEAR_SLOTS.indexOf(this.gearPick) !== -1 ? this.gearPick : null;
     return p.inventory.map(function (item, idx) {
-      return { item: item, idx: idx, delta: IS.Loot.getItemScore(item) - IS.Loot.getItemScore(p.equipment[item.slot]), dim: !!kind && item.slot !== kind };
-    }).sort(function (a, b) { return a.dim - b.dim || b.delta - a.delta; });
+      return { item: item, idx: idx, delta: IS.Loot.getItemScore(item) - IS.Loot.getItemScore(p.equipment[item.slot]), better: g.isStronger(item), dim: !!kind && item.slot !== kind };
+    }).sort(function (a, b) { return a.dim - b.dim || b.better - a.better || b.delta - a.delta; });
   };
 
   UIManager.prototype._gearChanged = function () {
@@ -2134,7 +2152,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var worn = GEAR_SLOTS.indexOf(this.gearPick) !== -1 ? this.gearPick : null;
     if (!chosen && !worn) {
       this.gearPick = null;
-      if (entries.length && entries[0].delta > 0) chosen = entries[0];
+      if (entries.length && entries[0].better) chosen = entries[0];
       else worn = 'cannon';
     }
 
@@ -2178,8 +2196,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       var item = entry.item;
       var tile = document.createElement('button');
       tile.className = 'bag-card gear-tile rarity-' + item.rarity + (entry.dim ? ' dim' : '') + (chosen === entry ? ' chosen' : '');
-      tile.setAttribute('aria-label', item.name + (entry.delta > 0 ? ', лучше надетой' : ''));
-      tile.innerHTML = IS.Icons.itemPicture(item) + (entry.delta > 0 ? '<i class="better">▲</i>' : '');
+      tile.setAttribute('aria-label', item.name + (entry.better ? ', лучше надетой' : ''));
+      tile.innerHTML = IS.Icons.itemPicture(item) + (entry.better ? '<i class="better">▲</i>' : '');
       tile.onclick = function () {
         var now = performance.now(), again = self._bagTap && self._bagTap.uid === item.uid && now - self._bagTap.at < 400;
         self._bagTap = { uid: item.uid, at: now };
@@ -2206,13 +2224,13 @@ window.IronSanctuary = window.IronSanctuary || {};
     var self = this;
     var box = document.getElementById(boxId || 'gear-pick');
     box.className = 'gear-pick rarity-' + item.rarity + (item.slot === 'cannon' && this.game.player.equipment.cannon === item ? ' of-cannon' : '');
-    box.innerHTML = '<div class="gp-picture">' + IS.Icons.itemPicture(item) + '</div>' +
+    box.innerHTML = '<div class="gp-picture">' + IS.Icons.itemPicture(item) + (item.setId && IS.ITEM_SETS[item.setId] ? IS.Icons.set(item.setId, 'gp-set') : '') + '</div>' +
       '<div class="gp-body"><div class="gp-text"><b>' + (name || item.name) + (item.temper ? ' +' + item.temper : '') + '</b>' + note + '</div>' +
       (extra || '') + '<div class="gp-actions"></div></div>';
     ['.gp-picture', '.gp-text'].forEach(function (part) {
       var el = box.querySelector(part);
-      el.onmouseenter = function (ev) { self.showTooltip(item, compareTo, ev); };
-      el.onmousemove = function (ev) { self.moveTooltip(ev); };
+      el.onmouseenter = function (ev) { self.showTooltip(item, compareTo, ev); self._tooltipAbove(box, ev); };
+      el.onmousemove = function (ev) { self._tooltipAbove(box, ev); };
       el.onmouseleave = function () { self.hideTooltip(); };
     });
     return box.querySelector('.gp-actions');
@@ -2229,10 +2247,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   UIManager.prototype._renderPickedItem = function (entry) {
     var self = this, g = this.game, p = g.player, item = entry.item;
     var sellGold = Math.max(4, Math.round(item.value * 0.38));
-    var note = (entry.delta > 0 ? '<em class="better">▲ Лучше надетой</em>' : (entry.delta < 0 ? '<em class="worse">▼ Хуже надетой</em>' : '<em>Не лучше надетой</em>')) +
-      '<span>' + itemWords(item, p.classId) + '</span>';
-    var actions = this._gearPanel(item, note, p.equipment[item.slot]);
-    actions.appendChild(gearButton('bag-wear-btn' + (entry.delta > 0 ? ' primary-btn' : ''), 'Надеть', function () { self._wearFromBag(item); }));
+    var actions = this._gearPanel(item, this._changeWords(item), p.equipment[item.slot]);
+    actions.appendChild(gearButton('bag-wear-btn' + (entry.better ? ' primary-btn' : ''), 'Надеть', function () { self._wearFromBag(item); }));
     actions.appendChild(gearButton('bag-sell-btn', 'Продать&nbsp;<span class="gold-text">' + sellGold + '&nbsp;●</span>', function () {
       p.gold += sellGold;
       p.inventory.splice(p.inventory.indexOf(item), 1);
@@ -2323,7 +2339,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   UIManager.prototype._hasBagUpgrade = function (p) {
     for (var i = 0; i < p.inventory.length; i++) {
       var it = p.inventory[i];
-      if (IS.Loot.getItemScore(it) > IS.Loot.getItemScore(p.equipment[it.slot])) return true;
+      if (this.game.isStronger(it)) return true;
     }
     return false;
   };
@@ -2340,7 +2356,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         var it = p.inventory[i];
         if (it.slot === slotId) {
           var sc = IS.Loot.getItemScore(it);
-          if (sc > bestScore) { bestScore = sc; bestIdx = i; }
+          if (sc > bestScore && this.game.isStronger(it)) { bestScore = sc; bestIdx = i; }
         }
       }
       if (bestIdx !== -1) {
@@ -2459,12 +2475,10 @@ window.IronSanctuary = window.IronSanctuary || {};
       actions.appendChild(openBtn);
       return false;
     }
-    var worn = p.equipment[item.slot], delta = IS.Loot.getItemScore(item) - IS.Loot.getItemScore(worn);
-    var words = '<span>' + itemWords(item, p.classId) + '</span>';
-    var note = delta > 0 ? '<em class="better">▲ Лучше надетой</em>' : (delta < 0 ? '<em class="worse">▼ Хуже надетой</em>' : '<em>Не лучше надетой</em>');
-    actions = this._gearPanel(item, (room || found ? note : full) + words, worn, '', 'forge-pick');
+    var worn = p.equipment[item.slot], better = g.isStronger(item);
+    actions = this._gearPanel(item, room || found ? this._changeWords(item) : full, worn, '', 'forge-pick');
     if (found) {
-      red = mayAdvise && delta > 0;
+      red = mayAdvise && better;
       actions.appendChild(gearButton('forge-buy' + (red ? ' primary-btn' : ''), 'Надеть', function () {
         p.equipItem(p.inventory.indexOf(item));
         IS.Sound.playLootDrop(item.rarity);
@@ -2477,7 +2491,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     if (!room && g.hasJunk()) { actions.appendChild(sellWeak()); return false; }
     var price = g.getItemPrice(item), can = room && p.gold >= price;
-    red = mayAdvise && can && delta > 0;
+    red = mayAdvise && can && better;
     var buy = gearButton('forge-buy' + (red ? ' primary-btn' : ''), 'Купить&nbsp;' + priceHtml(price), function () {
       g.buyShopItem(g.shopItems.indexOf(item));
       self.forgePick = null;
@@ -2515,8 +2529,44 @@ window.IronSanctuary = window.IronSanctuary || {};
     return mayAdvise && can;
   };
 
-  // ==================== LINE-BY-LINE STAT COMPARISON TOOLTIP ====================
-  UIManager.prototype._buildTooltipBox = function (item, tagText, compareTo) {
+  // ==================== HINTS OF ITEMS ====================
+  // Two items in one table: what differs stands first and is coloured, what is the same is dim
+  UIManager.prototype._buildCompareBox = function (item, worn) {
+    var p = this.game.player, rar = IS.RARITIES[item.rarity], raised = worn.uid === item.uid;
+    var full = function (it) { return it.name + (it.temper ? ' +' + it.temper : ''); };
+    // The set of the item, with how many pieces there will be
+    var own = IS.ITEM_SETS[item.setId], had = IS.ITEM_SETS[worn.setId], setLine = '', pieces = 0;
+    if (own) {
+      pieces = (p.stats.setCounts[item.setId] || 0) + (own === had ? 0 : 1);
+      setLine = '<div class="tt-set-title" style="color:' + own.color + '">' + IS.Icons.set(item.setId, 'xs') + own.name + ' ' + pieces + '/4</div>';
+    }
+    var html = '<div class="tooltip-box tt-compare rarity-' + item.rarity + '">' +
+      '<div class="tt-name" style="color:' + rar.color + '">' + full(item) + '</div>' +
+      '<div class="tt-type">' + rar.label + ' · ' + IS.SLOTS[item.slot].label + ' · уровень ' + item.level + setLine + '</div>' +
+      '<table><tr><th></th><th>' + (raised ? 'Станет' : 'Эта') + '</th><th>' + (raised ? 'Сейчас' : 'Надета') + '</th></tr>';
+    IS.Loot.compareItems(item, worn, p.classId).rows.forEach(function (r) {
+      var cls = r.worth > 0 ? 'up' : (r.worth < 0 ? 'down' : 'same');
+      html += '<tr class="' + cls + '"><td>' + r.label + '</td><td>' + (r.worth > 0 ? '▲ ' : (r.worth < 0 ? '▼ ' : '')) + r.now + '</td><td>' + r.before + '</td></tr>';
+    });
+    html += '</table>';
+    // What has no number: the special power, the rune, the set. Only what differs
+    var line = function (now, before) {
+      if (now === before) return;
+      if (now) html += '<div class="tt-swap up">▲ ' + now + '</div>';
+      if (before) html += '<div class="tt-swap down">▼ Пропадёт: ' + before + '</div>';
+    };
+    var rune = function (it) { var r = IS.WEAPON_RUNES.find(function (x) { return x.id === it.rune; }); return r ? r.name : ''; };
+    line(item.uniqueDesc, worn.uniqueDesc);
+    line(rune(item), rune(worn));
+    if (own !== had) {
+      line(own && pieces === 2 ? own.bonus2Desc : (own && pieces === 4 ? own.bonus4Desc : ''), '');
+      line('', had && had.name);
+    }
+    if (item.full) html += '<div class="tt-swap">Из сейфа: растёт с этажами до уровня ' + item.full.level + '</div>';
+    return html + '</div>';
+  };
+
+  UIManager.prototype._buildTooltipBox = function (item, tagText) {
     var rar = IS.RARITIES[item.rarity];
     var html = '<div class="tooltip-box rarity-' + item.rarity + '">';
     if (tagText) html += '<div class="tt-tag">' + tagText + '</div>';
@@ -2526,35 +2576,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     html += '<div class="tt-main-stat">' + IS.Loot.getItemPrimarySummary(item) + '</div>';
     if (item.full) html += '<div class="tt-type">Из сейфа: растёт с этажами до уровня ' + item.full.level + '</div>';
     html += this._weaponClassPill(item);
-
-    // Line-by-line delta breakdown vs equipped item!
-    if (compareTo && compareTo.slot === item.slot) {
-      var deltas = [];
-      function fmtDelta(lbl, a, b, unit) {
-        var d = +(a - b).toFixed(2);
-        if (Math.abs(d) < 0.01) return;
-        deltas.push('<span class="' + (d > 0 ? 'delta-pos' : 'delta-neg') + '">' + lbl + ': ' + (d > 0 ? '+' : '') + d + (unit || '') + '</span>');
-      }
-      if (item.slot === 'cannon') {
-        var myClass = this.game.player && this.game.player.classId;
-        var classMult = function (it) { return IS.isNativeWeapon(myClass, it.style) ? IS.NATIVE_WEAPON.dmgMult : 1; };
-        var dA = Math.round(item.stats.dmg * (1 + (item.temper || 0) * IS.TEMPER_DMG_PCT / 100) * classMult(item));
-        var dB = Math.round(compareTo.stats.dmg * (1 + (compareTo.temper || 0) * IS.TEMPER_DMG_PCT / 100) * classMult(compareTo));
-        fmtDelta('Урон', dA, dB);
-        fmtDelta('Выстрелов', item.stats.rof, compareTo.stats.rof, '/с');
-      } else if (item.slot === 'hull') {
-        fmtDelta('HP', item.stats.hp, compareTo.stats.hp);
-        fmtDelta('Броня', item.stats.armor, compareTo.stats.armor);
-      } else if (item.slot === 'tracks') {
-        fmtDelta('Скорость', item.stats.speed, compareTo.stats.speed);
-      } else if (item.slot === 'relic') {
-        fmtDelta('Энергия', item.stats.energy, compareTo.stats.energy);
-        fmtDelta('Энергия/с', item.stats.energyRegen, compareTo.stats.energyRegen);
-      }
-      if (deltas.length) {
-        html += '<div style="font-size:11px;margin-bottom:5px;display:flex;gap:8px;flex-wrap:wrap">' + deltas.join(' ') + '</div>';
-      }
-    }
 
     if (item.slot === 'cannon') {
       if (item.rune) {
@@ -2588,14 +2609,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       html += '</div>';
     }
 
-    var deltaHtml = '';
-    if (compareTo) {
-      var diff = IS.Loot.getItemScore(item) - IS.Loot.getItemScore(compareTo);
-      if (diff > 0) deltaHtml = '<span class="delta-pos">▲ +' + diff + '</span>';
-      else if (diff < 0) deltaHtml = '<span class="delta-neg">▼ ' + diff + '</span>';
-      else deltaHtml = '<span>не лучше</span>';
-    }
-    html += '<div class="tt-footer"><span>Продажа: ' + Math.max(4, Math.round(item.value * 0.38)) + ' ●</span>' + deltaHtml + '</div>';
+    html += '<div class="tt-footer"><span>Продажа: ' + Math.max(4, Math.round(item.value * 0.38)) + ' ●</span></div>';
     html += '</div>';
     return html;
   };
@@ -2616,13 +2630,18 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   UIManager.prototype.showTooltip = function (item, equippedCompare, ev) {
-    var html = this._buildTooltipBox(item, equippedCompare ? 'Эта вещь' : 'Надето', equippedCompare);
-    if (equippedCompare && equippedCompare.uid !== item.uid) {
-      html += this._buildTooltipBox(equippedCompare, 'Сейчас надето', null);
-    }
+    var html = equippedCompare ? this._buildCompareBox(item, equippedCompare) : this._buildTooltipBox(item, 'Надето');
     this.els.tooltip.className = '';
     this.els.tooltip.innerHTML = html;
     this.moveTooltip(ev);
+  };
+
+  // Over the panel, so that it does not cover the words it explains; beside the mouse if there is no room
+  UIManager.prototype._tooltipAbove = function (box, ev) {
+    var tt = this.els.tooltip, size = tt.getBoundingClientRect(), at = box.getBoundingClientRect();
+    if (at.top - size.height < 18) return this.moveTooltip(ev);
+    tt.style.left = Math.max(10, Math.min(at.left, window.innerWidth - size.width - 10)) + 'px';
+    tt.style.top = at.top - size.height - 8 + 'px';
   };
 
   UIManager.prototype.moveTooltip = function (ev) {
@@ -2766,7 +2785,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._gearPanel(first, '<em>' + (pair ? 'Выберите вторую вещь' : 'Пары для неё пока нет') + '</em>', null, '', 'cube-pick');
     } else if (this.cubeMade) {
       var made = this.cubeMade, worn = p.equipment[made.slot], isWorn = worn === made;
-      var better = IS.Loot.getItemScore(made) > IS.Loot.getItemScore(worn);
+      var better = this.game.isStronger(made);
       var actions = this._gearPanel(made, isWorn ? '<em>Надето</em>' : (better ? '<em class="better">▲ Лучше надетой</em>' : '<em>Лежит в рюкзаке</em>'), isWorn ? null : worn, '', 'cube-pick');
       if (!isWorn) actions.appendChild(gearButton(better ? 'primary-btn' : '', 'Надеть', function () { self._wearFromBag(made); }));
     } else {

@@ -1788,8 +1788,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       // Floating name tag with ▲ ЛУЧШЕ upgrade badge when player is close or item is Rare/Unique/Upgrade
       var d = IS.UTILS.dist(drop.x, drop.y, player.x, player.y);
       var eqSlot = player.equipment && player.equipment[drop.data.slot];
-      var delta = eqSlot ? (IS.Loot.getItemScore(drop.data) - IS.Loot.getItemScore(eqSlot)) : 0;
-      var isBetter = delta > 0;
+      var isBetter = !!eqSlot && IS.Loot.compareItems(drop.data, eqSlot, player.classId).sign > 0;
       if (d < 210 || isBetter || drop.data.rarity === 'mythic' || drop.data.rarity === 'unique' || drop.data.rarity === 'rare') {
         ctx.font = '700 11px "Fira Sans", "Trebuchet MS", sans-serif';
         var label = (isBetter ? '▲ ' : '') + drop.data.name;

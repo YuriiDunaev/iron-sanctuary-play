@@ -80,6 +80,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // Names in older saves: every adjective was masculine, every noun in small letters
   // Unique items from saves made before their ids changed: the name tells which one it is
   function tidyUnique(item) {
+    nameSetPiece(item);
     if (!item || !item.uniqueId || !item.name) return item;
     if (UNIQUE_TEMPLATES.some(function (u) { return u.uniqueId === item.uniqueId; })) return item;
     var name = item.name.replace('★ ', '');
@@ -103,7 +104,16 @@ window.IronSanctuary = window.IronSanctuary || {};
   }
 
   var RARE_FIRST = ['Гнев', 'Клык', 'Молот', 'Щит', 'Ужас', 'Коготь', 'Клинок', 'Гром', 'Оплот'];
-  var RARE_SECOND = ['Стали', 'Тьмы', 'Орла', 'Кузни', 'Бездны', 'Огня', 'Черепа', 'Рока', 'Цитадели'];
+  var RARE_SECOND = ['Стали', 'Тьмы', 'Орла', 'Кузни', 'Бездны', 'Огня', 'Черепа', 'Рока', 'Титана'];
+
+  // A piece of a set is called by its set, one word for a slot: "Щит Грозы". No other item has these second words.
+  var SET_PIECE = { cannon: 'Гнев', hull: 'Щит', tracks: 'Поступь', relic: 'Сердце' };
+  function nameSetPiece(item) {
+    if (!item || !item.setId || item.uniqueId || !IS.ITEM_SETS[item.setId]) return item;
+    var gun = item.slot === 'cannon' && CANNON_BASES.find(function (b) { return b.style === item.style; });
+    item.name = (item.name.indexOf('★ ') === 0 ? '★ ' : '') + SET_PIECE[item.slot] + ' ' + IS.ITEM_SETS[item.setId].of + (gun ? ' · ' + gun.tag : '');
+    return item;
+  }
 
   var AFFIX_POOL = [
     { key: 'damagePct', word: 'сильнее бьёт', label: '+{v}% урона', min: 8, max: 22, slots: ['cannon', 'relic'] },
@@ -593,7 +603,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
     }
 
-    return {
+    return nameSetPiece({
       uid: nextItemUid++,
       slot: slot,
       kind: slot === 'cannon' ? style : base.kind,
@@ -605,7 +615,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       stats: stats,
       affixes: affixes,
       value: Math.round((24 + lvl * 14) * rar.valueMult)
-    };
+    });
   }
 
   // Which picture an item uses: the cannon style, or the base of armour, tracks and
@@ -663,34 +673,153 @@ window.IronSanctuary = window.IronSanctuary || {};
     return 'Энергия +' + item.stats.energy + ' · +' + item.stats.energyRegen + '/с';
   }
 
+  // What a point of a property is worth. The same whether it is in the base of an item or among its affixes.
+  var WORTH = {
+    maxHp: 1, armor: 6.5, hpRegen: 14, eagleAura: 3.5, moveSpeed: 3.2, dashCd: 120, maxEnergy: 2, energyRegen: 18,
+    splash: 0.9, pierce: 28, ricochet: 26, critChance: 3, lifesteal: 3.5, burn: 18, chill: 20, acid: 24, chainLightning: 32,
+    damagePct: 1.4, fireRatePct: 1.4, critDmg: 1.4, skillPower: 1.4, goldFind: 1.4
+  };
+  var BASE_KEYS = { hp: 'maxHp', speed: 'moveSpeed', energy: 'maxEnergy' }; // the others have the same name
+
+  // Everything an item gives, the base and the affixes together: { maxHp: 259, armor: 20 }.
+  // Damage and pace of a cannon are not here: they multiply each other, see getShot
+  function getItemGifts(item) {
+    var out = {}, gun = item.slot === 'cannon';
+    var add = function (key, value) {
+      if (WORTH[key] && value && !(gun && (key === 'damagePct' || key === 'fireRatePct'))) out[key] = (out[key] || 0) + Number(value);
+    };
+    for (var stat in item.stats) add(BASE_KEYS[stat] || stat, item.stats[stat]);
+    (item.affixes || []).forEach(function (a) { add(a.key, a.value); });
+    return out;
+  }
+
+  // One shot of a cannon with its affixes and tempering, shots per second, and the bonus of the own class
+  function getShot(item, classId) {
+    var pct = function (key) { return (item.affixes || []).reduce(function (sum, a) { return a.key === key ? sum + a.value : sum; }, 0); };
+    var temper = item.temper || 0;
+    return {
+      dmg: item.stats.dmg * (item.stats.count || 1) * (1 + temper * IS.TEMPER_DMG_PCT / 100) * (1 + pct('damagePct') / 100),
+      rof: item.stats.rof * (temper >= 9 ? 1.12 : 1) * (1 + pct('fireRatePct') / 100),
+      own: classId && IS.isNativeWeapon(classId, item.style) ? IS.NATIVE_WEAPON.dmgMult : 1
+    };
+  }
+
+  // What has no number to show
+  function getItemExtras(item) {
+    var temper = item.slot === 'cannon' ? item.temper || 0 : 0;
+    return {
+      rune: item.slot === 'cannon' && item.rune ? 38 : 0,
+      marks: (temper >= 3 ? 16 : 0) + (temper >= 6 ? 16 : 0),
+      unique: item.rarity === 'mythic' ? 140 : (item.rarity === 'unique' ? 65 : 0)
+    };
+  }
+
   // classId: whose hands the cannon is rated for (default: current tank; null: class-neutral)
   function getItemScore(item, classId) {
     if (!item) return 0;
     if (classId === undefined) classId = (IS.game && IS.game.player && IS.game.player.classId) || null;
-    var s = 0;
+    var s = 0, key, gifts = getItemGifts(item), extras = getItemExtras(item);
     if (item.slot === 'cannon') {
-      var tMult = 1 + (item.temper || 0) * IS.TEMPER_DMG_PCT / 100;
-      var tRofBonus = (item.temper || 0) >= 9 ? 1.12 : 1.0;
-      s = (item.stats.dmg * tMult) * (item.stats.count || 1) * (item.stats.rof * tRofBonus);
-      if (classId && IS.isNativeWeapon(classId, item.style)) s *= IS.NATIVE_WEAPON.dmgMult;
-      s += (item.stats.splash || 0) * 0.9 + (item.stats.pierce || 0) * 28 + (item.stats.ricochet || 0) * 26 + (item.stats.critChance || 0) * 2.5 + (item.stats.burn ? 18 : 0) + (item.stats.chill ? 20 : 0) + (item.stats.acid ? 24 : 0) + (item.stats.chainLightning || 0) * 32;
-      if ((item.temper || 0) >= 3) s += 16;
-      if ((item.temper || 0) >= 6) s += 16;
-      if (item.rune) s += 38;
+      var shot = getShot(item, classId);
+      s = shot.dmg * shot.rof * shot.own;
     }
-    if (item.slot === 'hull') s = item.stats.hp + item.stats.armor * 6.5;
-    if (item.slot === 'tracks') s = item.stats.speed * 3.2 + (item.stats.dashCd || 0) * 120;
-    if (item.slot === 'relic') s = item.stats.energy * 2 + item.stats.energyRegen * 18;
-    var affs = item.affixes || [];
-    for (var i = 0; i < affs.length; i++) {
-      var a = affs[i];
-      if (a.key === 'pierce' || a.key === 'ricochet') s += a.value * 24;
-      else if (a.key === 'lifesteal' || a.key === 'critChance' || a.key === 'eagleAura') s += a.value * 3.5;
-      else s += a.value * 1.4;
-    }
-    if (item.rarity === 'unique') s += 65;
-    if (item.rarity === 'mythic') s += 140;
+    for (key in gifts) s += gifts[key] * WORTH[key];
+    for (key in extras) s += extras[key];
     return Math.round(s);
+  }
+
+  // [more, less, now has it, has it no more]
+  var CHANGE_WORDS = {
+    dmg: ['сильнее бьёт', 'слабее бьёт'],
+    rof: ['чаще стреляет', 'реже стреляет'],
+    own: ['своя пушка', 'чужая пушка'],
+    unique: ['выше качество', 'ниже качество', 'особая сила', 'без особой силы'],
+    rune: ['есть руна', 'без руны'],
+    marks: ['сильнее закалка', 'слабее закалка'],
+    maxHp: ['больше прочности', 'меньше прочности'],
+    armor: ['крепче броня', 'слабее броня'],
+    hpRegen: ['лучше чинит танк', 'хуже чинит танк', 'чинит танк', 'не чинит танк'],
+    eagleAura: ['лучше чинит Орла', 'хуже чинит Орла', 'чинит Орла', 'не чинит Орла'],
+    moveSpeed: ['быстрее едет', 'медленнее едет'],
+    dashCd: ['чаще таран', 'реже таран'],
+    maxEnergy: ['больше энергии', 'меньше энергии'],
+    energyRegen: ['быстрее копит энергию', 'медленнее копит энергию'],
+    splash: ['шире взрыв', 'меньше взрыв'],
+    pierce: ['лучше пробивает', 'хуже пробивает', 'пробивает насквозь', 'не пробивает насквозь'],
+    ricochet: ['больше рикошетов', 'меньше рикошетов', 'есть рикошет', 'нет рикошета'],
+    critChance: ['чаще криты', 'реже криты'],
+    critDmg: ['сильнее криты', 'слабее криты'],
+    lifesteal: ['больше лечит за урон', 'меньше лечит за урон', 'лечит за урон', 'не лечит за урон'],
+    burn: ['поджигает', 'не поджигает'],
+    chill: ['замедляет врагов', 'не замедляет врагов'],
+    acid: ['разъедает врагов', 'не разъедает врагов'],
+    chainLightning: ['больше молний', 'меньше молний', 'бьёт молнией', 'не бьёт молнией'],
+    damagePct: ['сильнее бьёт', 'слабее бьёт'],
+    fireRatePct: ['чаще стреляет', 'реже стреляет'],
+    skillPower: ['сильнее умения', 'слабее умения'],
+    goldFind: ['больше золота', 'меньше золота']
+  };
+  // The same properties in the hint with numbers. No unit: a plain number; 'yes': the item has it or not.
+  var FACTS = {
+    dmg: ['Урон выстрела'], rof: ['Выстрелов в секунду'], own: ['Своя пушка', 'yes'],
+    maxHp: ['Прочность'], armor: ['Броня'], hpRegen: ['Ремонт танка'], eagleAura: ['Ремонт Орла'],
+    moveSpeed: ['Скорость'], dashCd: ['Таран чаще', '%'], maxEnergy: ['Энергия'], energyRegen: ['Энергия в секунду'],
+    splash: ['Радиус взрыва'], pierce: ['Пробивает врагов'], ricochet: ['Рикошеты'], critChance: ['Шанс крита', '%'],
+    critDmg: ['Урон крита', '%'], lifesteal: ['Лечит за урон', '%'], burn: ['Поджигает', 'yes'], chill: ['Замедляет', 'yes'],
+    acid: ['Разъедает', 'yes'], chainLightning: ['Молнии'], damagePct: ['Урон', '%'], fireRatePct: ['Скорострельность', '%'],
+    skillPower: ['Сила умений', '%'], goldFind: ['Золото', '%']
+  };
+  function factText(key, value) {
+    if (!value) return '—';
+    if (FACTS[key][1] === 'yes') return '✓';
+    return String(+(key === 'dashCd' ? value * 100 : value).toFixed(key === 'dashCd' ? 0 : (value < 10 ? 2 : (value < 100 ? 1 : 0)))) + (FACTS[key][1] || '');
+  }
+  var CLOSE_SCORE = 0.05; // a smaller difference is not worth advice
+  var SMALL_CHANGE = 0.03; // and a smaller change is not worth a word
+
+  // An item against the worn one. sign: 1 better, -1 worse, 0 about the same.
+  // gain, loss: what changes, in words, the most important first. rows: every property of the two with numbers.
+  function compareItems(item, worn, classId) {
+    if (classId === undefined) classId = (IS.game && IS.game.player && IS.game.player.classId) || null;
+    var a = getItemScore(item, classId), b = getItemScore(worn, classId), diff = a - b;
+    var out = { sign: Math.abs(diff) <= b * CLOSE_SCORE ? 0 : (diff > 0 ? 1 : -1), gain: [], loss: [], rows: [] };
+    if (!item || !worn) return out;
+    var had = getItemGifts(worn), has = getItemGifts(item), changes = [];
+    var note = function (key, now, before, worth) {
+      var same = false;
+      if (FACTS[key] && (now || before)) {
+        var row = { label: FACTS[key][0], now: factText(key, now), before: factText(key, before), worth: worth };
+        same = row.now === row.before; // equal numbers: no arrow and no word
+        if (same) row.worth = 0;
+        out.rows.push(row);
+      }
+      if (same || !worth) return;
+      var w = CHANGE_WORDS[key], word = worth > 0 ? (!before && w[2]) || w[0] : (!now && w[3]) || w[1];
+      changes.push({ word: word, worth: worth });
+    };
+    // The parts add up to the difference of the two ratings exactly, so a verdict always has its reason
+    var key;
+    for (key in WORTH) note(key, has[key], had[key], ((has[key] || 0) - (had[key] || 0)) * WORTH[key]);
+    if (item.slot === 'cannon') {
+      // One word about the shot and one about its pace, whatever they are made of
+      var now = getShot(item, classId), was = getShot(worn, classId);
+      var power = now.dmg * now.rof * now.own, before = was.dmg * was.rof * was.own;
+      var share = Math.abs(power - before) < 1e-6 ? before : (power - before) / Math.log(power / before);
+      note('dmg', now.dmg, was.dmg, share * Math.log(now.dmg / was.dmg));
+      note('rof', now.rof, was.rof, share * Math.log(now.rof / was.rof));
+      note('own', now.own > 1, was.own > 1, share * Math.log(now.own / was.own));
+    }
+    var special = getItemExtras(item), wasSpecial = getItemExtras(worn);
+    for (key in special) note(key, special[key], wasSpecial[key], special[key] - wasSpecial[key]);
+    out.rows.sort(function (x, y) { return Math.abs(y.worth) - Math.abs(x.worth); });
+    changes.sort(function (x, y) { return Math.abs(y.worth) - Math.abs(x.worth); }).forEach(function (c) {
+      var list = c.worth > 0 ? out.gain : out.loss;
+      // Many small changes may make a verdict together: then the largest of them is its reason
+      var reason = !list.length && c.worth * out.sign > 0;
+      if (!reason && Math.abs(c.worth) <= b * SMALL_CHANGE) return;
+      if (list.indexOf(c.word) === -1) list.push(c.word);
+    });
+    return out;
   }
 
   // ==================== CUBE ITEM FUSION ====================
@@ -866,6 +995,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     out.affixes = merged;
     out.setId = baseItem.setId || otherItem.setId || (nextRar === 'mythic' ? rollSetForItem(out.slot, out.style, out.uniqueId, 'mythic') : null);
+    nameSetPiece(out);
     if (nextRar === 'mythic' && out.name.indexOf('★') !== 0) {
       out.name = '★ ' + out.name;
       out.uniqueDesc = out.uniqueDesc || 'Выковано в кубе из двух вещей.';
@@ -888,6 +1018,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     rollRarity: rollRarity,
     getItemPrimarySummary: getItemPrimarySummary,
     getItemScore: getItemScore,
+    compareItems: compareItems,
     getItemKind: getItemKind,
     // What an affix does, in a word or two without its number
     affixWord: function (key) {

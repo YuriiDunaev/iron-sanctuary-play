@@ -1684,7 +1684,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.ITEM_SETS = {
     inferno: {
       id: 'inferno',
-      name: 'Сет Инферно',
+      name: 'Комплект Пекла',
+      of: 'Пекла',
       color: '#ff6e2e',
       art: 'tal_fire_aura',
       bonus2Title: 'Пылающий След',
@@ -1694,7 +1695,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     storm: {
       id: 'storm',
-      name: 'Сет Шторма',
+      name: 'Комплект Грозы',
+      of: 'Грозы',
       color: '#66b8ff',
       art: 'tal_chain',
       bonus2Title: 'Грозовой Рывок',
@@ -1704,7 +1706,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     citadel: {
       id: 'citadel',
-      name: 'Сет Цитадели',
+      name: 'Комплект Цитадели',
+      of: 'Цитадели',
       color: '#ffd85e',
       art: 'base_walls',
       bonus2Title: 'Благословение Орла',
@@ -1714,7 +1717,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     abyss: {
       id: 'abyss',
-      name: 'Сет Бездны',
+      name: 'Комплект Пустоты',
+      of: 'Пустоты',
       color: '#d175ff',
       art: 'ui_rift',
       bonus2Title: 'Жатва Крови',

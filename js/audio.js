@@ -341,6 +341,30 @@ window.IronSanctuary = window.IronSanctuary || {};
     } else if (style === 'frost') {
       this._tone(1180, 620, 0.11, 'sine', 0.09);
       this._tone(1680, 920, 0.08, 'triangle', 0.05);
+    } else if (style === 'disc') {
+      this._tone(1400, 620, 0.16, 'sawtooth', 0.06);
+      this._noise(0.12, 2600, 0.08, 'highpass');
+    } else if (style === 'ball' || style === 'mortar') {
+      this._tone(110, 30, 0.26, 'sawtooth', 0.15);
+      this._noise(0.2, 520, 0.16, 'lowpass');
+    } else if (style === 'rockets') {
+      this._noise(0.3, 1500, 0.12, 'bandpass');
+      this._tone(240, 520, 0.2, 'sawtooth', 0.06);
+    } else if (style === 'beam') {
+      this._tone(520, 560, 0.3, 'sine', 0.05);
+      this._tone(1040, 1100, 0.26, 'triangle', 0.02);
+    } else if (style === 'orb') {
+      this._tone(160, 420, 0.3, 'sawtooth', 0.07);
+      this._tone(900, 300, 0.2, 'sine', 0.06);
+    } else if (style === 'shard') {
+      this._tone(1500, 700, 0.12, 'triangle', 0.08);
+      this._noise(0.08, 3000, 0.06, 'highpass');
+    } else if (style === 'harpoon') {
+      this._tone(420, 120, 0.16, 'square', 0.09);
+      this._noise(0.14, 1800, 0.1, 'bandpass');
+    } else if (style === 'drill') {
+      this._tone(320, 90, 0.2, 'sawtooth', 0.1);
+      this._tone(1500, 700, 0.12, 'triangle', 0.05);
     } else if (style === 'acid') {
       this._noise(0.14, 900, 0.12, 'bandpass');
       this._tone(240, 140, 0.12, 'triangle', 0.08);
@@ -509,6 +533,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._tone(340, 520, 0.15, 'sine', 0.10, 0);
       this._tone(520, 740, 0.18, 'sine', 0.10, 0.09);
     }
+  };
+
+  // The sniper's shot is charged: a thin clear ring
+  SoundEngine.prototype.playCharged = function () {
+    this._tone(1180, 1760, 0.16, 'sine', 0.07);
   };
 
   // An elite falls: a low blow under the explosion

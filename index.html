@@ -7,17 +7,17 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Iron Sanctuary" />
+  <meta name="apple-mobile-web-app-title" content="Tankonaut" />
   <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
   <link rel="apple-touch-icon" href="assets/icons/app_icon.png" />
-  <title>IRON SANCTUARY</title>
-  <link rel="stylesheet" href="styles.css?v=af9f9c11" />
+  <title>TANKONAUT</title>
+  <link rel="stylesheet" href="styles.css?v=33c16f24" />
 </head>
 <body>
   <!-- Over everything until the menu can be shown, and before a fight whose pictures are still on the way -->
   <div id="loader" role="progressbar" aria-label="Загрузка">
     <img class="loader-crest" src="assets/icons/crest.png" alt="" draggable="false">
-    <img class="loader-name" src="assets/icons/logo.png" alt="IRON SANCTUARY" draggable="false">
+    <img class="loader-name" src="assets/icons/logo.png" alt="TANKONAUT" draggable="false">
     <div class="loader-bar"><i id="loader-fill"></i></div>
   </div>
   <div id="game-root">
@@ -85,31 +85,19 @@
     <!-- Center Toast / Critical Alerts Only (Bosses, Sieges, Eagle Attack, Uniques) -->
     <div id="banner-container"></div>
     <!-- Start of a floor: what to do and why -->
-    <div id="goal-card" class="hidden"><small id="goal-card-floor"></small><b id="goal-card-text"></b><span id="goal-card-why"></span></div>
+    <div id="goal-card" class="hidden"><small id="goal-card-floor"></small><b id="goal-card-text"></b><span id="goal-card-why"></span><em id="goal-card-go"></em></div>
     <div id="window-note" class="hidden"></div>
 
-    <!-- Animated Crew Recruitment Showcase (portrait burst + sunburst + quote + quick open!) -->
+    <!-- A new member of the crew: the floor waits until the player has read it -->
+    <div id="crew-cover"></div>
     <div id="crew-recruit-banner" class="crew-recruit-banner hidden">
-      <div class="crb-avatar-stage">
-        <div class="crb-sunburst"></div>
-        <div class="crb-ring"></div>
-        <div class="crb-portrait-frame">
-          <img id="crb-portrait" src="assets/icons/crew_commander.jpg" alt="" draggable="false">
-          <div class="crb-shimmer"></div>
-        </div>
-      </div>
+      <div class="crb-portrait-frame"><img id="crb-portrait" src="assets/icons/crew_commander.jpg" alt="" draggable="false"></div>
       <div class="crb-content">
-        <div class="crb-eyebrow">Новый член экипажа</div>
-        <div class="crb-title-row">
-          <span class="crb-name" id="crb-name">Инквизитор Вальтер</span>
-          <span class="crb-role" id="crb-role">Командир</span>
-        </div>
-        <div class="crb-quote" id="crb-quote"></div>
-        <div class="crb-bonus" id="crb-bonus"></div>
-        <div class="crb-actions">
-          <button class="gothic-btn primary-btn small-btn" id="btn-crb-open">Открыть экипаж</button>
-          <button class="gothic-btn small-btn" id="btn-crb-close">В бой</button>
-        </div>
+        <small>Новый в экипаже</small>
+        <b id="crb-name">Инквизитор Вальтер</b>
+        <span id="crb-role">Командир</span>
+        <em id="crb-bonus"></em>
+        <button class="gothic-btn primary-btn" id="btn-crb-close"><span>Дальше<kbd class="keys-only">Enter</kbd></span></button>
       </div>
     </div>
 
@@ -360,7 +348,7 @@
     <!-- A fallen boss leaves one trophy of three -->
     <div id="trophy-modal" class="modal-overlay pick-modal hidden">
       <div class="route-window pick-window">
-        <div class="route-head"><h2>Трофей босса</h2><span>Один до конца похода</span></div>
+        <div class="route-head"><h2>Трофей босса</h2><span>Один до конца рейда</span></div>
         <div class="pick-cards" id="trophy-cards"></div>
         <div class="pick-foot"><button class="gothic-btn" id="btn-trophy-refuse"></button></div>
       </div>
@@ -381,7 +369,7 @@
         <div class="pause-actions">
           <button class="gothic-btn primary-btn" id="btn-resume-game">Продолжить</button>
           <button class="gothic-btn" id="btn-pause-settings">Настройки</button>
-          <button class="gothic-btn" id="btn-save-menu">В меню, поход сохранится</button>
+          <button class="gothic-btn" id="btn-save-menu">В меню, рейд сохранится</button>
           <button class="gothic-btn" id="btn-pause-restart">Начать заново</button>
         </div>
       </div>
@@ -402,12 +390,12 @@
         <div class="menu-step menu-full" id="menu-main">
           <div class="game-logo-lockup">
             <img class="logo-eagle-bg" src="assets/icons/crest.png" alt="" draggable="false">
-            <img class="game-logo-img" src="assets/icons/logo.png" alt="IRON SANCTUARY" draggable="false">
+            <img class="game-logo-img" src="assets/icons/logo.png" alt="TANKONAUT" draggable="false">
           </div>
-          <div class="menu-goal" id="menu-goal">Берегите Железного Орла и пройдите 10 этажей</div>
+          <div class="menu-goal" id="menu-goal">Берегите Орла, пройдите 10 этажей</div>
           <div class="menu-bar" id="menu-bar">
             <div class="menu-tiles" id="menu-more">
-              <button class="gothic-btn menu-tile" id="btn-daily-run"><img src="assets/icons/tile_rift.png" alt="">Поход дня</button>
+              <button class="gothic-btn menu-tile" id="btn-daily-run"><img src="assets/icons/tile_rift.png" alt="">Рейд дня</button>
               <button class="gothic-btn menu-tile" id="btn-contracts"><img src="assets/icons/tile_contracts.png" alt="">Контракты</button>
               <button class="gothic-btn menu-tile" id="btn-home"><img src="assets/icons/tile_home.png" alt="">База</button>
               <button class="gothic-btn menu-tile" id="btn-bestiary"><img src="assets/icons/tile_bestiary.png" alt="">Бестиарий</button>
@@ -425,7 +413,7 @@
               <div class="tank-head" id="tank-head"></div>
               <div class="tank-pair">
                 <div class="tank-block tank-guns-block">
-                  <div class="tank-label">Свои пушки бьют сильнее</div>
+                  <div class="tank-label">Пушки</div>
                   <div class="tank-guns" id="tank-guns"></div>
                 </div>
                 <div class="tank-block tank-kit-block hidden" id="kit-block">
@@ -480,7 +468,7 @@
         <div class="menu-step menu-full hidden" id="menu-difficulty">
           <div class="menu-head">
             <h2 class="menu-title">Сложность</h2>
-            <div class="menu-warning hidden" id="menu-warning">Сохранённый поход пропадёт</div>
+            <div class="menu-warning hidden" id="menu-warning">Сохранённый рейд пропадёт</div>
           </div>
           <div class="diff-row" id="diff-row"></div>
           <div class="asc-ctrl hidden" id="asc-ctrl">
@@ -567,18 +555,18 @@
   </div>
 
   <!-- Game Scripts -->
-  <script src="js/constants.js?v=ba2492e9"></script>
+  <script src="js/constants.js?v=9c09e392"></script>
   <script src="js/tree.js?v=39c2ac41"></script>
-  <script src="js/audio.js?v=0f482516"></script>
-  <script src="js/loot.js?v=70bbae6c"></script>
+  <script src="js/audio.js?v=8d7c46f8"></script>
+  <script src="js/loot.js?v=cde13350"></script>
   <script src="js/map.js?v=ee2bd3f2"></script>
-  <script src="js/entities.js?v=75d8d33a"></script>
+  <script src="js/entities.js?v=2b182c85"></script>
   <script src="js/contracts.js?v=656eb6f1"></script>
-  <script src="js/lessons.js?v=8c15e829"></script>
-  <script src="js/sprites.js?v=f9d500d0"></script>
-  <script src="js/renderer.js?v=689e6767"></script>
+  <script src="js/lessons.js?v=9259162a"></script>
+  <script src="js/sprites.js?v=13d94491"></script>
+  <script src="js/renderer.js?v=b2d4f3d2"></script>
   <script src="js/touch.js?v=4d1d9c16"></script>
-  <script src="js/ui.js?v=1c03d58e"></script>
-  <script src="js/game.js?v=0ae0f140"></script>
+  <script src="js/ui.js?v=8a35be6d"></script>
+  <script src="js/game.js?v=2fbfd646"></script>
 </body>
 </html>

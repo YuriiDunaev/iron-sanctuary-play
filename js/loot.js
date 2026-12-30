@@ -6,16 +6,27 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // Radically distinct weapon archetypes so every cannon drop plays & feels completely different!
   var CANNON_BASES = [
-    { name: 'Штурмовая пушка', gender: 'f',       noun: 'Пушка', style: 'standard', dmg: 26, rof: 2.25, projSpeed: 500, brickPower: 1, critChance: 12, spread: 0, count: 1 },
+    { name: 'Штурмовая пушка', gender: 'f',       noun: 'Пушка', style: 'standard', dmg: 32, rof: 2.25, projSpeed: 500, brickPower: 1, critChance: 12, spread: 0, count: 1 },
     { name: 'Спаренный автопулемёт', gender: 'm', noun: 'Автопулемёт', style: 'twin',     dmg: 14, rof: 2.60, projSpeed: 510, brickPower: 1, spread: 0.08, count: 2 },
     { name: 'Осадная гаубица', gender: 'f',       noun: 'Гаубица', style: 'heavy',    dmg: 62, rof: 1.05, projSpeed: 390, brickPower: 3, splash: 74, knockback: 18, spread: 0, count: 1 },
     { name: 'Инферно-огнемёт', gender: 'm',       noun: 'Огнемёт', style: 'flame',    dmg: 19, rof: 3.20, projSpeed: 380, brickPower: 1, burn: true, splash: 42, spread: 0.08, count: 1 },
     { name: 'Штормовой рельсотрон', gender: 'm',  noun: 'Рельсотрон', style: 'rail',     dmg: 46, rof: 1.45, projSpeed: 840, brickPower: 2, pierce: 3, critChance: 10, spread: 0, count: 1 },
     { name: 'Осадная картечница', gender: 'f',    noun: 'Картечница', style: 'shotgun',  dmg: 12, rof: 1.35, projSpeed: 430, brickPower: 2, knockback: 22, spread: 0.28, count: 6 },
-    { name: 'Плазмомёт Теслы', gender: 'm',       noun: 'Плазмомёт', style: 'plasma',   dmg: 27, rof: 2.00, projSpeed: 530, brickPower: 1, chainLightning: 3, spread: 0.02, count: 1 },
+    { name: 'Плазмомёт Теслы', gender: 'm',       noun: 'Плазмомёт', style: 'plasma',   dmg: 40, rof: 2.00, projSpeed: 530, brickPower: 1, chainLightning: 3, spread: 0.02, count: 1 },
     { name: 'Крио-копьё', gender: 'n',            noun: 'Копьё', style: 'frost',    dmg: 25, rof: 2.40, projSpeed: 560, brickPower: 1, chill: true, pierce: 1, spread: 0.01, count: 1 },
     { name: 'Чумной кислотомёт', gender: 'm',     noun: 'Кислотомёт', style: 'acid',     dmg: 28, rof: 1.70, projSpeed: 420, brickPower: 1, acid: true, splash: 54, spread: 0.04, count: 1 },
-    { name: 'Вулкан-Гатлинг', gender: 'm',        noun: 'Гатлинг', style: 'gatling',  dmg: 8,  rof: 7.40, projSpeed: 560, brickPower: 1, ricochet: 1, spread: 0.11, count: 1 }
+    { name: 'Вулкан-Гатлинг', gender: 'm',        noun: 'Гатлинг', style: 'gatling',  dmg: 8,  rof: 7.40, projSpeed: 560, brickPower: 1, ricochet: 1, spread: 0.11, count: 1 },
+    { name: 'Грозовая катушка', gender: 'f',      noun: 'Катушка', style: 'lightning', dmg: 38, rof: 1.30, projSpeed: 600, brickPower: 1, chainLightning: 5, spread: 0, count: 1 },
+    // drill: how many times the shell bites the enemy it is stuck in
+    { name: 'Ледяной бур', gender: 'm',           noun: 'Бур', style: 'drill',    dmg: 25, rof: 0.95, projSpeed: 400, brickPower: 2, drill: 4, chill: true, spread: 0, count: 1 },
+    { name: 'Пильный дискомёт', gender: 'm',      noun: 'Дискомёт', style: 'disc',     dmg: 32, rof: 1.25, projSpeed: 460, brickPower: 1, spread: 0, count: 1 },
+    { name: 'Крепостная бомбарда', gender: 'f',   noun: 'Бомбарда', style: 'ball',     dmg: 64, rof: 1.00, projSpeed: 340, brickPower: 2, knockback: 26, spread: 0, count: 1 },
+    { name: 'Залповая ракетница', gender: 'f',    noun: 'Ракетница', style: 'rockets', dmg: 20, rof: 1.25, projSpeed: 330, brickPower: 1, burn: true, splash: 34, spread: 0.24, count: 3 },
+    { name: 'Огненная мортира', gender: 'f',      noun: 'Мортира', style: 'mortar',    dmg: 43, rof: 0.95, projSpeed: 520, brickPower: 3, burn: true, splash: 64, spread: 0, count: 1 },
+    { name: 'Призменный лучемёт', gender: 'm',    noun: 'Лучемёт', style: 'beam',      dmg: 7,  rof: 10, projSpeed: 600, brickPower: 1, spread: 0, count: 1 },
+    { name: 'Шаровой разрядник', gender: 'm',     noun: 'Разрядник', style: 'orb',     dmg: 48, rof: 0.80, projSpeed: 150, brickPower: 2, spread: 0, count: 1 },
+    { name: 'Ледяной осколочник', gender: 'm',    noun: 'Осколочник', style: 'shard',  dmg: 50, rof: 1.25, projSpeed: 520, brickPower: 1, chill: true, spread: 0, count: 1 },
+    { name: 'Гарпунная пушка', gender: 'f',       noun: 'Гарпун', style: 'harpoon',    dmg: 62, rof: 0.95, projSpeed: 620, brickPower: 2, spread: 0, count: 1 }
   ];
 
   var HULL_BASES = [
@@ -55,6 +66,10 @@ window.IronSanctuary = window.IronSanctuary || {};
   var PREFIX_CLASH = {
     'Штормовой рельсотрон': ['Штормовой'],
     'Крио-копьё': ['Пылающий'],
+    'Ледяной бур': ['Пылающий'],
+    'Грозовая катушка': ['Штормовой'],
+    'Ледяной осколочник': ['Пылающий'],
+    'Огненная мортира': ['Пылающий'],
     'Стальные траки': ['Железный', 'Титановый'],
     'Печать Святилища': ['Священный']
   };
@@ -104,7 +119,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   }
 
   var RARE_SECOND = ['Стали', 'Тьмы', 'Орла', 'Кузни', 'Бездны', 'Огня', 'Черепа', 'Рока', 'Титана'];
-  var RARE_CLASH = { 'Огнемёт': ['Огня'], 'Копьё': ['Огня'] };
+  var RARE_CLASH = { 'Огнемёт': ['Огня'], 'Копьё': ['Огня'], 'Бур': ['Огня'], 'Осколочник': ['Огня'] };
   var OLD_RARE = new RegExp('^(?:★ )?(?:Гнев|Клык|Молот|Щит|Ужас|Коготь|Клинок|Гром|Оплот) (' + RARE_SECOND.concat('Цитадели').join('|') + ')(?: · .+)?$');
   var BASES = { cannon: CANNON_BASES, hull: HULL_BASES, tracks: TRACK_BASES, relic: RELIC_BASES };
 
@@ -383,7 +398,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   function createStarterEquipment(classId, kit) {
     var cls = IS.TANK_CLASSES.find(function (c) { return c.id === classId; }) || IS.TANK_CLASSES[0];
     var start = kit ? kit.style : cls.weaponStyle;
-    var baseCannon = (kit && kit.base) || CANNON_BASES.find(function (b) { return b.style === start; }) || CANNON_BASES[0];
+    var baseCannon = CANNON_BASES.find(function (b) { return b.style === start; }) || CANNON_BASES[0];
     return {
       cannon: {
         uid: nextItemUid++,
@@ -478,39 +493,35 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (uniqueId === 'ice_reaper' || uniqueId === 'plague_maw' || uniqueId === 'inquisitor_hull') return 'abyss';
 
     if (slot === 'cannon') {
-      if (style === 'flame' || style === 'heavy') return IS.RNG.next() < 0.72 ? 'inferno' : U.pick(IS.ITEM_SET_IDS);
-      if (style === 'plasma' || style === 'lightning' || style === 'rail') return IS.RNG.next() < 0.72 ? 'storm' : U.pick(IS.ITEM_SET_IDS);
-      if (style === 'acid' || style === 'frost') return IS.RNG.next() < 0.72 ? 'abyss' : U.pick(IS.ITEM_SET_IDS);
-      if (style === 'standard' || style === 'twin') return IS.RNG.next() < 0.65 ? 'citadel' : U.pick(IS.ITEM_SET_IDS);
+      if (['flame', 'heavy', 'rockets', 'mortar'].indexOf(style) !== -1) return IS.RNG.next() < 0.72 ? 'inferno' : U.pick(IS.ITEM_SET_IDS);
+      if (['plasma', 'lightning', 'rail', 'beam', 'orb'].indexOf(style) !== -1) return IS.RNG.next() < 0.72 ? 'storm' : U.pick(IS.ITEM_SET_IDS);
+      if (['acid', 'frost', 'drill', 'shard', 'harpoon'].indexOf(style) !== -1) return IS.RNG.next() < 0.72 ? 'abyss' : U.pick(IS.ITEM_SET_IDS);
+      if (['standard', 'twin', 'disc', 'ball'].indexOf(style) !== -1) return IS.RNG.next() < 0.65 ? 'citadel' : U.pick(IS.ITEM_SET_IDS);
     }
     return U.pick(IS.ITEM_SET_IDS);
   }
 
-  // Cannon roll for a class: 60% one of its own styles, otherwise a foreign one (no class -> uniform roll)
-  function pickCannon(list, classId) {
-    if (!classId) return U.pick(list);
-    var own = list.filter(function (w) { return IS.isNativeWeapon(classId, w.style); });
-    var foreign = list.filter(function (w) { return !IS.isNativeWeapon(classId, w.style); });
-    if (!own.length || !foreign.length) return U.pick(list);
-    return U.pick(IS.RNG.next() < IS.NATIVE_WEAPON.dropChance ? own : foreign);
-  }
-
+  // classId: only cannons of this class. Without it any of them, a tank is not known
   function generateItem(level, forcedSlot, forcedRarity, unlockedWeapons, classId) {
     var lvl = Math.max(1, level || 1);
     var rarityId = forcedRarity || rollRarity(lvl, 0);
     var rar = IS.RARITIES[rarityId] || IS.RARITIES.common;
     var allowSet = Array.isArray(unlockedWeapons) && unlockedWeapons.length ? unlockedWeapons : null;
+    var fits = function (gun) {
+      return (!classId || IS.isNativeWeapon(classId, gun.style)) && (!allowSet || allowSet.indexOf(gun.style) !== -1);
+    };
 
     if (rarityId === 'unique') {
       // Balance Unique drops evenly across all 4 slots unless a slot is forced
       var targetSlot = forcedSlot || U.pick(['cannon', 'hull', 'tracks', 'relic']);
-      var candidates = UNIQUE_TEMPLATES.filter(function (u) {
-        if (u.slot !== targetSlot) return false;
-        if (u.slot === 'cannon' && allowSet && u.style !== 'lightning' && allowSet.indexOf(u.style) === -1) return false;
-        return true;
-      });
-      if (!candidates.length) candidates = UNIQUE_TEMPLATES.filter(function (u) { return u.slot === targetSlot; });
-      var ut = targetSlot === 'cannon' ? pickCannon(candidates, classId) : U.pick(candidates.length ? candidates : UNIQUE_TEMPLATES);
+      var ofSlot = function (u) { return u.slot === targetSlot; };
+      var candidates = UNIQUE_TEMPLATES.filter(function (u) { return ofSlot(u) && (u.slot !== 'cannon' || fits(u)); });
+      if (!candidates.length) {
+        // No unique cannon of the kinds this tank may find now: the find is something else
+        if (classId) targetSlot = U.pick(['hull', 'tracks', 'relic']);
+        candidates = UNIQUE_TEMPLATES.filter(ofSlot);
+      }
+      var ut = U.pick(candidates);
       var uStats = Object.assign({}, ut.base);
       if (uStats.dmg) uStats.dmg = scaleVal(uStats.dmg, lvl, 1.15);
       if (uStats.hp) uStats.hp = scaleVal(uStats.hp, lvl, 1.15);
@@ -547,10 +558,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     var base, stats = {}, style = 'standard', baseName;
 
     if (slot === 'cannon') {
-      var cannonPool = allowSet
-        ? CANNON_BASES.filter(function (b) { return allowSet.indexOf(b.style) !== -1; })
-        : CANNON_BASES;
-      base = pickCannon(cannonPool.length ? cannonPool : CANNON_BASES, classId);
+      var cannonPool = CANNON_BASES.filter(fits);
+      if (!cannonPool.length) cannonPool = CANNON_BASES.filter(function (b) { return !classId || IS.isNativeWeapon(classId, b.style); });
+      base = U.pick(cannonPool);
       baseName = base.name;
       style = base.style;
       stats = {
@@ -569,6 +579,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         ricochet: base.ricochet || 0,
         critChance: base.critChance || 0,
         knockback: base.knockback || 0,
+        drill: base.drill || 0,
         critBreaksSteel: (base.style === 'rail' && (rarityId === 'rare' || lvl >= 3))
       };
     } else if (slot === 'hull') {
@@ -669,7 +680,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       var st = item.stats || {};
       var multi = st.count > 1 ? (' ×' + st.count) : '';
       var trait = '';
-      if (st.chainLightning > 0) trait = ' · Цепь ×' + st.chainLightning;
+      if (IS.GUN_WAYS[item.style]) trait = ' · ' + IS.GUN_WAYS[item.style].trait;
+      else if (st.drill > 0) trait = ' · Сверлит';
+      else if (st.chainLightning > 0) trait = ' · Цепь ×' + st.chainLightning;
       else if (st.pierce > 0) trait = ' · Пробитие ' + st.pierce;
       else if (st.splash >= 40) trait = ' · Взрыв ' + st.splash;
       else if (st.ricochet > 0) trait = ' · Рикошет';
@@ -691,7 +704,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // What a point of a property is worth. The same whether it is in the base of an item or among its affixes.
   var WORTH = {
     maxHp: 1, armor: 6.5, hpRegen: 14, eagleAura: 3.5, moveSpeed: 3.2, dashCd: 120, maxEnergy: 2, energyRegen: 18,
-    splash: 0.9, pierce: 28, ricochet: 26, critChance: 3, lifesteal: 3.5, burn: 18, chill: 20, acid: 24, chainLightning: 32,
+    splash: 0.9, pierce: 28, ricochet: 26, critChance: 3, lifesteal: 3.5, burn: 18, chill: 20, acid: 24, chainLightning: 32, drill: 5,
     damagePct: 1.4, fireRatePct: 1.4, critDmg: 1.4, skillPower: 1.4, goldFind: 1.4
   };
   var BASE_KEYS = { hp: 'maxHp', speed: 'moveSpeed', energy: 'maxEnergy' }; // the others have the same name
@@ -708,14 +721,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     return out;
   }
 
-  // One shot of a cannon with its affixes and tempering, shots per second, and the bonus of the own class
-  function getShot(item, classId) {
+  // One shot of a cannon with its affixes and tempering, and shots per second. A drill counts with all
+  // its bites, buckshot with the pellets that hit: all of them do only at arm's length
+  function getShot(item) {
     var pct = function (key) { return (item.affixes || []).reduce(function (sum, a) { return a.key === key ? sum + a.value : sum; }, 0); };
     var temper = item.temper || 0;
     return {
-      dmg: item.stats.dmg * (item.stats.count || 1) * (1 + temper * IS.TEMPER_DMG_PCT / 100) * (1 + pct('damagePct') / 100),
-      rof: item.stats.rof * (temper >= 9 ? 1.12 : 1) * (1 + pct('fireRatePct') / 100),
-      own: classId && IS.isNativeWeapon(classId, item.style) ? IS.NATIVE_WEAPON.dmgMult : 1
+      dmg: item.stats.dmg * (item.stats.count || 1) * (1 + (item.stats.drill || 0) * IS.DRILL.bite) * (IS.GUN_WAYS[item.style] ? IS.GUN_WAYS[item.style].hits : item.stats.spread >= 0.2 ? IS.FAN_HITS : 1) * (1 + temper * IS.TEMPER_DMG_PCT / 100) * (1 + pct('damagePct') / 100),
+      rof: item.stats.rof * (temper >= 9 ? 1.12 : 1) * (1 + pct('fireRatePct') / 100)
     };
   }
 
@@ -729,25 +742,30 @@ window.IronSanctuary = window.IronSanctuary || {};
     };
   }
 
-  // classId: whose hands the cannon is rated for (default: current tank; null: class-neutral)
-  function getItemScore(item, classId) {
+  function getItemScore(item) {
     if (!item) return 0;
-    if (classId === undefined) classId = (IS.game && IS.game.player && IS.game.player.classId) || null;
     var s = 0, key, gifts = getItemGifts(item), extras = getItemExtras(item);
     if (item.slot === 'cannon') {
-      var shot = getShot(item, classId);
-      s = shot.dmg * shot.rof * shot.own;
+      var shot = getShot(item);
+      s = shot.dmg * shot.rof;
     }
     for (key in gifts) s += gifts[key] * WORTH[key];
     for (key in extras) s += extras[key];
     return Math.round(s);
   }
 
+  // A cannon of a new kind is worth trying: at least as strong as the worn one, the same tempering
+  function matchStrength(item, worn) {
+    item.temper = Math.max(item.temper || 0, worn.temper || 0);
+    var lack = getItemScore(worn) - getItemScore(item), shot = getShot(item);
+    if (lack > 0) item.stats.dmg = Math.ceil(item.stats.dmg * (1 + (lack + 1) / (shot.dmg * shot.rof)));
+    return item;
+  }
+
   // [more, less, now has it, has it no more]
   var CHANGE_WORDS = {
     dmg: ['сильнее бьёт', 'слабее бьёт'],
     rof: ['чаще стреляет', 'реже стреляет'],
-    own: ['своя пушка', 'чужая пушка'],
     unique: ['выше качество', 'ниже качество', 'особая сила', 'без особой силы'],
     rune: ['есть руна', 'без руны'],
     marks: ['сильнее закалка', 'слабее закалка'],
@@ -768,6 +786,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     burn: ['поджигает', 'не поджигает'],
     chill: ['замедляет врагов', 'не замедляет врагов'],
     acid: ['разъедает врагов', 'не разъедает врагов'],
+    drill: ['дольше сверлит', 'меньше сверлит', 'сверлит врага', 'не сверлит врага'],
     chainLightning: ['больше молний', 'меньше молний', 'бьёт молнией', 'не бьёт молнией'],
     damagePct: ['сильнее бьёт', 'слабее бьёт'],
     fireRatePct: ['чаще стреляет', 'реже стреляет'],
@@ -776,12 +795,12 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
   // The same properties in the hint with numbers. No unit: a plain number; 'yes': the item has it or not.
   var FACTS = {
-    dmg: ['Урон выстрела'], rof: ['Выстрелов в секунду'], own: ['Своя пушка', 'yes'],
+    dmg: ['Урон выстрела'], rof: ['Выстрелов в секунду'],
     maxHp: ['Прочность'], armor: ['Броня'], hpRegen: ['Ремонт танка'], eagleAura: ['Ремонт Орла'],
     moveSpeed: ['Скорость'], dashCd: ['Таран чаще', '%'], maxEnergy: ['Энергия'], energyRegen: ['Энергия в секунду'],
     splash: ['Радиус взрыва'], pierce: ['Пробивает врагов'], ricochet: ['Рикошеты'], critChance: ['Шанс крита', '%'],
     critDmg: ['Урон крита', '%'], lifesteal: ['Лечит за урон', '%'], burn: ['Поджигает', 'yes'], chill: ['Замедляет', 'yes'],
-    acid: ['Разъедает', 'yes'], chainLightning: ['Молнии'], damagePct: ['Урон', '%'], fireRatePct: ['Скорострельность', '%'],
+    acid: ['Разъедает', 'yes'], drill: ['Сверлит', 'yes'], chainLightning: ['Молнии'], damagePct: ['Урон', '%'], fireRatePct: ['Скорострельность', '%'],
     skillPower: ['Сила умений', '%'], goldFind: ['Золото', '%']
   };
   function factText(key, value) {
@@ -794,9 +813,8 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // An item against the worn one. sign: 1 better, -1 worse, 0 about the same.
   // gain, loss: what changes, in words, the most important first. rows: every property of the two with numbers.
-  function compareItems(item, worn, classId) {
-    if (classId === undefined) classId = (IS.game && IS.game.player && IS.game.player.classId) || null;
-    var a = getItemScore(item, classId), b = getItemScore(worn, classId), diff = a - b;
+  function compareItems(item, worn) {
+    var a = getItemScore(item), b = getItemScore(worn), diff = a - b;
     var out = { sign: Math.abs(diff) <= b * CLOSE_SCORE ? 0 : (diff > 0 ? 1 : -1), gain: [], loss: [], rows: [] };
     if (!item || !worn) return out;
     var had = getItemGifts(worn), has = getItemGifts(item), changes = [];
@@ -817,12 +835,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     for (key in WORTH) note(key, has[key], had[key], ((has[key] || 0) - (had[key] || 0)) * WORTH[key]);
     if (item.slot === 'cannon') {
       // One word about the shot and one about its pace, whatever they are made of
-      var now = getShot(item, classId), was = getShot(worn, classId);
-      var power = now.dmg * now.rof * now.own, before = was.dmg * was.rof * was.own;
+      var now = getShot(item), was = getShot(worn);
+      var power = now.dmg * now.rof, before = was.dmg * was.rof;
       var share = Math.abs(power - before) < 1e-6 ? before : (power - before) / Math.log(power / before);
       note('dmg', now.dmg, was.dmg, share * Math.log(now.dmg / was.dmg));
       note('rof', now.rof, was.rof, share * Math.log(now.rof / was.rof));
-      note('own', now.own > 1, was.own > 1, share * Math.log(now.own / was.own));
     }
     var special = getItemExtras(item), wasSpecial = getItemExtras(worn);
     for (key in special) note(key, special[key], wasSpecial[key], special[key] - wasSpecial[key]);
@@ -973,7 +990,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     var nextRar = outcome.rarity;
 
     // If fusing into Mythic armor/tracks/relic or Mythic cannon, supercharge the stronger base item!
-    var baseItem = getItemScore(itemA, null) >= getItemScore(itemB, null) ? itemA : itemB;
+    // Equally strong: the older one, whichever was put in first
+    var ahead = getItemScore(itemA) - getItemScore(itemB) || itemB.uid - itemA.uid;
+    var baseItem = ahead >= 0 ? itemA : itemB;
     var otherItem = baseItem === itemA ? itemB : itemA;
     var out = JSON.parse(JSON.stringify(baseItem));
     delete out.full; // melted at the strength it has here
@@ -1020,6 +1039,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   }
 
   IS.Loot = {
+    hasUnique: function (style) { return UNIQUE_TEMPLATES.some(function (u) { return u.slot === 'cannon' && u.style === style; }); },
     scaleItem: scaleItem,
     limitItem: limitItem,
     refitItem: refitItem,
@@ -1033,6 +1053,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     rollRarity: rollRarity,
     getItemPrimarySummary: getItemPrimarySummary,
     getItemScore: getItemScore,
+    matchStrength: matchStrength,
     compareItems: compareItems,
     getItemKind: getItemKind,
     // What an affix does, in a word or two without its number
@@ -1041,7 +1062,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       return meta ? meta.word : '';
     },
     ITEM_KINDS: {
-      cannon: CANNON_BASES.map(function (b) { return b.style; }).concat('lightning'),
+      cannon: CANNON_BASES.map(function (b) { return b.style; }),
       hull: HULL_BASES.map(function (b) { return b.kind; }),
       tracks: TRACK_BASES.map(function (b) { return b.kind; }),
       relic: RELIC_BASES.map(function (b) { return b.kind; })

@@ -67,6 +67,13 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
   // Turrets that do not stand in the middle of the hull: so far along it
   var TURRET_AT = { scout: -6, sapper: -3.7, sniper: 2.8 };
+  // The part that shows the main property of an elite: where it is bolted, and how far its middle
+  // stands from that place along the tank. Where the nose has a drill or a shield, it stands on the stern.
+  var ELITE_PART = {
+    miner: ['rear', 0], vampiric: ['rear', 1], shielded: ['rear', 1], summoner: ['rear', 1], fast: ['rear', -1], fiery: ['rear', 1],
+    ring: ['rear', 1], absorb: ['rear', 1], harpoon: ['nose', 3], berserker: ['nose', 0], sniper: ['gun', 0], multishot: ['gun', 0]
+  };
+  var NOSE_BUSY = { sapper: 1, shieldbearer: 1, kamikaze: 1 };
   // Frames of a flame: px pixels for a unit, n frames in loop seconds, the root so far down the frame
   var FLAME = { w: 72, h: 84, px: 3, n: 28, loop: 1.4, root: 0.8 };
   var DECOR_H = 160; // top band of the sheet: things that lie on the floor of the biome
@@ -717,7 +724,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.dpr = dpr;
     this.camX = camX;
     this.camY = camY;
-    this.now = game.time;
+    var now = game.time + (game.waitClock || 0);
+    this.now = now;
 
     ctx.save();
     ctx.translate(-camX, -camY);
@@ -728,7 +736,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     var r0 = Math.max(0, Math.floor(camY / TS) - 1);
     var r1 = Math.min(map.rows - 1, Math.ceil((camY + H) / TS) + 1);
 
-    var now = game.time;
     var bushTiles = [];
     var wallTiles = [];
     var lavaTiles = [];
@@ -976,6 +983,25 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
       ctx.restore();
     }
+    // Burning places of fire pots
+    for (i = 0; i < game.fires.length; i++) {
+      var fire = game.fires[i], left = Math.min(1, fire.life, (fire.maxLife - fire.life) * 6);
+      ctx.save();
+      ctx.translate(fire.x, fire.y);
+      this._drawSoft(ctx, 'glow', '#5a1a06', fire.radius * 1.15, 0.8 * left);
+      ctx.globalCompositeOperation = 'lighter';
+      this._drawSoft(ctx, 'glow', '#ff7a26', fire.radius, (0.42 + 0.06 * Math.sin(now * 5 + fire.x)) * left);
+      for (var tongue = 0; tongue < 7; tongue++) {
+        var ta = tongue * 2.4 + fire.y, tr = fire.radius * (tongue ? 0.35 + 0.3 * ((tongue * 7) % 3) / 2 : 0), tt = (now * 1.1 + tongue * 0.31) % 1;
+        ctx.globalAlpha = Math.sin(tt * Math.PI) * 0.85 * left;
+        ctx.save();
+        ctx.translate(Math.cos(ta) * tr, Math.sin(ta) * tr - tt * 12);
+        ctx.rotate(ta + tt);
+        IS.Sprites.draw(ctx, 'shot_flame', { fit: fire.radius * (0.55 + 0.3 * tt) });
+        ctx.restore();
+      }
+      ctx.restore();
+    }
     for (i = 0; i < game.coilWalls.length; i++) {
       var cw = game.coilWalls[i], cwx = (cw.c + 0.5) * TS, cwy = (cw.r + 0.5) * TS;
       if (map.getTile(cw.c, cw.r) !== T.BRICK && map.getTile(cw.c, cw.r) !== T.STEEL) continue;
@@ -1032,6 +1058,25 @@ window.IronSanctuary = window.IronSanctuary || {};
         this._drawSiegeTargetReticle(ctx, game.enemies[i].x, game.enemies[i].y, game.enemies[i].radius + 18, now * 1.9);
       }
     }
+    // Harpoons in the enemies they carry or hold
+    for (i = 0; i < game.pins.length; i++) {
+      var pin = game.pins[i];
+      ctx.save();
+      ctx.translate(pin.en.x - Math.cos(pin.angle) * pin.en.radius * 0.7, pin.en.y - Math.sin(pin.angle) * pin.en.radius * 0.7);
+      ctx.rotate(pin.angle);
+      IS.Sprites.draw(ctx, 'shot_harpoon', { fit: pin.size * 5.6 });
+      ctx.restore();
+    }
+    if (game.player.beam) this._drawPlayerBeam(ctx, game.player, now);
+    // Ice drills stuck in enemies tremble and go deeper with every bite
+    for (i = 0; i < game.drills.length; i++) {
+      var dr = game.drills[i], deep = dr.en.radius * (0.55 + 0.1 * dr.left) + Math.sin(now * 11) * 1.2;
+      ctx.save();
+      ctx.translate(dr.en.x - Math.cos(dr.angle) * deep, dr.en.y - Math.sin(dr.angle) * deep);
+      ctx.rotate(dr.angle);
+      IS.Sprites.draw(ctx, 'shot_drill', { fit: dr.size * 4 });
+      ctx.restore();
+    }
 
     // 9. Player Tank
     if (game.player.hp > 0) {
@@ -1048,6 +1093,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var bAlpha = Math.max(0, bf.life / bf.maxLife);
       this._drawBeam(ctx, bf.x1, bf.y1, bf.x2, bf.y2, bf.color, (bf.width || 5) * (0.5 + bAlpha * 0.9), bAlpha, true);
     }
+    for (i = 0; i < game.fireJumps.length; i++) this._drawFireJump(ctx, game.fireJumps[i]);
     for (i = 0; i < game.projectiles.length; i++) {
       this._drawProjectile(ctx, game.projectiles[i], now);
     }
@@ -1116,7 +1162,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     // 14. Volumetric Diagonal God-Rays + Biome Ambient Particles + Diorama Framing
     this._drawGodRays(ctx, W, H, map.theme, now);
     this._drawAmbientMotes(ctx, W, H, map.theme, now);
-    this._drawAtmosphere(ctx, W, H, game.player.x - camX, game.player.y - camY, map.theme);
+    // The edges are dark around the tank, or around the goal while it is shown
+    this._drawAtmosphere(ctx, W, H, game.goalView ? W / 2 : game.player.x - camX, game.goalView ? H / 2 : game.player.y - camY, map.theme);
 
     var goal = game.getFloorGoal();
     // 15. CRISP UNLIT WORLD UI LAYER (above Lightmap: Enemy Projectiles, Mortar Telegraphs, HP Bars, Elite Names, Build Preview & Damage Numbers!)
@@ -1176,9 +1223,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       var en = game.enemies[i];
       if (!en || en.hp <= 0 || en.tier === 'boss') continue;
       if (en.hp < en.maxHp || en.tier !== 'normal') {
-        var barW = en.tier === 'normal' ? 30 : 42;
+        var barW = en.tier === 'normal' ? 30 : 42, top = this._signTop(en);
         var barColor = en.tier === 'unique' ? '#ffaa2b' : (en.tier === 'champion' ? '#5aa9ff' : '#e63c3c');
-        this._drawHpBar(ctx, en.x - barW / 2, en.y - en.radius - 12, barW, 4, en.hp / en.maxHp, barColor);
+        this._drawHpBar(ctx, en.x - barW / 2, top - 12, barW, 4, en.hp / en.maxHp, barColor);
         if (en.tier !== 'normal') {
           var word = IS.Icons.plain(en.mainWord());
           ctx.font = '700 12px "Fira Sans", "Trebuchet MS", sans-serif';
@@ -1186,9 +1233,9 @@ window.IronSanctuary = window.IronSanctuary || {};
           ctx.lineJoin = 'round';
           ctx.lineWidth = 3;
           ctx.strokeStyle = '#000';
-          ctx.strokeText(word, en.x, en.y - en.radius - 17);
+          ctx.strokeText(word, en.x, top - 17);
           ctx.fillStyle = barColor;
-          ctx.fillText(word, en.x, en.y - en.radius - 17);
+          ctx.fillText(word, en.x, top - 17);
         }
       }
     }
@@ -1198,6 +1245,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawBuildPreview(ctx, game);
     }
 
+    this._drawGoalLight(ctx, goal, now);
     this._drawGoalMark(ctx, goal, now);
 
     // 15D. Floating Damage / Reaction Texts
@@ -1216,10 +1264,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.restore();
 
     // 16. Arrows at the edge of the screen: the goal, the Eagle under attack, an event
-    this._drawEdgeIndicators(ctx, game, goal, W, H, camX, camY, now);
+    if (!game.goalView) this._drawEdgeIndicators(ctx, game, goal, W, H, camX, camY, now);
 
     // 17. Custom Animated Gothic HD Crosshair!
-    if (game.running && !game.ui.isModalOpen()) {
+    if (game.running && !game.goalView && !game.ui.isModalOpen()) {
       this._drawCrosshair(ctx, game, now);
     }
 
@@ -1389,6 +1437,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(0, 0, 29 + Math.sin(now * 4) * 1.5, 0, Math.PI * 2); ctx.stroke();
     }
+    var cover = game.player && game.player.cover;
+    if (cover && cover.near && cover.eagleHp > 0) this._drawSoft(ctx, 'bubble', '#ffd84a', 46 + Math.sin(now * 4), Math.min(0.95, cover.left * 2.5));
     ctx.restore();
   };
 
@@ -1700,7 +1750,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawOutline(ctx, parts, '', e.x, e.y, e.hullAngle, (e.radius / 15) * rank.size);
       if (!boss) {
         var bar = e.hp < e.maxHp || e.tier !== 'normal' ? (e.tier === 'normal' ? 30 : 42) / 2 + 9 : 0;
-        this._drawRoleMark(ctx, def.role, e.x - bar, e.y - e.radius - 11);
+        this._drawRoleMark(ctx, def.role, e.x - bar, this._signTop(e) - 11);
       }
     }
     ctx.restore();
@@ -1817,7 +1867,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       // Floating name tag with ▲ ЛУЧШЕ upgrade badge when player is close or item is Rare/Unique/Upgrade
       var d = IS.UTILS.dist(drop.x, drop.y, player.x, player.y);
       var eqSlot = player.equipment && player.equipment[drop.data.slot];
-      var isBetter = !!eqSlot && IS.Loot.compareItems(drop.data, eqSlot, player.classId).sign > 0;
+      var isBetter = !!eqSlot && IS.Loot.compareItems(drop.data, eqSlot).sign > 0;
       if (d < 210 || isBetter || drop.data.rarity === 'mythic' || drop.data.rarity === 'unique' || drop.data.rarity === 'rare') {
         ctx.font = '700 11px "Fira Sans", "Trebuchet MS", sans-serif';
         var label = (isBetter ? '▲ ' : '') + drop.data.name;
@@ -1943,7 +1993,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.drawPlayerChassis(ctx, p, now, false);
 
     // 3. Arcane Shield Dome / Helmet Invulnerability
-    if (p.invulnTimer > 0) {
+    if (p.cover) this._drawSoft(ctx, 'bubble', '#ffd84a', 33 + Math.sin(now * 4), Math.min(0.95, p.cover.left * 2.5));
+    else if (p.invulnTimer > 0) {
       this._drawSoft(ctx, 'bubble', '#ffd84a', 31 + Math.sin(now * 4), 0.9);
     } else if (p.shieldTimer > 0) {
       this._drawSoft(ctx, 'bubble', '#5fb4ff', 30 + 0.7 * Math.sin(now * 4), 0.9);
@@ -2092,6 +2143,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     S.draw(ctx, relId, { large: big, glow: relGlow, glowAlpha: pulse });
     ctx.restore();
     this._drawTurretGear(ctx, gear, now, isPreview);
+    if (!isPreview && p.charge > 0) this._drawCharge(ctx, p.charge, S.muzzle(gunId) - rec, now);
     this._drawMuzzleFlash(ctx, p, S.muzzle(gunId) - rec, isPreview);
     ctx.restore();
 
@@ -2105,6 +2157,63 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.stroke();
       ctx.restore();
     }
+  };
+
+  // Ice light fills the barrel of the sniper from the turret to the muzzle
+  Renderer.prototype._drawCharge = function (ctx, charge, muzzle, now) {
+    var from = 5, tip = from + (muzzle - from) * charge;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    [[5, 'rgba(60, 190, 255, 0.45)'], [1.8, 'rgba(225, 252, 255, 0.95)']].forEach(function (l) {
+      ctx.lineWidth = l[0];
+      ctx.strokeStyle = l[1];
+      ctx.beginPath();
+      ctx.moveTo(from, 0);
+      ctx.lineTo(tip, 0);
+      ctx.stroke();
+    });
+    if (charge >= 1) {
+      ctx.translate(muzzle, 0);
+      this._drawSoft(ctx, 'glow', '#7fe9ff', 15 + 2 * Math.sin(now * 8), 0.95);
+    }
+    ctx.restore();
+  };
+
+  // Flames on their way from a burning enemy to the next one
+  Renderer.prototype._drawFireJump = function (ctx, j) {
+    var k = 1 - j.life / j.maxLife;
+    for (var i = 0; i < 4; i++) {
+      var at = Math.min(1, k * 1.5 - i * 0.14);
+      if (at <= 0) continue;
+      ctx.save();
+      ctx.translate(j.x1 + (j.x2 - j.x1) * at, j.y1 + (j.y2 - j.y1) * at - Math.sin(at * Math.PI) * 7);
+      ctx.rotate(at * 5 + i);
+      ctx.globalAlpha *= Math.min(1, j.life / 0.12) * (1 - i * 0.18);
+      IS.Sprites.draw(ctx, 'shot_flame', { fit: 21 - i * 3 });
+      ctx.restore();
+    }
+  };
+
+  // The engineer's turret on tracks. Dug in, it stands on four legs.
+  Renderer.prototype._drawSuite = function (ctx, t) {
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.beginPath();
+    ctx.ellipse(2, 3, 16, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.rotate(t.hull);
+    if (t.dug > 0) IS.Sprites.draw(ctx, 'suite_legs', { scale: 0.55 + 0.45 * t.dug });
+    IS.Sprites.draw(ctx, 'suite_base');
+    ctx.rotate(t.angle - t.hull);
+    if (t.muzzleFlash > 0) ctx.translate(-1.5, 0);
+    IS.Sprites.draw(ctx, 'suite_gun');
+    if (t.muzzleFlash > 0) {
+      ctx.translate(18, 0);
+      this._drawSoft(ctx, 'glow', '#c3a6ff', 11, 0.95);
+    }
+    ctx.restore();
   };
 
   // Tank visibly grows with level, hull rarity and upgrades
@@ -2359,6 +2468,23 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawEnemyTank(ctx, t.body, now, false);
       return;
     }
+    if (t.suite) this._drawSuite(ctx, t);
+    else this._drawTower(ctx, t);
+
+    // Live Defense Turret HP Bar (shown when damaged!)
+    if (t.maxHp && t.hp < t.maxHp) {
+      ctx.save();
+      var bw = 28;
+      var pct = Math.max(0, t.hp / t.maxHp);
+      ctx.fillStyle = 'rgba(0,0,0,0.82)';
+      ctx.fillRect(t.x - bw / 2, t.y - 24, bw, 4);
+      ctx.fillStyle = pct > 0.45 ? '#6eff80' : '#ff6b42';
+      ctx.fillRect(t.x - bw / 2, t.y - 24, bw * pct, 4);
+      ctx.restore();
+    }
+  };
+
+  Renderer.prototype._drawTower = function (ctx, t) {
     ctx.save();
     ctx.translate(t.x, t.y);
 
@@ -2397,18 +2523,6 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.fill();
     }
     ctx.restore();
-
-    // Live Defense Turret HP Bar (shown when damaged!)
-    if (t.maxHp && t.hp < t.maxHp) {
-      ctx.save();
-      var bw = 28;
-      var pct = Math.max(0, t.hp / t.maxHp);
-      ctx.fillStyle = 'rgba(0,0,0,0.82)';
-      ctx.fillRect(t.x - bw / 2, t.y - 24, bw, 4);
-      ctx.fillStyle = pct > 0.45 ? '#6eff80' : '#ff6b42';
-      ctx.fillRect(t.x - bw / 2, t.y - 24, bw * pct, 4);
-      ctx.restore();
-    }
   };
 
   // Armour kit that shows how far the enemy has grown by this floor.
@@ -2585,16 +2699,36 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
   };
 
-  // The picture of an enemy for the bestiary, looking up and to the left. An elite stands in its ring
-  Renderer.prototype.drawEnemyPortrait = function (ctx, typeId, boss, elite) {
-    if (elite) this._drawSoft(ctx, 'ring', '#4da6ff', 28, 0.9);
+  // What stands over an enemy begins here: over an elite higher, clear of the part on its stern
+  Renderer.prototype._signTop = function (e) {
+    return e.y - e.radius - (e.tier === 'champion' || e.tier === 'unique' ? 9 : 0);
+  };
+
+  // The part of an elite, in the axes of the hull or, onGun, of the turret
+  Renderer.prototype._drawElitePart = function (ctx, trait, typeId, onGun, opts) {
+    var at = trait && ELITE_PART[trait], hull = 'foe_' + typeId + '_hull', m = IS.Sprites.MANIFEST[hull];
+    if (!at || !m || (at[0] === 'gun' && typeId !== 'kamikaze') !== onGun) return; // the kamikaze has no turret
+    var nose = at[0] === 'nose' && !NOSE_BUSY[typeId];
+    ctx.save();
+    if (at[0] !== 'gun') ctx.translate(nose ? IS.Sprites.muzzle(hull) + at[1] : -IS.Sprites.tail(hull) + at[1], 0);
+    if (at[0] === 'nose' && !nose) ctx.rotate(Math.PI); // a harpoon or a ram on the stern looks back
+    IS.Sprites.draw(ctx, 'elite_' + trait, opts);
+    ctx.restore();
+  };
+
+  // The picture of an enemy for the bestiary, looking up and to the left. elite: the id of its main
+  // property; such a tank stands in its ring
+  Renderer.prototype.drawEnemyPortrait = function (ctx, typeId, boss, elite, large) {
+    if (elite) this._drawSoft(ctx, 'ring', '#4da6ff', 32, 0.9);
     var art = (boss ? 'boss_' : 'foe_') + typeId;
     ctx.save();
     ctx.rotate(-Math.PI / 4);
     IS.Sprites.shadow(ctx, art + '_hull', -1, 4);
-    IS.Sprites.draw(ctx, art + '_hull');
+    IS.Sprites.draw(ctx, art + '_hull', { large: large });
+    this._drawElitePart(ctx, elite, typeId, false, { large: large });
     ctx.translate(boss ? 0 : TURRET_AT[typeId] || 0, 0);
-    IS.Sprites.draw(ctx, art + '_gun');
+    IS.Sprites.draw(ctx, art + '_gun', { large: large });
+    this._drawElitePart(ctx, elite, typeId, true, { large: large });
     ctx.restore();
   };
 
@@ -2616,6 +2750,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     var rank = IS.enemyRank(e.floor, e.circle);
     var scale = (r / 15) * rank.size;
     var hit = this._hitLight(e, now);
+    var trait = e.tier === 'champion' || e.tier === 'unique' ? e.mainTrait() : null;
+    trait = trait && trait.id;
 
     // Elite / Boss rotating runic aura ring
     if (e.tier === 'champion' || e.tier === 'unique' || e.tier === 'boss') {
@@ -2649,6 +2785,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var rankGlow = 0.8 + 0.1 * Math.sin(now * 2 + r);
     IS.Sprites.draw(ctx, artId + '_hull', { flash: hit, glow: rank.glow, glowAlpha: rankGlow });
     if (e.tier !== 'boss') this._drawRankKit(ctx, artId + '_hull', rank, hit);
+    this._drawElitePart(ctx, trait, e.typeId, false, { flash: hit });
     this._drawEnemyLiveParts(ctx, e, now);
     this._drawBossLights(ctx, e, 'hull', now);
     ctx.restore();
@@ -2662,6 +2799,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.scale(scale, scale);
       ctx.translate(-e.recoil, 0);
       IS.Sprites.draw(ctx, artId + '_gun', { flash: hit });
+      this._drawElitePart(ctx, trait, e.typeId, true, { flash: hit });
       this._drawBossLights(ctx, e, 'gun', now);
       ctx.restore();
     }
@@ -2965,13 +3103,37 @@ window.IronSanctuary = window.IronSanctuary || {};
     standard: ['shot_shell', 4.6, 5.5], twin: ['shot_shell', 4.2, 5], heavy: ['shot_heavy', 3.7, 4.5],
     shotgun: ['shot_shotgun', 3.8, 4], frost: ['shot_frost', 5.2, 5], acid: ['shot_acid', 4.2, 3.5],
     plasma: ['shot_plasma', 3, 4, true], lightning: ['shot_lightning', 3, 4, true],
-    rail: ['shot_rail', 8, 10], gatling: ['shot_gatling', 5, 7], enemy: ['shot_enemy', 4.6, 5]
+    disc: ['shot_disc', 3, 3, true], ball: ['shot_ball', 2.5, 3, true], rockets: ['shot_rockets', 5.2, 5], mortar: ['shot_mortar', 3, 0, true],
+    orb: ['shot_orb', 3, 0, true], shard: ['shot_shard', 4.4, 4], harpoon: ['shot_harpoon', 5.6, 5], drill: ['shot_drill', 4, 4], rail: ['shot_rail', 8, 10], gatling: ['shot_gatling', 5, 7], enemy: ['shot_enemy', 4.6, 5]
   };
   Renderer.SHOTS = SHOTS;
   Renderer.BUSH_KIND = BUSH_KIND;
+  // The beam follows the barrel between the shots; it grows wider and whiter the longer it stays on one enemy
+  Renderer.prototype._drawPlayerBeam = function (ctx, p, now) {
+    var b = p.beam, color = IS.GUN_WAYS.beam.color, width = 5 + 6 * b.heat, alpha = Math.min(1, b.life / 0.1) * (0.75 + 0.06 * Math.sin(now * 11));
+    for (var i = 0; i < b.rays.length; i++) {
+      var ray = b.rays[i], a = p.turretAngle + ray.off;
+      var x = p.x + Math.cos(p.turretAngle) * 20 - Math.sin(p.turretAngle) * ray.lat, y = p.y + Math.sin(p.turretAngle) * 20 + Math.cos(p.turretAngle) * ray.lat;
+      var ex = x + Math.cos(a) * ray.len, ey = y + Math.sin(a) * ray.len;
+      this._drawBeam(ctx, x, y, ex, ey, color, width, alpha, true);
+      if (b.heat > 0.6) this._drawBolt(ctx, x, y, ex, ey, '#d9ccff', 2, 0.5 * b.heat);
+      if (!ray.hit) continue;
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.globalCompositeOperation = 'lighter';
+      this._drawSoft(ctx, 'glow', '#c9b8ff', 14 + 14 * b.heat, 0.8 * alpha);
+      ctx.restore();
+    }
+  };
+
   Renderer.prototype._drawPaintedShot = function (ctx, pr, style, t) {
     var def = pr.fromPlayer ? (SHOTS[style] || SHOTS.standard) : SHOTS.enemy;
-    var r = pr.radius;
+    var r = pr.radius, up = 0;
+    if (pr.lob) {
+      // A pot flies over walls: it goes up, its shadow stays on the ground
+      up = Math.sin(Math.PI * Math.min(1, pr.age / pr.maxLife));
+      r *= 1 + 0.5 * up;
+    }
     var glow = pr.isMythic ? '#ff52e5' : (pr.ghost ? '#c45cff' : pr.color);
     var len = Math.max(14, r * def[1]);
 
@@ -2980,11 +3142,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.ellipse(pr.x + 2, pr.y + 8, len * 0.32, r * 0.6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.translate(pr.x, pr.y);
+    ctx.translate(pr.x, pr.y - up * 62);
     ctx.rotate(pr.angle);
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.8;
-    ctx.drawImage(this._softArt('trail', glow), -r * def[2], -r * 1.1, r * def[2], r * 2.2);
+    if (def[2]) ctx.drawImage(this._softArt('trail', glow), -r * def[2], -r * 1.1, r * def[2], r * 2.2);
     ctx.globalAlpha = pr.fromPlayer ? 0.5 : 0.7;
     this._drawSoftGlow(ctx, glow, Math.min(len * 0.7, r * 4));
     ctx.globalCompositeOperation = 'source-over';
@@ -3000,7 +3162,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     var st = pr.style || 'standard';
     var r = pr.radius;
 
-    if (st === 'flame') {
+    if (st === 'beam' && pr.way) {
+      // Only the end of a beam: the beam itself is drawn from the barrel
+    } else if (st === 'flame') {
       // A puff that turns, grows and burns out
       var fl = Math.max(0, pr.life / (pr.maxLife || 0.56));
       ctx.translate(pr.x, pr.y);
@@ -3420,6 +3584,54 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // One colour for everything that is the goal, and for nothing else at the edge of the screen
   var GOAL_COLOR = '#ffd54f';
+
+  // A column of light over every target of the task and over the portal: the walls do not hide it.
+  // The boss has none, he is seen anyway.
+  var LIGHT_W = 64, LIGHT_H = 300;
+  Renderer.prototype._drawGoalLight = function (ctx, goal, now) {
+    if (goal.step === 1) return;
+    var art = this.goalLight;
+    if (!art) {
+      art = this.goalLight = document.createElement('canvas');
+      art.width = LIGHT_W;
+      art.height = LIGHT_H;
+      var c = art.getContext('2d');
+      var side = c.createLinearGradient(0, 0, LIGHT_W, 0);
+      side.addColorStop(0, 'rgba(255, 196, 60, 0)');
+      side.addColorStop(0.36, 'rgba(255, 196, 60, 0.6)');
+      side.addColorStop(0.5, 'rgba(255, 226, 140, 1)');
+      side.addColorStop(0.64, 'rgba(255, 196, 60, 0.6)');
+      side.addColorStop(1, 'rgba(255, 196, 60, 0)');
+      c.fillStyle = side;
+      c.fillRect(0, 0, LIGHT_W, LIGHT_H);
+      var up = c.createLinearGradient(0, 0, 0, LIGHT_H);
+      up.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      up.addColorStop(0.55, 'rgba(0, 0, 0, 0.45)');
+      up.addColorStop(0.94, 'rgba(0, 0, 0, 0.8)');
+      up.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      c.globalCompositeOperation = 'destination-in';
+      c.fillStyle = up;
+      c.fillRect(0, 0, LIGHT_W, LIGHT_H);
+    }
+    var lights = goal.lights || goal.targets;
+    ctx.save();
+    for (var i = 0; i < lights.length; i++) {
+      var t = lights[i], breath = 0.5 + 0.5 * Math.sin(now * 2.2 + i);
+      // First as paint, so that it stays gold on a blue or green floor, then as light
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 0.5 + 0.15 * breath;
+      ctx.drawImage(art, t.x - LIGHT_W / 2, t.y - LIGHT_H + 10);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.25 + 0.15 * breath;
+      ctx.drawImage(art, t.x - LIGHT_W / 2, t.y - LIGHT_H + 10);
+      ctx.strokeStyle = GOAL_COLOR;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(t.x, t.y + 6, 34 + 4 * breath, 17 + 2 * breath, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
 
   // An arrow head that hangs above the target
   Renderer.prototype._drawGoalMark = function (ctx, goal, now) {

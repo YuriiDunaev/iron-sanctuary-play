@@ -1,5 +1,5 @@
 /**
- * IRON SANCTUARY — the learning plan (specs/first-steps/).
+ * TANKONAUT — the learning plan (specs/first-steps/).
  * What is open depends only on the profile: the highest floor reached and the finished runs.
  * Something opened once stays open. A Daily Run and runs saved before the plan are always full.
  */
@@ -23,6 +23,9 @@
   };
   var crowd = function (g) { return near(g, 330, function () { return true; }) && g.player.energy >= 20; };
   var always = function () { return true; };
+  var way = function (classId) {
+    return function (g) { return g.player.classId === classId && g.wayWorked; };
+  };
   // Something worth keeping, and a place for it
   var strongFind = function (g) {
     return g.meta.vault.length < g.getVaultCapacity() && g.player.inventory.some(function (it) { return it.rarity !== 'common' && it.rarity !== 'magic'; });
@@ -35,7 +38,7 @@
       done: function (g) { return g.kills > 0; } },
     { id: 'kit', floor: 1, text: 'Починить танк: F', el: 'flask-btn',
       when: function (g) { return g.player.hp < g.player.stats.maxHp * 0.55 && g.player.flaskCharges > 0; } },
-    { id: 'eagle', floor: 1, text: 'Враг идёт к Орлу. Без Орла поход окончен',
+    { id: 'eagle', floor: 1, text: 'Враг идёт к Орлу. Без Орла рейд окончен',
       when: function (g) { return g.enemies.some(function (e) { return e.raider; }); } },
     { id: 'gear', floor: 1, text: 'Ваши вещи: Tab', el: 'btn-command', when: function (g) { return g.player.inventory.length > 0; } },
 
@@ -86,6 +89,12 @@
     { id: 'early', floor: 9, text: 'Босса можно вызвать раньше ради награды', el: 'btn-siege', when: always },
     { id: 'cube', floor: 9, text: 'Куб переплавляет вещи: C', el: 'btn-command', when: function (g) { return g.player.inventory.length >= 3; } },
     { id: 'skill4', floor: 9, text: 'Четвёртое умение: R', el: 'active-slot-3', when: crowd },
+
+    // What the tank does in its own way: said when it has worked for the first time
+    { id: 'way_paladin', floor: 3, text: 'Щит после тарана прикроет и Орла, если он рядом', when: way('paladin') },
+    { id: 'way_pyro', floor: 1, text: 'Огонь перекидывается на соседей. Сгоняйте врагов в кучу', when: way('pyro') },
+    { id: 'way_techno', floor: 1, text: 'Остановитесь: турель окопается и будет стрелять чаще', when: way('techno') },
+    { id: 'way_cryo_sniper', floor: 1, text: 'Постойте на месте: пушка копит сильный выстрел', when: way('cryo_sniper') },
 
     { id: 'rules', floor: 1, run: 2 },
     { id: 'events', floor: 5, run: 2 },
@@ -183,6 +192,8 @@
       var self = this;
       return IS.LESSONS.find(function (l) { return l.text && !g.meta.taught[l.id] && self.open(g, l.id) && l.when(g); }) || null;
     },
+
+    phrase: function (id) { return (IS.Touch.on && BY_ID[id].touch) || BY_ID[id].text; },
 
     // The hint is about to say it: a banner with the same words is not needed
     saysNext: function (g, id) {

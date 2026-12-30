@@ -284,6 +284,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       chill: !!c.chill,
       critFreeze: !!c.critFreeze,
       acid: !!c.acid,
+      drill: c.drill || 0,
+      rapid: !!c.rapid || eq.cannon.style === 'gatling',
       knockback: c.knockback || 0,
       critBreaksSteel: !!c.critBreaksSteel,
       chainLightning: (c.chainLightning || 0) + tChain * 2,
@@ -347,7 +349,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (cb.pierce) s.pierce += cb.pierce;
       if (cb.moveSpeed) s.moveSpeed += cb.moveSpeed;
     }
-    if (IS.isNativeWeapon(this.classId, s.cannonStyle)) s.baseDmg *= IS.NATIVE_WEAPON.dmgMult;
+    s.baseDmg *= IS.GUN_POWER * ((clsDef && clsDef.bonuses.gun) || 1);
 
     // Apply Socketed Weapon Rune!
     var wRune = eq.cannon && eq.cannon.rune;
@@ -790,6 +792,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (this.shieldHp <= 0) this.shieldTimer = 0;
     }
 
+    // The shield after a ram only takes damage: shells do not fly back from it
+    if (dmg > 0 && this.cover) {
+      var held = Math.min(this.cover.hp, dmg);
+      this.cover.hp -= held;
+      dmg -= held;
+      if (held > 0) game.addFloatingText(this.x, this.y - 20, 'Щит', '#ffd85e', 12);
+    }
+
     if (dmg > 0 && this.hasTrophy('ransom')) {
       var paid = Math.min(Math.floor(dmg / 3), this.gold);
       this.gold -= paid;
@@ -1185,6 +1195,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.chill = !!opts.chill;
     this.critFreeze = !!opts.critFreeze;
     this.acid = !!opts.acid;
+    this.drill = opts.drill || 0;
+    this.way = opts.way || null; // see IS.GUN_WAYS
+    this.bit = !!opts.bit; // a piece of a burst shell
+    this.lob = opts.lob || null; // where a pot flies: { x0, y0, x, y }
+    this.reach = opts.reach || 0; // a burst shell opens here
     this.knockback = opts.knockback || 0;
     this.procCoeff = opts.procCoeff !== undefined ? opts.procCoeff : 1.0;
     this.chainLightning = opts.chainLightning || 0;

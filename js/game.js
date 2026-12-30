@@ -84,6 +84,13 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.altarsTotal = 0;
     this.chests = [];
     this.projectiles = [];
+    this.drills = []; // ice drills stuck in enemies
+    this.pins = []; // enemies on a harpoon
+    this.fires = []; // burning places of fire pots
+    this.fireJumps = []; // flames on their way from one enemy to another
+    this.suiteTrail = []; // the way of the tank, for the turret that follows
+    this.suiteTimer = 0; // until a broken one is built again
+    this.fireSeq = 0;
     this.mortars = [];
     this.mines = [];
     this.turrets = [];
@@ -149,6 +156,14 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype._bindInputs = function () {
     var self = this;
 
+    // Before the handlers below: they find the camera at the tank. A key held since the last floor is no answer
+    window.addEventListener('keydown', function (ev) {
+      if (!ev.repeat) self._answerFloorStart(IS.FLOOR_START.keys.indexOf(ev.code) !== -1);
+    }, true);
+    window.addEventListener('pointerdown', function (ev) {
+      self._answerFloorStart(ev.target === self.canvas || !!(ev.target.closest && ev.target.closest('.skill-slot, #flask-btn, #btn-crew-order, #btn-siege')));
+    }, true);
+
     window.addEventListener('keydown', function (ev) {
       var code = ev.code;
       self.keys[code] = true;
@@ -165,6 +180,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
 
       if (ev.repeat) return;
+      if (self.ui.crewCardOpen && self.floorWaits() && !self.ui.isModalOpen()) {
+        if (code === 'Tab') ev.preventDefault();
+        if (['Enter', 'NumpadEnter', 'Space', 'Escape'].indexOf(code) !== -1 && performance.now() - self.ui.crewCardAt > 400) {
+          ev.preventDefault();
+          self.ui.dismissCrewRecruitShowcase();
+        }
+        return;
+      }
       if (self.ui.trophyOpen) {
         if (code === 'Tab') ev.preventDefault();
         if (code === 'Escape') {
@@ -477,10 +500,29 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     var classId = this.player ? this.player.classId : null;
     var allowed = this.getOpenWeapons().slice();
-    // Daily Run may hand out a class whose signature cannon is not in the player's arsenal yet
-    var cls = IS.TANK_CLASSES.find(function (c) { return c.id === classId; });
-    if (cls && allowed.length && allowed.indexOf(cls.weaponStyle) === -1) allowed.push(cls.weaponStyle);
+    // The first floors give only the kind the tank started with. Daily Run may hand out a class
+    // whose cannon is not in the player's arsenal yet
+    var start = this.startStyle;
+    if (start && this.map && this.map.floor <= IS.FIRST_KIND_FLOORS && this.circle === 1) allowed = [start];
+    else if (start && allowed.length && allowed.indexOf(start) === -1) allowed.push(start);
+    // From floor 3 the first cannon of a floor is of a kind this run has not had yet. The Daily Run gives
+    // everyone the same, whatever they found before, so there it is left to the seed
+    var fresh = null, floorKey = this.map ? this.circle + '-' + this.map.floor : null;
+    if (!forcedSlot && slot === 'cannon' && start && !this.fairDaily && allowed.length > 1 && this.freshKindFloor !== floorKey) {
+      var had = this.kindsHad.concat(this.player.equipment.cannon.style, this.player.inventory.map(function (it) { return it.style; }));
+      fresh = allowed.filter(function (st) {
+        return IS.isNativeWeapon(classId, st) && had.indexOf(st) === -1 && (forcedRarity !== 'unique' || IS.Loot.hasUnique(st));
+      });
+      if (fresh.length) allowed = fresh;
+      else fresh = null;
+    }
     var item = IS.Loot.generateItem(level, slot, forcedRarity, allowed, classId);
+    // A unique of no such kind comes as armor or a relic: then the next cannon is the new one
+    if (fresh && item.slot === 'cannon') {
+      IS.Loot.matchStrength(item, this.player.equipment.cannon);
+      this.freshKindFloor = floorKey;
+    }
+    if (!forcedSlot && item && item.slot === 'cannon' && this.kindsHad.indexOf(item.style) === -1) this.kindsHad.push(item.style);
     if (!forcedSlot && item) {
       if (item.slot === 'cannon') this.lootPity.noWeaponDrops = 0;
       else this.lootPity.noWeaponDrops++;
@@ -526,10 +568,12 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (ok) {
         this.meta.unlockedWeapons.push(u.style);
         changed = true;
-        IS.Sound.playLevelUp();
-        if (this.ui) {
-          this.ui.showBanner('Новое оружие: ' + u.icon + ' ' + u.name, 'unique');
-          this.ui.addLog('Открыто навсегда: ' + u.name);
+        // Told only to the tank that can use it
+        if (this.ui && p && IS.isNativeWeapon(p.classId, u.style)) {
+          IS.Sound.playLevelUp();
+          // At the start of a floor the task is read, so the news is a quiet line
+          if (this.startHold) this.ui.addLog('Новое оружие: ' + u.name);
+          else this.ui.showBanner('Новое оружие: ' + u.icon + ' ' + u.name, 'unique');
         }
       }
     }
@@ -614,7 +658,6 @@ window.IronSanctuary = window.IronSanctuary || {};
         for (var j = 0; j < newlyRecruited.length; j++) {
           var rec = newlyRecruited[j];
           if (this.ui) {
-            this.ui.addLog('🎖️ В экипаже: ' + rec.name + ', ' + rec.role);
             if (this.ui.showCrewRecruitShowcase) this.ui.showCrewRecruitShowcase(rec);
           }
         }
@@ -725,9 +768,9 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype._takeFromVault = function () {
     var p = this.player, level = this.getPowerLevel();
-    var taken = this.meta.vault.filter(function (it) { return it.take; });
+    var taken = this.meta.vault.filter(function (it) { return it.take && IS.fitsTank(it, p.classId); });
     if (!taken.length) return;
-    this.meta.vault = this.meta.vault.filter(function (it) { return !it.take; });
+    this.meta.vault = this.meta.vault.filter(function (it) { return taken.indexOf(it) === -1; });
     taken.forEach(function (it) {
       delete it.take;
       p.equipment[it.slot] = IS.Loot.limitItem(it, level);
@@ -814,7 +857,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     'siegeTriggered', 'bossBonusUniques', 'siegeWave', 'siegePrepTimer', 'escortProgress', 'escortAmbushStep',
     'huntTargetsTotal', 'huntTargetsKilled', 'huntEnrageTimer', 'eventSpawnTimer', 'cataclysmTimer', 'patrolTimer',
     'freezeTimer', 'bossEclipseTimer', 'crewOrderCd', 'driverSurgeTimer', 'entitySeq',
-    'rewardWait', 'findDebt', 'promises', 'emptyTimer', 'emptyGroups', 'altarsTotal', 'smugglerBuys'
+    'fireSeq', 'suiteTimer', 'rewardWait', 'findDebt', 'promises', 'emptyTimer', 'emptyGroups', 'altarsTotal', 'smugglerBuys'
   ];
   var FLOOR_LISTS = ['altars', 'chests', 'props', 'forgeZones', 'mines', 'lootDrops', 'hotWarnings', 'hotTiles', 'shopItems'];
   var FLOOR_PLAYER_KEYS = [
@@ -983,6 +1026,9 @@ window.IronSanctuary = window.IronSanctuary || {};
         campaignGraph: this.campaignGraph || null,
         activeRouteBonus: this.activeRouteBonus || null,
         lootPity: this.lootPity || { noWeaponDrops: 0, slotHistory: [] },
+        startStyle: this.startStyle,
+        kindsHad: this.kindsHad,
+        freshKindFloor: this.freshKindFloor,
         runCrew: this.runCrew,
         player: {
           classId: p.classId,
@@ -1110,7 +1156,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     var classIdToUse = this.isDailyRun ? this.getDailyClassId(this.runSeed) : this.meta.selectedClass;
     var cls = IS.TANK_CLASSES.find(function (c) { return c.id === classIdToUse; }) || IS.TANK_CLASSES[0];
     var kit = this.isDailyRun ? null : IS.Contracts.kitOf(this.meta, cls.id);
-    var startStyle = kit ? kit.style : cls.weaponStyle;
+    var startStyle = this.startStyle = kit ? kit.style : cls.weaponStyle;
+    this.kindsHad = [startStyle]; // kinds of cannons found in this run
+    this.freshKindFloor = null; // the floor that has given a new kind already
     if (!this.isDailyRun && startStyle && this.meta.unlockedWeapons.indexOf(startStyle) === -1) {
       this.meta.unlockedWeapons.push(startStyle);
       this.saveMeta();
@@ -1157,6 +1205,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     IS.Contracts.resumeRun(this, saved.runGoals);
     this.victoryStats = saved.victoryStats || null;
     this.lootPity = saved.lootPity || { noWeaponDrops: 0, slotHistory: [] };
+    // A run from before the own cannons: the usual one of the tank
+    this.startStyle = saved.startStyle || (IS.TANK_CLASSES.find(function (c) { return c.id === saved.player.classId; }) || IS.TANK_CLASSES[0]).weaponStyle;
+    this.kindsHad = Array.isArray(saved.kindsHad) ? saved.kindsHad : [this.startStyle];
+    this.freshKindFloor = saved.freshKindFloor || null;
     this._chainProcIcd = 0;
     this.eagleMaxHp = saved.eagleMaxHp || 800;
     this.eagleHp = saved.eagleHp !== undefined ? saved.eagleHp : this.eagleMaxHp;
@@ -1205,13 +1257,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       floorState: saved.floorState
     });
     this._startLoop();
-    this.ui.showBanner('Поход продолжен, ' + this.floorLabel(saved.floor || 1, this.circle).toLowerCase(), '');
+    this.ui.showBanner('Рейд продолжен, ' + this.floorLabel(saved.floor || 1, this.circle).toLowerCase(), '');
     if (this.victoryStats) this.ui.openVictoryModal(this.victoryStats);
     else if (p.pendingLevelUps > 0) this.ui.openLevelUpModal();
   };
 
   Game.prototype.loadFloor = function (floorNum, riftModifier, floorMode, newMutationId, forcedThemeId, opts) {
     this._clearMoments();
+    this.startHold = true;
     var loadOpts = opts || {};
     var isResume = !!loadOpts.isResume;
     if (!isResume) IS.Contracts.fact(this, 'eagleHit', false);
@@ -1268,6 +1321,19 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.altarsTotal = 0;
     this.chests = [];
     this.projectiles = [];
+    this.drills = []; // ice drills stuck in enemies
+    this.pins = []; // enemies on a harpoon
+    this.fires = []; // burning places of fire pots
+    this.fireJumps = []; // flames on their way from one enemy to another
+    this.suiteTrail = []; // the way of the tank, for the turret that follows
+    this.suiteTimer = 0; // until a broken one is built again
+    this.fireSeq = 0;
+    if (this.player) {
+      this.player.cover = null;
+      this.player.charge = 0;
+      this.player.beam = null;
+    }
+    this.wayWorked = false; // the hint about the tank comes when its own way is at work
     this.mortars = [];
     this.mines = [];
     this.turrets = [];
@@ -1346,12 +1412,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.eagleFlow = this.map.buildFlowField(ep.x, ep.y, true);
     this.playerFlow = this.map.buildFlowField(this.player.x, this.player.y, true);
 
-    this.camX = this.player.x - this.viewW / 2;
-    this.camY = this.player.y - this.viewH / 2;
+    this._cameraHome();
 
     this.saveRun();
     this.ui.goalCardDue = true;
-    if (!isResume && floorNum > 1) this.ui.addLog('Враги стали сильнее');
+    this.goalViewDue = !isResume && !calmScreen();
     this.ui.updateHud(true);
     if (!isResume && this.player) IS.Contracts.note(this, 'floor', { tank: this.player.classId, floor: floorNum });
   };
@@ -1408,7 +1473,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype.ownTrophyOf = function (floor, themeBossId) {
     if (floor < IS.TROPHY_FLOOR || !IS.Lessons.open(this, 'trophies')) return null;
     var bossId = this.trophyBossId(floor, themeBossId), p = this.player;
-    return IS.TROPHIES.find(function (t) { return t.boss === bossId && !p.hasTrophy(t.id); }) || null;
+    return IS.TROPHIES.find(function (t) { return t.boss === bossId && t.notFor !== p.classId && !p.hasTrophy(t.id); }) || null;
   };
 
   // Up to three trophies for the boss of this floor. Computed from the seed, the floor and the
@@ -1418,7 +1483,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (floor < IS.TROPHY_FLOOR || this.trophyFloor === floor || !IS.Lessons.open(this, 'trophies')) return [];
     var key = (this.runSeed || 'RESUME') + '|trophy|';
     var pool = this.trophyPool || [];
-    var order = IS.TROPHIES.filter(function (t) { return !t.boss && (!t.contract || pool.indexOf(t.id) !== -1); }).map(function (t) {
+    var order = IS.TROPHIES.filter(function (t) { return !t.boss && t.notFor !== p.classId && (!t.contract || pool.indexOf(t.id) !== -1); }).map(function (t) {
       return { t: t, at: IS.RNG.at(key + t.id) };
     }).sort(function (a, b) { return a.at - b.at; });
     var own = this.ownTrophyOf(floor, this.map.theme.bossId);
@@ -1571,7 +1636,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.ui.addLog('💎 Тайник: лишний золотой сундук, золото +25%');
     } else if (bonusId === 'forge') {
       this.map.rebuildEagleWalls(true, [p], this.getBaseUpgradeLevel('walls'));
-      this.ui.addLog('🔨 Кузня похода: стены крепче, цены −30%');
+      this.ui.addLog('🔨 Полевая кузница: стены крепче, цены −30%');
     } else if (bonusId === 'elite') {
       var eRoom = this.map.rooms[1] || this.map.rooms[0];
       var eSpot = eRoom && this._findFreeSpotInRoom(eRoom, 420);
@@ -1602,7 +1667,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var tStr = mins + ':' + (secs < 10 ? '0' : '') + secs;
     var ePct = this.eagleMaxHp > 0 ? Math.round((this.eagleHp / this.eagleMaxHp) * 100) : 0;
     var tag = info && info.victory ? '🏆 Победа' : ('Этаж ' + (info.floor || 1) + '/' + (IS.CAMPAIGN_FLOORS || 10));
-    return 'IRON SANCTUARY · ' + seed + ' | ' + clsDef.name + ' | ' + tag + ' | Счёт: ' + (info.dailyScore || 0) + ' | Время ' + tStr + ' | Орёл ' + ePct + '%' + (this.touchAim ? ' | Автоприцел' : '');
+    return 'TANKONAUT · ' + seed + ' | ' + clsDef.name + ' | ' + tag + ' | Счёт: ' + (info.dailyScore || 0) + ' | Время ' + tStr + ' | Орёл ' + ePct + '%' + (this.touchAim ? ' | Автоприцел' : '');
   };
 
   // The day a Daily Run belongs to: it may end after midnight
@@ -1812,7 +1877,8 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // What to do now. The line at the top, the arrow, the mark on the field and the minimap all read it.
   // step: 0 task of the floor, 1 boss, 2 portal. targets: every place of the step, target: the nearest.
-  // top: how high above the target its mark hangs. done of total: dots, share: a bar.
+  // lights: what stands in golden light when it is not the targets. top: how high above the target its mark hangs.
+  // done of total: dots, share: a bar.
   Game.prototype.getFloorGoal = function () {
     var p = this.player, eagle = this.map.getEagleWorldPos();
     var out = { step: 0, text: '', note: 'Дальше: босс и портал', targets: [], target: null, top: 46, done: 0, total: 0, share: null };
@@ -1837,6 +1903,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         if (this.siegePrepTimer > 0) out.note = 'Скоро волна' + (IS.Lessons.open(this, 'build') ? '. Стройка: B' : '');
       } else if (this.floorMode === 'escort') {
         out.targets = [eagle];
+        out.lights = [eagle, this.map.getPortalWorldPos()]; // who is driven and where to
         out.share = this.escortProgress;
         if (U.dist(p.x, p.y, eagle.x, eagle.y) >= 240) out.note = 'Вернитесь к Орлу, без вас он стоит';
         else if (this._enemyWithin(eagle.x, eagle.y, 62)) out.note = 'Враг не даёт Орлу проехать';
@@ -1942,7 +2009,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.ui.syncWindowState();
     this.rafId = requestAnimationFrame(this._loop.bind(this));
     try {
-      if (!modalOpen) {
+      if (!modalOpen && this._stepFloorStart(rawDt)) {
+        this._simAccum = 0;
+        this.ui.updateHud();
+        this.renderer.render(this);
+      } else if (!modalOpen) {
         // Fixed 1/60s physics & combat timestep (consistent DPS & zero bullet tunneling on low FPS!)
         var FIXED_DT = 1 / 60;
         this._simAccum += rawDt;
@@ -1980,7 +2051,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         IS.Sound.setMusicState(mood, modalOpen);
       }
     } catch (err) {
-      console.error('Iron Sanctuary frame error:', err);
+      console.error('Tankonaut frame error:', err);
     }
   };
 
@@ -2015,6 +2086,88 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.hitStop = this.slowMo = this.stopWait = this.shake = 0;
     this.killRow = this.killRowTimer = 0;
     this.slowQueue = [];
+    this.goalViewDue = false;
+    this.goalView = null;
+    this.startHold = false;
+  };
+
+  // ---- The start of a floor (specs/living-floors/, scenario 1) ----
+  // A new member of the crew, then the goal, then the fight waits for the first move. Nothing is counted
+  // meanwhile. True while the fight stands.
+  Game.prototype.floorWaits = function () {
+    return this.startHold && IS.FLOOR_START.waits;
+  };
+
+  Game.prototype._stepFloorStart = function (dt) {
+    var waits = this.floorWaits(), stands = waits && this.ui.crewCardOpen;
+    if (waits && !this.goalView) this._cameraHome(); // the screen may have been turned meanwhile
+    stands = stands || this._stepGoalView(dt);
+    if (!stands && waits) {
+      var move = this._moveInput();
+      if (move.x || move.y) this.startHold = false;
+      else stands = true;
+    }
+    if (stands) this.waitClock = (this.waitClock || 0) + dt; // torches and lights live on
+    return stands;
+  };
+
+  // An input ends the view to the goal; the next one, if it is one of the fight, starts the fight.
+  // Skills, repair and orders do nothing while the floor waits, so the first one is not wasted
+  Game.prototype._answerFloorStart = function (fights) {
+    if (!this.running || this.ui.isModalOpen() || (this.floorWaits() && this.ui.crewCardOpen)) return;
+    if (this.goalView || this.goalViewDue) this.endGoalView();
+    else if (fights) this.startHold = false;
+  };
+
+  // The camera goes to the nearest target and comes back. Nothing of the fight is counted meanwhile.
+  // True while it lasts.
+  Game.prototype._stepGoalView = function (dt) {
+    var V = IS.GOAL_VIEW, v = this.goalView;
+    if (this.goalViewDue) {
+      this.goalViewDue = false;
+      var at = this._goalViewPoint();
+      if (!at) return false;
+      v = this.goalView = { t: 0, x1: at.x, y1: at.y };
+    }
+    if (!v) return false;
+    v.t += dt;
+    if (v.t >= V.wait + V.go + V.stay + V.back) {
+      this.endGoalView();
+      return false;
+    }
+    var k = v.t < V.wait + V.go + V.stay ? U.clamp((v.t - V.wait) / V.go, 0, 1) : 1 - (v.t - V.wait - V.go - V.stay) / V.back;
+    k = k * k * (3 - 2 * k);
+    this._cameraHome();
+    this.camX += (v.x1 - this.camX) * k;
+    this.camY += (v.y1 - this.camY) * k;
+    return true;
+  };
+
+  // Any key, click or touch: back to the tank at once
+  Game.prototype.endGoalView = function () {
+    var v = this.goalView;
+    this.goalViewDue = false;
+    this.goalView = null;
+    if (v) this._cameraHome();
+  };
+
+  Game.prototype._cameraHome = function () {
+    var cam = this._clampCamera(this.player.x - this.viewW / 2, this.player.y - this.viewH / 2);
+    this.camX = cam.x;
+    this.camY = cam.y;
+  };
+
+  // Where the camera stands to see the target, or null when it is on the screen already.
+  // The way of the Eagle is known by its end, so the escort shows the portal.
+  Game.prototype._goalViewPoint = function () {
+    var at = this.floorMode === 'escort' ? this.map.getPortalWorldPos() : this.getFloorGoal().target;
+    if (!at) return null;
+    var sx = at.x - this.camX, sy = at.y - this.camY;
+    if (sx > 90 && sx < this.viewW - 90 && sy > 90 && sy < this.viewH - 150) return null;
+    // Below the card with the task, even when it is at the northern edge of the map
+    var y = at.y - this.viewH * 0.64, cam = this._clampCamera(at.x - this.viewW / 2, y);
+    cam.y = Math.min(cam.y, y);
+    return cam;
   };
 
   function calmScreen() {
@@ -2088,6 +2241,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     this._updateTrophies(dt);
     this._separateTanks(dt);
     this._updateProjectiles(dt);
+    this._updateDrills(dt);
+    this._updatePins(dt);
+    this._updateFires(dt);
+    if (this.player.beam && (this.player.beam.life -= dt) <= 0) this.player.beam = null;
     this._updateMortars(dt);
     this._updateMines(dt);
     this._updateLootDrops(dt);
@@ -2104,24 +2261,23 @@ window.IronSanctuary = window.IronSanctuary || {};
     // Smooth camera follow with bottom HUD padding (+135px so Eagle is never obscured!) & wide-screen centering
     var targetCamX = this.player.x - this.viewW / 2 + (this.mouse.x - this.viewW / 2) * 0.12;
     var targetCamY = this.player.y - this.viewH / 2 + (this.mouse.y - this.viewH / 2) * 0.12;
-    var padBottom = 135;
-    if (this.viewW >= this.map.width) {
-      targetCamX = -(this.viewW - this.map.width) / 2;
-    } else {
-      targetCamX = U.clamp(targetCamX, 0, this.map.width - this.viewW);
-    }
-    if (this.viewH >= this.map.height + padBottom) {
-      targetCamY = -(this.viewH - this.map.height) / 2;
-    } else {
-      targetCamY = U.clamp(targetCamY, 0, this.map.height + padBottom - this.viewH);
-    }
-    this.camX += (targetCamX - this.camX) * Math.min(1, dt * 8);
-    this.camY += (targetCamY - this.camY) * Math.min(1, dt * 8);
+    var cam = this._clampCamera(targetCamX, targetCamY);
+    this.camX += (cam.x - this.camX) * Math.min(1, dt * 8);
+    this.camY += (cam.y - this.camY) * Math.min(1, dt * 8);
 
     this.mouse.worldX = this.mouse.x + this.camX;
     this.mouse.worldY = this.mouse.y + this.camY;
 
     this.ui.updateHud();
+  };
+
+  // The camera does not leave the map; a map smaller than the screen stands in the middle
+  Game.prototype._clampCamera = function (x, y) {
+    var padBottom = 135, m = this.map;
+    return {
+      x: this.viewW >= m.width ? -(this.viewW - m.width) / 2 : U.clamp(x, 0, m.width - this.viewW),
+      y: this.viewH >= m.height + padBottom ? -(this.viewH - m.height) / 2 : U.clamp(y, 0, m.height + padBottom - this.viewH)
+    };
   };
 
   // ==================== PLAYER ====================
@@ -2222,6 +2378,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         }
       }
       if (p.dashTimer <= 0 && p.hasTrophy('saw') && p.hasTrophy('sapper')) this._dropRamMine();
+      if (p.dashTimer <= 0 && p.classId === 'paladin') this._raiseCover();
     } else {
       var go = this._moveInput(), ix = go.x, iy = go.y;
 
@@ -2390,11 +2547,13 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
 
     p.stillTime = p.isMoving ? 0 : p.stillTime + dt;
+    this._updateWay(dt);
 
     // Primary cannon fire (paused while placing fortifications in Build Mode)
-    if (!this.buildMode && (this.autoFire || this.mouse.down || (IS.Touch.on && IS.Touch.byHand)) && p.fireTimer <= 0 && p.dashTimer <= 0) {
+    if (!this.buildMode && (this.autoFire || this.mouse.down || (IS.Touch.on && IS.Touch.byHand)) && p.dashTimer <= 0) {
       if (IS.Touch.on && IS.Touch.target) this.touchAim = true;
-      this._firePlayerPrimary();
+      if (p.fireTimer <= 0) this._firePlayerPrimary();
+      if (p.classId === 'cryo_sniper' && p.charge >= 1) this._fireCharged();
     }
 
     // Open Rift Portal Choice modal when driving onto open Hellgate Portal (after 2.2s boss loot grace!)
@@ -2458,6 +2617,151 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
   };
 
+  // ==================== WHAT EACH TANK DOES IN ITS OWN WAY (IS.WAYS) ====================
+  // What the cannon deals in a second, with the bites of a drill and with shells that hit more than once
+  Game.prototype._gunStrength = function () {
+    var s = this.player.stats, way = IS.GUN_WAYS[s.cannonStyle];
+    return s.finalDmg * (s.projCount || 1) * s.finalRof * (1 + (s.drill || 0) * IS.DRILL.bite) * (way ? way.hits : 1);
+  };
+
+  Game.prototype._updateWay = function (dt) {
+    var p = this.player, rule = IS.WAYS[p.classId];
+    if (p.cover) {
+      var ep = this.map.getEagleWorldPos();
+      p.cover.left -= dt;
+      p.cover.near = U.dist(p.x, p.y, ep.x, ep.y) < IS.WAYS.paladin.reach;
+      if (p.cover.left <= 0 || p.cover.hp <= 0) p.cover = null;
+    }
+    if (p.classId === 'techno') this._updateSuite(dt);
+    if (p.classId !== 'cryo_sniper') return;
+    var was = p.charge || 0;
+    p.charge = p.isMoving ? 0 : Math.min(1, was + dt / rule.time);
+    if (p.charge > 0.4 && this._findNearestEnemy(p.x, p.y, 600)) this.wayWorked = true;
+    if (p.charge >= 1 && was < 1) IS.Sound.playCharged();
+  };
+
+  Game.prototype._raiseCover = function () {
+    var p = this.player, rule = IS.WAYS.paladin;
+    var ep = this.map.getEagleWorldPos();
+    p.cover = {
+      left: rule.time, time: rule.time, hp: Math.round(p.stats.maxHp * rule.share), eagleHp: Math.round(this.eagleMaxHp * rule.eagle),
+      near: U.dist(p.x, p.y, ep.x, ep.y) < rule.reach
+    };
+    this.wayWorked = true;
+  };
+
+  // The enemy burns with a new fire, or with the one that jumped over. The same fire never lights
+  // one enemy twice, so a crowd does not burn for ever.
+  Game.prototype._light = function (en, fireId) {
+    if (this.player.classId !== 'pyro') return;
+    if (!fireId) this.fireSeq = (this.fireSeq || 0) + 1;
+    en.fireId = fireId || this.fireSeq;
+  };
+
+  // Fire jumps to those who stand close, not through walls
+  Game.prototype._spreadFire = function (en, dt) {
+    var rule = IS.WAYS.pyro;
+    en.fireAge = (en.fireAge || 0) + dt;
+    if (en.fireAge < rule.every) return;
+    en.fireAge = 0;
+    for (var i = 0; i < this.enemies.length; i++) {
+      var o = this.enemies[i];
+      if (o === en || o.hp <= 0 || (o.fireId || 0) >= en.fireId) continue;
+      if (U.dist(o.x, o.y, en.x, en.y) > rule.reach + o.radius + en.radius || !this.map.hasLineOfSight(en.x, en.y, o.x, o.y)) continue;
+      if (o.burnTimer <= 0) {
+        this.fireJumps.push({ x1: en.x, y1: en.y, x2: o.x, y2: o.y, life: 0.3, maxLife: 0.3 });
+        this.spawnParticles(o.x, o.y, '#ff8533', 6, 90);
+        o.fireAge = 0;
+        this.wayWorked = true;
+      }
+      o.burnTimer = Math.max(o.burnTimer, rule.time);
+      o.burnDps = Math.max(o.burnDps, Math.round(en.burnDps * rule.fade));
+      this._light(o, en.fireId);
+    }
+  };
+
+  // The turret on tracks goes the way the tank went, so it never gets stuck and never blocks anybody
+  Game.prototype._updateSuite = function (dt) {
+    var p = this.player, rule = IS.WAYS.techno, s = p.stats, trail = this.suiteTrail, self = this;
+    if (p.dead) return;
+    var t = this.turrets.find(function (q) { return q.suite; });
+    var maxHp = Math.round(rule.hp + s.maxHp * rule.hpShare);
+    if (!t) {
+      if (this.suiteTimer > 0 && (this.suiteTimer -= dt) > 0) return;
+      t = new IS.SentryTurret(p.x, p.y, 1, 1);
+      // Beside the tank, where there is room
+      [Math.PI, 2.4, -2.4, Math.PI / 2, -Math.PI / 2, 0].some(function (side) {
+        var x = p.x + Math.cos(p.hullAngle + side) * rule.gap, y = p.y + Math.sin(p.hullAngle + side) * rule.gap;
+        if (self._collidesMap(x, y, 14, false, false, false)) return false;
+        t.x = x;
+        t.y = y;
+        return true;
+      });
+      Object.assign(t, { suite: true, radius: 11, dug: 0, hull: p.hullAngle, angle: p.turretAngle, hp: maxHp, maxHp: maxHp });
+      this.turrets.push(t);
+      trail.length = 0;
+      this.spawnParticles(t.x, t.y, '#b69cff', 12, 90);
+    }
+    if (t.maxHp !== maxHp) {
+      t.hp = Math.max(1, Math.round(t.hp * maxHp / t.maxHp));
+      t.maxHp = maxHp;
+    }
+    t.damage = Math.max(1, Math.round(this._gunStrength() * rule.damage * rule.dug * (1 + (s.turretDmgBonus || 0))));
+
+    var last = trail[trail.length - 1];
+    if (!last || U.dist(last.x, last.y, p.x, p.y) >= 8) trail.push({ x: p.x, y: p.y });
+    var way = U.dist(t.x, t.y, trail[0].x, trail[0].y) + (trail.length - 1) * 8, going = way > rule.gap;
+    var step = Math.max(s.moveSpeed * 1.15, way * 1.6) * dt;
+    while (going && step > 0 && trail.length) {
+      var to = trail[0], d = U.dist(t.x, t.y, to.x, to.y);
+      // A wall was put on the way, or a loaded game stands behind one: it appears beside the tank
+      if (this.map.isSolidForTank(Math.floor(to.x / TS), Math.floor(to.y / TS)) || (d > 40 && !this.map.hasLineOfSight(t.x, t.y, to.x, to.y))) {
+        t.x = p.x;
+        t.y = p.y;
+        trail.length = 0;
+        break;
+      }
+      if (d > 1) t.hull = U.lerpAngle(t.hull, Math.atan2(to.y - t.y, to.x - t.x), Math.min(1, dt * 10));
+      if (d <= step) {
+        t.x = to.x;
+        t.y = to.y;
+        trail.shift();
+      } else {
+        t.x += (to.x - t.x) / d * step;
+        t.y += (to.y - t.y) / d * step;
+      }
+      step -= d;
+    }
+    var was = t.dug;
+    t.dug = U.clamp(t.dug + (!going && p.stillTime > 0.3 ? dt / rule.settle : -dt / 0.15), 0, 1);
+    if (t.dug >= 1 && was < 1) this.spawnParticles(t.x, t.y, '#b8a894', 8, 70);
+    if (this._findNearestEnemy(t.x, t.y, t.range)) this.wayWorked = true;
+  };
+
+  // The charged shot of the sniper: through everybody on its line, up to a wall. It breaks no walls.
+  // It waits in the barrel until somebody is on the line, so it is never shot into nothing.
+  Game.prototype._fireCharged = function () {
+    var p = this.player, a = p.turretAngle, cos = Math.cos(a), sin = Math.sin(a), reach = 0;
+    var x = p.x + cos * 20, y = p.y + sin * 20, mult = ((this.activeRift && this.activeRift.mods) || {}).playerDmgMult || 1;
+    while (reach < 1000 && !this.map.isSolidForBullet(Math.floor((x + cos * reach) / TS), Math.floor((y + sin * reach) / TS))) reach += 12;
+    var onLine = this.enemies.concat(this.altars).some(function (e) {
+      var along = (e.x - x) * cos + (e.y - y) * sin;
+      return e.hp > 0 && along > -10 && along < reach && Math.abs((e.y - y) * cos - (e.x - x) * sin) < e.radius + 5;
+    });
+    if (!onLine) return;
+    p.charge = 0;
+    this.beamFlashes.push({ x1: x, y1: y, x2: x + cos * reach, y2: y + sin * reach, life: 0.32, maxLife: 0.32, color: '#8ef6ff', width: 9 });
+    this.projectiles.push(new IS.Projectile({
+      x: x, y: y, vx: cos * 1500, vy: sin * 1500, radius: 7, fromPlayer: true, owner: p,
+      damage: this._gunStrength() * IS.WAYS.cryo_sniper.power * mult,
+      pierce: 999, chill: true, procCoeff: 0.5, style: 'frost', life: 0.7, color: '#8ef6ff'
+    }));
+    this.projectiles[this.projectiles.length - 1].charged = true;
+    p.recoil = 11;
+    this.spawnShockRing(x, y, 34, '#8ef6ff');
+    IS.Sound.playShot('rail');
+  };
+
   Game.prototype._firePlayerPrimary = function () {
     var p = this.player;
     var s = p.stats;
@@ -2466,7 +2770,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (p.hasTrophy('flywheel')) rofBoost *= 1 + Math.min(0.3, p.flywheel * 0.02);
     var shotInterval = 1 / Math.max(0.5, s.finalRof * rofBoost);
     p.fireTimer = Math.max(0.016, p.fireTimer + shotInterval);
-    p.recoil = s.cannonStyle === 'gatling' ? 2.5 : 6;
+    p.recoil = s.cannonStyle === 'beam' ? 1 : s.rapid ? 2.5 : 6;
     p.muzzleFlash = 0.06;
 
     var count = s.projCount || 1;
@@ -2477,13 +2781,15 @@ window.IronSanctuary = window.IronSanctuary || {};
     var color = '#ffcf5c';
     if (s.cannonStyle === 'lightning') color = '#75dcff';
     else if (s.cannonStyle === 'plasma') color = '#b07cff';
-    else if (s.cannonStyle === 'frost') color = '#7af5ff';
+    else if (s.cannonStyle === 'frost' || s.cannonStyle === 'drill') color = '#7af5ff';
     else if (s.cannonStyle === 'acid') color = '#8eff47';
     else if (s.cannonStyle === 'shotgun') color = '#ffb84d';
     else if (s.cannonStyle === 'gatling') color = '#ffe875';
     else if (s.cannonStyle === 'flame') color = '#ff6b2b';
     else if (s.cannonStyle === 'rail') color = '#a3e4ff';
     else if (s.cannonStyle === 'heavy') color = '#ff9c3b';
+    var way = IS.GUN_WAYS[s.cannonStyle] || null;
+    if (way) color = way.color;
 
     var rm = (this.activeRift && this.activeRift.mods) || {};
     var pDmgMult = rm.playerDmgMult || 1.0;
@@ -2552,6 +2858,11 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // One shot does not break a whole brick, the talent does
     var volley = (p.talents || {}).wallbreaker ? null : {};
+    if (style === 'beam') {
+      p.beam = { life: 0.2, rays: [], heat: p.beam ? p.beam.heat : 0, on: p.beam ? p.beam.on : 0 };
+      // Warmed by what the barrel looks at, however many beams there are
+      this._warmBeam(p.beam, this._castBeam(muzzleX, muzzleY, p.turretAngle, way.reach).en, shotInterval);
+    }
     for (var i = 0; i < fireCount; i++) {
       var lane = i - (fireCount - 1) / 2;
       var offAngle = fireCount === 1 ? 0 : (isFan ? (lane / (fireCount - 1)) * fireSpread * 2 : lane * 0.006);
@@ -2572,9 +2883,26 @@ window.IronSanctuary = window.IronSanctuary || {};
       var sx = muzzleX + perpX * latOff;
       var sy = muzzleY + perpY * latOff;
       var pSpd = style === 'flame' ? s.projSpeed * U.rand(0.92, 1.16) : s.projSpeed;
-      var pRad = (style === 'heavy' ? 7.8 : (style === 'flame' ? 6.5 : (style === 'gatling' || style === 'shotgun' ? 3.8 : 4.8))) + (s.projSizeBonus || 0);
+      var pRad = (style === 'heavy' || style === 'drill' ? 7.8 : (style === 'flame' ? 6.5 : (style === 'gatling' || style === 'shotgun' ? 3.8 : 4.8))) + (s.projSizeBonus || 0);
+      if (way) pRad = way.radius + (s.projSizeBonus || 0);
+      var life = style === 'flame' ? 0.56 : (style === 'shotgun' ? 0.95 : (style === 'gatling' ? 1.35 : 2.1)), lob = null;
+      if (way) life = way.life;
+      var aim = U.dist(p.x, p.y, this.mouse.worldX, this.mouse.worldY);
+      if (style === 'mortar') {
+        var far = U.clamp(aim, way.near, way.far), side = lane * 48;
+        lob = { x0: sx, y0: sy, x: p.x + Math.cos(p.turretAngle) * far + perpX * side, y: p.y + Math.sin(p.turretAngle) * far + perpY * side };
+        life = 0.28 + far / 650;
+      } else if (style === 'beam') {
+        var ray = this._castBeam(sx, sy, ang, way.reach);
+        dmg *= way.cold + way.heat * p.beam.heat;
+        p.beam.rays.push({ lat: latOff, off: offAngle, len: ray.len, hit: ray.hit });
+        if (!ray.hit) continue;
+        // The shell of a beam is born at its end, so it hits as any other
+        sx += Math.cos(ang) * ray.len;
+        sy += Math.sin(ang) * ray.len;
+      }
 
-      var baseProc = (IS.WEAPON_PROC_COEFF && IS.WEAPON_PROC_COEFF[style]) || 0.8;
+      var baseProc = IS.WEAPON_PROC_COEFF[s.rapid ? 'gatling' : style] || 0.8;
       var procCoeff = +(baseProc / Math.max(1, fireCount * 0.65)).toFixed(3);
 
       this.projectiles.push(new IS.Projectile({
@@ -2591,12 +2919,13 @@ window.IronSanctuary = window.IronSanctuary || {};
         volley: volley,
         canBreakSteel: !!(isCrit && s.critBreaksSteel),
         splash: s.splash,
-        pierce: style === 'flame' ? Math.max(s.pierce, 4) : s.pierce,
+        pierce: style === 'disc' || style === 'ball' ? 99 : style === 'flame' ? Math.max(s.pierce, 4) : s.pierce,
         ricochet: (s.ricochet || 0) + extraRico,
         burn: s.burn,
         chill: s.chill,
         critFreeze: s.critFreeze,
         acid: s.acid,
+        drill: s.drill,
         knockback: s.knockback,
         procCoeff: procCoeff,
         chainLightning: s.chainLightning,
@@ -2604,7 +2933,10 @@ window.IronSanctuary = window.IronSanctuary || {};
         isMythic: isMythicGun,
         drag: style === 'flame' ? 2.2 : 0,
         growRate: style === 'flame' ? 24 : 0,
-        life: style === 'flame' ? 0.56 : (style === 'shotgun' ? 0.95 : (style === 'gatling' ? 1.35 : 2.1)),
+        life: life,
+        way: way,
+        lob: lob,
+        reach: style === 'shard' ? Math.max(90, aim) : 0,
         color: color
       }));
     }
@@ -2633,11 +2965,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.spawnParticles(muzzleX, muzzleY, '#d175ff', 8, 120);
     }
 
-    IS.Sound.playShot(s.cannonStyle);
-    this.spawnParticles(muzzleX, muzzleY, color, s.cannonStyle === 'gatling' ? 2 : 5, 95);
+    if (style !== 'beam' || p.setShotCounter % 3 === 0) IS.Sound.playShot(s.rapid ? 'gatling' : s.cannonStyle);
+    if (style !== 'beam') this.spawnParticles(muzzleX, muzzleY, color, s.cannonStyle === 'gatling' ? 2 : 5, 95);
 
     // Eject spinning brass shell casing sideways from turret!
-    if (s.cannonStyle !== 'lightning' && s.cannonStyle !== 'plasma' && s.cannonStyle !== 'frost' && s.cannonStyle !== 'flame') {
+    if (s.cannonStyle !== 'lightning' && s.cannonStyle !== 'plasma' && s.cannonStyle !== 'frost' && s.cannonStyle !== 'flame' && !way) {
       var ejectAng = p.turretAngle + Math.PI / 2 + U.rand(-0.35, 0.35);
       var spd = U.rand(55, 105);
       this.casings.push({
@@ -2725,7 +3057,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype.castLoadoutSlot = function (slotIdx) {
     var p = this.player;
-    if (!p || !IS.Lessons.open(this, 'skill' + (slotIdx + 1))) return;
+    if (!p || this.floorWaits() || !IS.Lessons.open(this, 'skill' + (slotIdx + 1))) return;
     if (!p.isSkillSlotUnlocked(slotIdx)) {
       var req = IS.ACTIVE_SLOTS[slotIdx] ? IS.ACTIVE_SLOTS[slotIdx].unlockLevel : 2;
       this.addFloatingText(p.x, p.y - 24, 'Слот с уровня ' + req, '#b8a894', 11);
@@ -2806,7 +3138,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var p = this.player;
     var sk = IS.SKILLS.dash;
     var rBonus = p.getSkillRank('dash') - 1;
-    if (!IS.Lessons.open(this, 'dash')) return;
+    if (this.floorWaits() || !IS.Lessons.open(this, 'dash')) return;
     if (p.cooldowns.dash > 0 || p.dashTimer > 0 || !this._spendSkillCost('dash')) return;
     IS.Lessons.used(this, 'dash');
     p.surge = p.hasTrophy('surge');
@@ -2938,10 +3270,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     var maxT = (p.stats.maxTurrets || 2) + (rBonus >= 3 ? 1 : 0);
     var tempCount = 0;
     for (var ti = 0; ti < this.turrets.length; ti++) {
-      if (!this.turrets[ti].permanent) tempCount++;
+      if (!this.turrets[ti].permanent && !this.turrets[ti].suite) tempCount++;
     }
     while (tempCount >= maxT) {
-      var idx = this.turrets.findIndex(function (t) { return !t.permanent; });
+      var idx = this.turrets.findIndex(function (t) { return !t.permanent && !t.suite; });
       if (idx === -1) break;
       this.turrets.splice(idx, 1);
       tempCount--;
@@ -3014,7 +3346,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype.castCrewOrder = function () {
     var p = this.player;
-    if (!p || p.dead) return false;
+    if (!p || p.dead || this.floorWaits()) return false;
     var cid = this.getActiveCrewOrderId();
     if (!cid) {
       if (this.ui && this.isCrewLessonOpen('commander')) this.ui.addLog('Приказы откроются на этаже 2');
@@ -3112,7 +3444,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype.placeFortification = function (wx, wy) {
     var bp = IS.BUILD_BLUEPRINTS.find(function (b) { return b.id === this.selectedBlueprint; }.bind(this));
-    if (!bp) return false;
+    if (!bp || this.floorWaits()) return false;
     var p = this.player;
     var price = this.blueprintCost(bp);
     if (p.gold < price) {
@@ -3176,12 +3508,13 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype._updateTurrets = function (dt) {
     for (var i = this.turrets.length - 1; i >= 0; i--) {
       var t = this.turrets[i];
-      if (!t.permanent) t.life -= dt;
+      if (!t.permanent && !t.suite) t.life -= dt;
       if (t.muzzleFlash > 0) t.muzzleFlash -= dt;
       if (t.hitFlash > 0) t.hitFlash = Math.max(0, t.hitFlash - dt);
       if (t.life <= 0 || t.hp <= 0) {
         this.spawnParticles(t.x, t.y, '#ffd85e', 10, 90);
         this.turrets.splice(i, 1);
+        if (t.suite) this.suiteTimer = IS.WAYS.techno.again;
         if (t.body && this.player.hasTrophy('powder')) this._powderBlast(t.x, t.y, 95, this.player.stats.finalDmg * 1.2);
         continue;
       }
@@ -3193,7 +3526,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         t.angle = U.lerpAngle(t.angle, ang, Math.min(1, dt * 12));
         t.fireTimer -= dt * ((this.player && this.player.stats.turretRofMult) || 1);
         if (t.fireTimer <= 0) {
-          t.fireTimer = t.body ? 0.5 : 0.34;
+          t.fireTimer = t.suite ? IS.WAYS.techno[t.dug >= 1 ? 'dug' : 'moving'] : t.body ? 0.5 : 0.34;
           t.muzzleFlash = 0.06;
           this.projectiles.push(new IS.Projectile({
             x: t.x + Math.cos(t.angle) * 14,
@@ -3206,7 +3539,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             damage: t.damage * (iceShells ? 0.8 : 1),
             chill: iceShells,
             brickPower: 1,
-            color: iceShells ? '#8ef8ff' : '#ffe066'
+            color: iceShells ? '#8ef8ff' : t.suite ? '#c3a6ff' : '#ffe066'
           }));
           IS.Sound.playShot('gatling');
         }
@@ -3311,6 +3644,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype.useFlask = function () {
     var p = this.player;
+    if (this.floorWaits()) return;
     var rm = (this.activeRift && this.activeRift.mods) || {};
     if (rm.bloodPact) {
       this.addFloatingText(p.x, p.y - 24, 'Чинят только убийства', '#ff5c77', 11);
@@ -3352,7 +3686,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // The same judgement everywhere: the arrow, the advice, what is put on by itself
   Game.prototype.compareToWorn = function (item) {
-    return IS.Loot.compareItems(item, this.player.equipment[item.slot], this.player.classId);
+    return IS.Loot.compareItems(item, this.player.equipment[item.slot]);
   };
 
   Game.prototype.tankNeedsRepair = function () {
@@ -4360,7 +4694,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   Game.prototype.triggerSiegeEarly = function () {
-    if (this.siegeTriggered || this.map.portalOpen || !IS.Lessons.open(this, 'early')) return;
+    if (this.floorWaits() || this.siegeTriggered || this.map.portalOpen || !IS.Lessons.open(this, 'early')) return;
     IS.Lessons.used(this, 'early');
     if (this.time > this.siegeConfirmUntil) {
       this.siegeConfirmUntil = this.time + 3.5;
@@ -4484,6 +4818,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           if (e.hp <= 0) continue;
         }
         if (e.burnTimer <= 0) e.burnDps = 0;
+        else if (e.fireId && p.classId === 'pyro') this._spreadFire(e, dt);
       }
 
       // Acid Corrosive DoT (+ Evolution 4: Plague Harvest heals player & Eagle on acid ticks!)
@@ -5521,6 +5856,256 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // ==================== PROJECTILES, MORTARS, MINES ====================
+  // An ice drill stuck in an enemy bites it a few times more and keeps it cold
+  Game.prototype._updateDrills = function (dt) {
+    for (var i = this.drills.length - 1; i >= 0; i--) {
+      var d = this.drills[i], en = d.en;
+      if (en.hp > 0 && (d.timer -= dt) <= 0) {
+        d.timer += IS.DRILL.gap;
+        d.left--;
+        en.slowTimer = Math.max(en.slowTimer, 1.2);
+        this.spawnParticles(en.x - Math.cos(d.angle) * en.radius, en.y - Math.sin(d.angle) * en.radius, '#c4fbff', 5, 120);
+        en.takeDamage(d.damage, false, this, false, d.angle + Math.PI);
+      }
+      if (en.hp <= 0 || d.left <= 0) this.drills.splice(i, 1);
+    }
+  };
+
+  // Everything a shell of the player does to the enemy it hits. Returns the damage
+  Game.prototype._strikeEnemy = function (pr, en) {
+    var p = this.player;
+    pr.hitIds[en.uid] = true;
+    var hitDmg = en.tier === 'boss' ? pr.damage * (p.stats.bossAltarDmgMult || 1) : pr.damage;
+    var hitFromAng = pr.lob ? undefined : Math.atan2(pr.y - en.y, pr.x - en.x); // a pot falls from above, over a shield
+    if (p.hasTrophy('sting') && !en.stung && en.hp >= en.maxHp) hitDmg *= 2;
+    en.stung = true;
+    en.takeDamage(hitDmg, pr.isCrit, this, false, hitFromAng);
+    if (en.hp <= 0) {
+      pr.kills = (pr.kills || 0) + 1;
+      IS.Contracts.note(this, 'shot', { style: pr.style, kills: pr.kills });
+    }
+    p.gainCrewXp(pr.isCrit ? 6 : 2, this, 'gunner');
+    this.spawnParticles(pr.x, pr.y, pr.color, 6, 100);
+
+    var pCoeff = pr.procCoeff !== undefined ? pr.procCoeff : 1.0;
+
+    // Lifesteal (scaled by weapon Proc Coefficient so Gatling & Heavy heal evenly per DPS!)
+    if (p.stats.lifesteal > 0 && !p.dead) {
+      var ls = hitDmg * (p.stats.lifesteal / 100) * Math.max(0.45, pCoeff);
+      p.hp = Math.min(p.stats.maxHp, p.hp + ls);
+    }
+    // Every cannon of the pyromancer sets on fire
+    if (p.classId === 'pyro' && en.hp > 0 && IS.isNativeWeapon('pyro', pr.style)) {
+      var fire = this._gunStrength() * IS.WAYS.pyro.fire * 0.45; // a tick comes every 0.45 s
+      en.burnTimer = Math.max(en.burnTimer, IS.WAYS.pyro.time);
+      en.burnDps = Math.max(en.burnDps, 1, Math.round(fire));
+      this._light(en);
+    }
+    // Burn (weapon burn OR Gunner's Inferno Crits!)
+    if ((pr.burn || (pr.isCrit && p.stats.critBurn)) && en.hp > 0) {
+      en.burnTimer = 3.2;
+      en.burnDps = Math.max(en.burnDps, Math.round(hitDmg * 0.25 * Math.max(0.55, pCoeff)));
+      this._light(en);
+      if (pr.isCrit && p.stats.critBurn) {
+        this.spawnShockRing(en.x, en.y, 38, '#ff6a24');
+        this.spawnParticles(en.x, en.y, '#ff8533', 10, 130);
+      }
+    }
+    // Abyss 2/4: Жатва Крови — crits apply Abyss Curse (+25% dmg taken for 4s!)
+    if (pr.isCrit && p.stats.abyssCurse && en.hp > 0) {
+      en.abyssCurseTimer = Math.max(en.abyssCurseTimer, 4.0);
+    }
+    // Frost Chill & Unique Ice Reaper Crit Freeze (gated by Proc Coefficient!)
+    if ((pr.chill || (pr.isCrit && p.hasTrophy('rime'))) && en.hp > 0) {
+      en.slowTimer = Math.max(en.slowTimer, 2.6);
+      if (pr.critFreeze && pr.isCrit && en.stunImmunity <= 0 && Math.random() < Math.min(1, pCoeff * 1.15)) {
+        en.stunTimer = Math.max(en.stunTimer, en.tier === 'boss' ? 0.55 : 1.7);
+        if (en.tier === 'boss') en.stunImmunity = 3.0;
+        this.addFloatingText(en.x, en.y - 20, 'Заморожен', '#8cf5ff', 12);
+      }
+    }
+    // Corrosive Acid DoT + 20% armor melt!
+    if (pr.acid && en.hp > 0) {
+      en.acidTimer = 4.0;
+      en.acidDps = Math.max(en.acidDps, Math.round(hitDmg * 0.22));
+    }
+    // Shotgun / Siege Thunderer knockback!
+    if (pr.knockback > 0 && en.hp > 0 && en.tier !== 'boss') {
+      // A ball throws aside, other shells push back
+      var push = pr.style === 'ball' ? Math.atan2(en.y - pr.y, en.x - pr.x) : pr.angle;
+      this._moveTank(en, Math.cos(push) * pr.knockback, Math.sin(push) * pr.knockback, false);
+    }
+    // Splash AoE (+ Elemental Reaction 2: FROST + EXPLOSION = SHATTER!)
+    if (pr.splash > 0) {
+      if (en.slowTimer > 0 || en.stunTimer > 0) {
+        this._triggerShatter(en, hitDmg);
+      }
+      this._doSplash(pr.x, pr.y, pr.splash, pr.damage * 0.6, true, en.uid);
+    }
+    // Chain Lightning (+ 0.16s Internal Cooldown + Proc Coefficient + ELECTROLYSIS!)
+    if (pr.chainLightning > 0 && this.time >= (this._chainProcIcd || 0) && Math.random() < Math.min(1, pCoeff * 1.25)) {
+      this._chainProcIcd = this.time + 0.16;
+      var extraJumps = en.acidTimer > 0 ? 3 : 0;
+      var elecMult = en.acidTimer > 0 ? 1.45 : 1.0;
+      if (extraJumps > 0) {
+        this.addFloatingText(en.x, en.y - 26, 'Электролиз', '#a3ff66', 14);
+        this.spawnShockRing(en.x, en.y, 64, '#9cff5c');
+      }
+      this._doChainLightning(en, pr.damage * 0.65 * elecMult, pr.chainLightning + extraJumps);
+    }
+    return hitDmg;
+  };
+
+  // ==================== CANNONS WITH THEIR OWN WAY (IS.GUN_WAYS) ====================
+  // What a beam meets first: a wall, an enemy, an altar or a thing that can be shot
+  Game.prototype._castBeam = function (x, y, ang, reach) {
+    var dx = Math.cos(ang), dy = Math.sin(ang), touches = function (o) { return U.dist(x, y, o.x, o.y) < o.radius + 3; };
+    for (var len = 0; len < reach; len += 8, x += dx * 8, y += dy * 8) {
+      if (this.map.isSolidForBullet(Math.floor((x + dx * 8) / TS), Math.floor((y + dy * 8) / TS))) return { len: len, hit: true, en: null };
+      var en = this.enemies.find(function (e) { return e.hp > 0 && touches(e); });
+      if (en) return { len: len, hit: true, en: en };
+      if (this.altars.some(touches) || this.props.some(function (o) { return o && (o.kind === 'barrel' || o.kind === 'tesla_pylon') && touches(o); })) return { len: len, hit: true, en: null };
+    }
+    return { len: reach, hit: false, en: null };
+  };
+
+  // The longer the beam stays on one enemy, the stronger it is
+  Game.prototype._warmBeam = function (beam, en, dt) {
+    var on = en ? en.uid : 0;
+    beam.heat = on && on === beam.on ? Math.min(1, beam.heat + dt / IS.GUN_WAYS.beam.warm) : 0;
+    beam.on = on;
+  };
+
+  // Flies on its own way. Returns true when the shell is gone
+  Game.prototype._guideShell = function (pr, dt) {
+    var w = pr.way, p = this.player, self = this;
+    if (pr.style === 'disc') {
+      if (!pr.returning && pr.age >= w.out) this._turnDisc(pr);
+      if (pr.returning) {
+        if (U.dist(pr.x, pr.y, p.x, p.y) < p.radius + 10) return true;
+        this._aimShell(pr, Math.atan2(p.y - pr.y, p.x - pr.x));
+      }
+    } else if (pr.style === 'rockets') {
+      var target = this._findNearestEnemy(pr.x, pr.y, w.sight);
+      if (target) this._aimShell(pr, pr.angle + U.clamp(U.angleDiff(pr.angle, Math.atan2(target.y - pr.y, target.x - pr.x)), -w.turn * dt, w.turn * dt));
+      if (Math.random() < 0.5) this.particles.push({ x: pr.x, y: pr.y, vx: U.rand(-14, 14), vy: U.rand(-14, 14), life: 0.3, maxLife: 0.3, size: 3.2, color: '#6b5a52' });
+    } else if (pr.style === 'orb') {
+      pr.pulse = (pr.pulse || 0) - dt;
+      if (pr.pulse > 0) return false;
+      pr.pulse = w.gap;
+      var near = this.enemies.filter(function (e) { return e.hp > 0 && U.dist(pr.x, pr.y, e.x, e.y) < w.reach + e.radius; })
+        .sort(function (a, b) { return U.dist(pr.x, pr.y, a.x, a.y) - U.dist(pr.x, pr.y, b.x, b.y); }).slice(0, w.most);
+      var full = pr.damage;
+      pr.damage = full * w.share;
+      near.forEach(function (e) {
+        self.lightningArcs.push({ x1: pr.x, y1: pr.y, x2: e.x, y2: e.y, life: 0.16, maxLife: 0.16 });
+        if (e.hp > 0) self._strikeEnemy(pr, e);
+      });
+      pr.damage = full;
+    } else if (pr.style === 'shard' && !pr.bit && pr.age * Math.hypot(pr.vx, pr.vy) >= pr.reach) {
+      this._burstShard(pr, null);
+      return true;
+    }
+    return false;
+  };
+
+  Game.prototype._aimShell = function (pr, angle) {
+    var speed = Math.hypot(pr.vx, pr.vy);
+    pr.angle = angle;
+    pr.vx = Math.cos(angle) * speed;
+    pr.vy = Math.sin(angle) * speed;
+  };
+
+  // On the way back a disc goes over walls and hits everybody once more
+  Game.prototype._turnDisc = function (pr) {
+    pr.returning = true;
+    pr.hitIds = {};
+    pr.altarHit = null;
+  };
+
+  // Pieces fly on in a fan behind the enemy that was hit
+  Game.prototype._burstShard = function (pr, en) {
+    var w = pr.way, x = en ? en.x : pr.x, y = en ? en.y : pr.y;
+    for (var i = 0; i < w.bits; i++) {
+      var a = pr.angle + (i / (w.bits - 1) * 2 - 1) * w.fan, speed = Math.hypot(pr.vx, pr.vy);
+      var bit = new IS.Projectile({
+        x: x, y: y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, radius: pr.radius * 0.62, fromPlayer: true, owner: pr.owner,
+        damage: pr.damage * w.share, isCrit: pr.isCrit, brickPower: pr.brickPower, volley: pr.volley, chill: pr.chill, burn: pr.burn, acid: pr.acid,
+        critFreeze: pr.critFreeze, procCoeff: pr.procCoeff * 0.4, style: 'shard', way: w, bit: true, isMythic: pr.isMythic, life: 0.42, color: pr.color
+      });
+      if (en) bit.hitIds[en.uid] = true;
+      this.projectiles.push(bit);
+    }
+    this.spawnParticles(x, y, '#c4fbff', 8, 140);
+  };
+
+  // A harpoon carries an enemy away. At a wall it is hurt again and held
+  Game.prototype._pin = function (pr, en, dmg) {
+    this.pins = this.pins.filter(function (q) { return q.en !== en; });
+    this.pins.push({ en: en, angle: pr.angle, left: pr.way.carry, held: 0, damage: dmg * pr.way.wall, size: pr.radius });
+  };
+
+  Game.prototype._updatePins = function (dt) {
+    var w = IS.GUN_WAYS.harpoon;
+    for (var i = this.pins.length - 1; i >= 0; i--) {
+      var q = this.pins[i], en = q.en;
+      if (en.hp > 0 && q.held > 0) q.held -= dt;
+      else if (en.hp > 0 && q.left > 0) {
+        q.left -= dt;
+        var x = en.x, y = en.y, step = w.speed * dt;
+        en.stunTimer = Math.max(en.stunTimer, 0.1);
+        this._moveTank(en, Math.cos(q.angle) * step, Math.sin(q.angle) * step, false);
+        if (U.dist(x, y, en.x, en.y) < step * 0.5) {
+          q.left = 0;
+          // Strong enemies are held for a shorter time and not again at once
+          var strong = en.tier === 'champion' || en.tier === 'unique';
+          q.held = strong ? (en.stunImmunity > 0 ? 0.05 : w.hold / 2) : w.hold;
+          if (strong && !(en.stunImmunity > 0)) en.stunImmunity = 3;
+          en.stunTimer = Math.max(en.stunTimer, q.held);
+          this.spawnShockRing(en.x, en.y, 40, '#8fe9ff');
+          this.spawnParticles(en.x, en.y, '#c4fbff', 10, 150);
+          IS.Sound.playSteelHit();
+          en.takeDamage(q.damage, false, this, true);
+        }
+      }
+      if (en.hp <= 0 || (q.held <= 0 && q.left <= 0)) this.pins.splice(i, 1);
+    }
+  };
+
+  // A fire pot falls: a hit from above, then the place burns
+  Game.prototype._landPot = function (pr) {
+    pr.x = pr.lob.x;
+    pr.y = pr.lob.y;
+    this.map.damageTile(Math.floor(pr.x / TS), Math.floor(pr.y / TS), pr.brickPower, false, pr.volley);
+    var en = this._findNearestEnemy(pr.x, pr.y, pr.splash + 14);
+    if (en) this._strikeEnemy(pr, en);
+    else this._doSplash(pr.x, pr.y, pr.splash, pr.damage * 0.6, true, null);
+    this.spawnBlast(pr.x, pr.y, pr.splash, 'fire');
+    this.props.forEach(function (o) { // the pot flies over a pylon, so it is switched on by the blast
+      if (o.kind === 'tesla_pylon' && U.dist(pr.x, pr.y, o.x, o.y) <= pr.splash + o.radius) this._triggerTeslaPylon(o);
+    }, this);
+    IS.Sound.playExplosion(false);
+    this.fires.push({ x: pr.x, y: pr.y, radius: pr.splash * 0.85, life: pr.way.fire, maxLife: pr.way.fire, dps: Math.max(1, Math.round(pr.damage * pr.way.burn)) });
+    if (this.fires.length > 14) this.fires.shift();
+  };
+
+  Game.prototype._updateFires = function (dt) {
+    for (var i = this.fires.length - 1; i >= 0; i--) {
+      var f = this.fires[i];
+      f.life -= dt;
+      this.enemies.forEach(function (e) {
+        if (U.dist(e.x, e.y, f.x, f.y) > f.radius + e.radius * 0.5) return;
+        e.burnTimer = Math.max(e.burnTimer, 0.6);
+        e.burnDps = Math.max(e.burnDps, f.dps);
+        if (!f.id) {
+          this._light(e);
+          f.id = e.fireId;
+        } else if (!(e.fireId >= f.id)) this._light(e, f.id);
+      }, this);
+      if (f.life <= 0) this.fires.splice(i, 1);
+    }
+  };
+
   Game.prototype._updateProjectiles = function (dt) {
     var p = this.player;
     var eaglePos = this.map.getEagleWorldPos();
@@ -5537,8 +6122,15 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (pr.growRate > 0) {
         pr.radius += pr.growRate * dt;
       }
-      if (pr.life <= 0) {
-        this.projectiles.splice(i, 1);
+      if (pr.life <= 0 || (pr.way && !pr.lob && this._guideShell(pr, dt))) {
+        this.projectiles.splice(this.projectiles.indexOf(pr), 1);
+        if (pr.lob) this._landPot(pr);
+        continue;
+      }
+      // A fire pot flies over everything
+      if (pr.lob) {
+        pr.x += (pr.lob.x - pr.lob.x0) / pr.maxLife * dt;
+        pr.y += (pr.lob.y - pr.lob.y0) / pr.maxLife * dt;
         continue;
       }
 
@@ -5559,8 +6151,30 @@ window.IronSanctuary = window.IronSanctuary || {};
       var row = Math.floor(ny / TS);
 
       // Wall hit (ghost projectiles from Abyss 4/4 phase right through walls!)
-      if (!pr.ghost && this.map.isSolidForBullet(col, row)) {
-        var tileRes = this.map.damageTile(col, row, pr.brickPower, pr.canBreakSteel, pr.volley);
+      if (!pr.ghost && !pr.returning && this.map.isSolidForBullet(col, row)) {
+        var tileRes = pr.charged ? { steel: true } : this.map.damageTile(col, row, pr.brickPower, pr.canBreakSteel, pr.volley);
+        // A disc turns back at a wall, a ball bounces off any wall and grows stronger
+        if (pr.way && (pr.style === 'disc' || (pr.style === 'ball' && (pr.bounced = (pr.bounced || 0) + 1) <= pr.way.bounces))) {
+          if (tileRes.steel) IS.Sound.playSteelHit(); else IS.Sound.playBrickHit(tileRes.destroyed);
+          this.spawnParticles(nx, ny, tileRes.steel ? '#c8d8f0' : '#b85037', 8, 120);
+          if (pr.style === 'disc') this._turnDisc(pr);
+          else {
+            var sideways = Math.floor(pr.x / TS) !== col, upright = Math.floor(pr.y / TS) !== row;
+            // Fired with the barrel in a wall: it goes back from the tank itself
+            if (!sideways && !upright) {
+              pr.x = p.x;
+              pr.y = p.y;
+            }
+            if (sideways || !upright) pr.vx = -pr.vx;
+            if (upright || !sideways) pr.vy = -pr.vy;
+            pr.angle = Math.atan2(pr.vy, pr.vx);
+            pr.damage *= pr.way.grow;
+            pr.hitIds = {};
+            pr.altarHit = null;
+            this.spawnShockRing(pr.x, pr.y, 24, pr.color);
+          }
+          continue;
+        }
         if (tileRes.steel) {
           IS.Sound.playSteelHit();
           this.spawnParticles(pr.x, pr.y, '#c8d8f0', 6, 110);
@@ -5612,7 +6226,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           }
         }
       }
-      if (propHit) {
+      if (propHit && !pr.charged) {
         this.projectiles.splice(i, 1);
         continue;
       }
@@ -5624,7 +6238,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         // Check Altars (Shield Altar reduces damage to OTHER altars by 55%!)
         for (var a = this.altars.length - 1; a >= 0; a--) {
           var al = this.altars[a];
-          if (U.dist(pr.x, pr.y, al.x, al.y) < al.radius + pr.radius) {
+          if (pr.altarHit !== al && U.dist(pr.x, pr.y, al.x, al.y) < al.radius + pr.radius) {
             var shieldAltarMult = (al.role !== 'shield' && this._hasAltarRole('shield')) ? 0.45 : 1.0;
             var altarDmg = Math.max(1, Math.round(pr.damage * (p.stats.bossAltarDmgMult || 1) * shieldAltarMult));
             al.hp -= altarDmg;
@@ -5635,7 +6249,8 @@ window.IronSanctuary = window.IronSanctuary || {};
             if (al.hp <= 0) {
               this._onAltarDestroyed(a);
             }
-            consumed = true;
+            pr.altarHit = al;
+            consumed = pr.style !== 'disc' && pr.style !== 'ball' && !pr.charged;
             break;
           }
         }
@@ -5649,7 +6264,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           if (eIdx >= this.enemies.length) eIdx = this.enemies.length - 1;
           if (eIdx < 0) break;
           var en = this.enemies[eIdx];
-          if (!en || en.hp <= 0 || pr.hitIds[en.uid]) continue;
+          if (!en || en.hp <= 0 || pr.hitIds[en.uid] || (pr.way && pr.style === 'orb')) continue; // a ball of lightning strikes around, see _guideShell
           if (U.dist(pr.x, pr.y, en.x, en.y) < en.radius + pr.radius) {
             if (en.trick === 'absorb' && en.trickOn === 'act') {
               en.swallowed++;
@@ -5658,76 +6273,18 @@ window.IronSanctuary = window.IronSanctuary || {};
               consumed = true;
               break;
             }
-            pr.hitIds[en.uid] = true;
-            var hitDmg = en.tier === 'boss' ? pr.damage * (p.stats.bossAltarDmgMult || 1) : pr.damage;
-            var hitFromAng = Math.atan2(pr.y - en.y, pr.x - en.x);
-            if (p.hasTrophy('sting') && !en.stung && en.hp >= en.maxHp) hitDmg *= 2;
-            en.stung = true;
-            en.takeDamage(hitDmg, pr.isCrit, this, false, hitFromAng);
-            if (en.hp <= 0) {
-              pr.kills = (pr.kills || 0) + 1;
-              IS.Contracts.note(this, 'shot', { style: pr.style, kills: pr.kills });
+            var hitDmg = this._strikeEnemy(pr, en);
+            if (pr.way && pr.style === 'shard' && !pr.bit) {
+              this._burstShard(pr, en);
+              consumed = true;
+              break;
             }
-            p.gainCrewXp(pr.isCrit ? 6 : 2, this, 'gunner');
-            this.spawnParticles(pr.x, pr.y, pr.color, 6, 100);
-
-            var pCoeff = pr.procCoeff !== undefined ? pr.procCoeff : 1.0;
-
-            // Lifesteal (scaled by weapon Proc Coefficient so Gatling & Heavy heal evenly per DPS!)
-            if (p.stats.lifesteal > 0 && !p.dead) {
-              var ls = hitDmg * (p.stats.lifesteal / 100) * Math.max(0.45, pCoeff);
-              p.hp = Math.min(p.stats.maxHp, p.hp + ls);
+            if (pr.way && pr.style === 'harpoon' && en.hp > 0 && en.tier !== 'boss') this._pin(pr, en, hitDmg);
+            if (pr.drill && en.hp > 0) {
+              this.drills.push({ en: en, damage: hitDmg * IS.DRILL.bite, left: pr.drill, timer: IS.DRILL.gap, angle: pr.angle, size: pr.radius });
+              consumed = true;
+              break;
             }
-            // Burn (weapon burn OR Gunner's Inferno Crits!)
-            if ((pr.burn || (pr.isCrit && p.stats.critBurn)) && en.hp > 0) {
-              en.burnTimer = 3.2;
-              en.burnDps = Math.max(en.burnDps, Math.round(hitDmg * 0.25 * Math.max(0.55, pCoeff)));
-              if (pr.isCrit && p.stats.critBurn) {
-                this.spawnShockRing(en.x, en.y, 38, '#ff6a24');
-                this.spawnParticles(en.x, en.y, '#ff8533', 10, 130);
-              }
-            }
-            // Abyss 2/4: Жатва Крови — crits apply Abyss Curse (+25% dmg taken for 4s!)
-            if (pr.isCrit && p.stats.abyssCurse && en.hp > 0) {
-              en.abyssCurseTimer = Math.max(en.abyssCurseTimer, 4.0);
-            }
-            // Frost Chill & Unique Ice Reaper Crit Freeze (gated by Proc Coefficient!)
-            if ((pr.chill || (pr.isCrit && p.hasTrophy('rime'))) && en.hp > 0) {
-              en.slowTimer = Math.max(en.slowTimer, 2.6);
-              if (pr.critFreeze && pr.isCrit && en.stunImmunity <= 0 && Math.random() < Math.min(1, pCoeff * 1.15)) {
-                en.stunTimer = Math.max(en.stunTimer, en.tier === 'boss' ? 0.55 : 1.7);
-                if (en.tier === 'boss') en.stunImmunity = 3.0;
-                this.addFloatingText(en.x, en.y - 20, 'Заморожен', '#8cf5ff', 12);
-              }
-            }
-            // Corrosive Acid DoT + 20% armor melt!
-            if (pr.acid && en.hp > 0) {
-              en.acidTimer = 4.0;
-              en.acidDps = Math.max(en.acidDps, Math.round(hitDmg * 0.22));
-            }
-            // Shotgun / Siege Thunderer knockback!
-            if (pr.knockback > 0 && en.hp > 0 && en.tier !== 'boss') {
-              this._moveTank(en, Math.cos(pr.angle) * pr.knockback, Math.sin(pr.angle) * pr.knockback, false);
-            }
-            // Splash AoE (+ Elemental Reaction 2: FROST + EXPLOSION = SHATTER!)
-            if (pr.splash > 0) {
-              if (en.slowTimer > 0 || en.stunTimer > 0) {
-                this._triggerShatter(en, hitDmg);
-              }
-              this._doSplash(pr.x, pr.y, pr.splash, pr.damage * 0.6, true, en.uid);
-            }
-            // Chain Lightning (+ 0.16s Internal Cooldown + Proc Coefficient + ELECTROLYSIS!)
-            if (pr.chainLightning > 0 && this.time >= (this._chainProcIcd || 0) && Math.random() < Math.min(1, pCoeff * 1.25)) {
-              this._chainProcIcd = this.time + 0.16;
-              var extraJumps = en.acidTimer > 0 ? 3 : 0;
-              var elecMult = en.acidTimer > 0 ? 1.45 : 1.0;
-              if (extraJumps > 0) {
-                this.addFloatingText(en.x, en.y - 26, 'Электролиз', '#a3ff66', 14);
-                this.spawnShockRing(en.x, en.y, 64, '#9cff5c');
-              }
-              this._doChainLightning(en, pr.damage * 0.65 * elecMult, pr.chainLightning + extraJumps);
-            }
-
             if (pr.pierceLeft > 0) {
               pr.pierceLeft--;
             } else {
@@ -6046,6 +6603,15 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (avail <= 0) return;
     dmg = Math.min(dmg, avail);
     this._eagleDmgWindow.push({ t: nowT, d: dmg, raid: !!fromRaid });
+
+    // The shield after a ram takes what would have reached him: the limits above stay
+    var cover = this.player && this.player.cover;
+    if (cover && cover.near && cover.eagleHp > 0) {
+      var held = Math.min(cover.eagleHp, dmg);
+      cover.eagleHp -= held;
+      dmg -= held;
+      if (dmg <= 0) return;
+    }
 
     this.eagleHp = Math.max(0, this.eagleHp - dmg);
     IS.Contracts.fact(this, 'eagleHit', true);
@@ -6803,6 +7369,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     for (i = this.lightningArcs.length - 1; i >= 0; i--) {
       this.lightningArcs[i].life -= dt;
       if (this.lightningArcs[i].life <= 0) this.lightningArcs.splice(i, 1);
+    }
+    for (i = this.fireJumps.length - 1; i >= 0; i--) {
+      this.fireJumps[i].life -= dt;
+      if (this.fireJumps[i].life <= 0) this.fireJumps.splice(i, 1);
     }
     for (i = this.beamFlashes.length - 1; i >= 0; i--) {
       this.beamFlashes[i].life -= dt;

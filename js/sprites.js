@@ -57,6 +57,18 @@ window.IronSanctuary = window.IronSanctuary || {};
     drop_reliquary: [26, 0.5, 0.5],
     eagle: [46, 0.5, 0.5],
     eagle_royal: [46, 0.5, 0.5],
+    elite_absorb: [24, 0.5, 0.5],
+    elite_berserker: [26, 0.5, 0.5],
+    elite_fast: [30, 0.7, 0.5],
+    elite_fiery: [25, 0.5, 0.5],
+    elite_harpoon: [36, 0.42, 0.5],
+    elite_miner: [27, 0.5, 0.5],
+    elite_multishot: [34, 0.3, 0.5],
+    elite_ring: [25, 0.5, 0.5],
+    elite_shielded: [24, 0.5, 0.5],
+    elite_sniper: [52, 0.2, 0.5],
+    elite_summoner: [26, 0.5, 0.5],
+    elite_vampiric: [25, 0.5, 0.5],
     foe_cryo_gun: [31, 0.319, 0.5],
     foe_cryo_hull: [42, 0.478, 0.494],
     foe_flamer_gun: [33, 0.262, 0.5],
@@ -97,6 +109,15 @@ window.IronSanctuary = window.IronSanctuary || {};
     fx_smoke: [60, 0.5, 0.5],
     fx_splash: [60, 0.5, 0.5],
     gun_acid: [41, 0.25, 0.5],
+    gun_drill: [48, 0.241, 0.5],
+    gun_disc: [42, 0.29, 0.5],
+    gun_ball: [40, 0.356, 0.5],
+    gun_rockets: [42, 0.259, 0.5],
+    gun_mortar: [41, 0.287, 0.5],
+    gun_beam: [47, 0.228, 0.5],
+    gun_orb: [40, 0.3, 0.5],
+    gun_shard: [48, 0.237, 0.5],
+    gun_harpoon: [50, 0.228, 0.5],
     gun_flame: [41, 0.25, 0.5],
     gun_frost: [48, 0.237, 0.5],
     gun_gatling: [41, 0.29, 0.5],
@@ -129,6 +150,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     relic_heart: [9, 0.5, 0.5],
     relic_seal: [9, 0.5, 0.5],
     shot_acid: [22, 0.5, 0.5],
+    shot_drill: [22, 0.5, 0.5],
+    shot_disc: [22, 0.5, 0.5],
+    shot_ball: [22, 0.5, 0.5],
+    shot_rockets: [22, 0.5, 0.5],
+    shot_mortar: [22, 0.5, 0.5],
+    shot_orb: [30, 0.5, 0.5],
+    shot_shard: [22, 0.5, 0.5],
+    shot_harpoon: [30, 0.5, 0.5],
     shot_enemy: [22, 0.5, 0.5],
     shot_flame: [22, 0.5, 0.5],
     shot_frost: [22, 0.5, 0.5],
@@ -140,6 +169,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     shot_shell: [22, 0.5, 0.5],
     shot_shotgun: [22, 0.5, 0.5],
     tile_bush: [38, 0.5, 0.5],
+    suite_base: [31, 0.485, 0.5],
+    suite_gun: [27, 0.345, 0.5],
+    suite_legs: [44, 0.5, 0.5],
     tile_grate: [38, 0.5, 0.5],
     tile_steel: [38, 0.5, 0.5],
     tile_steel_2: [38, 0.5, 0.5],
@@ -176,7 +208,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     return e;
   }
 
-  // Large pictures of the parts of the player's tank, for the window. They load when it first asks.
+  // Large pictures for the windows: the parts of the player's tank and the enemies of the bestiary.
+  // They load when a window first asks.
   var large = {};
   function loadLarge(name) {
     var e = large[name];
@@ -189,7 +222,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       e.wait.forEach(function (done) { done(); });
       e.wait = [];
     };
-    im.src = name.indexOf('relic_') === 0 ? 'assets/icons/item_' + name + '.png' : 'assets/tank/' + name + '.png';
+    im.src = name.indexOf('relic_') === 0 ? 'assets/icons/item_' + name + '.png' :
+      (/^(foe|boss|elite)_/.test(name) ? 'assets/foes/' : 'assets/tank/') + name + '.png';
     return e;
   }
 
@@ -288,6 +322,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     // Calls back every time one of the large pictures arrives
     whenLarge: function (names, done) {
       names.forEach(function (name) {
+        if (!MANIFEST[name]) return; // an enemy without a turret
         var e = loadLarge(name);
         if (!e.ready) e.wait.push(done);
       });
@@ -362,6 +397,13 @@ window.IronSanctuary = window.IronSanctuary || {};
       var m = MANIFEST[name], im = m && load(name).img;
       if (!im || !im.width) return 25;
       return m[0] * (im.width / Math.max(im.width, im.height)) * (1 - m[1]);
+    },
+
+    // Distance from the pivot to the left edge: where the tank ends
+    tail: function (name) {
+      var m = MANIFEST[name], im = m && load(name).img;
+      if (!im || !im.width) return 19;
+      return m[0] * (im.width / Math.max(im.width, im.height)) * m[1];
     },
 
     preload: function () {

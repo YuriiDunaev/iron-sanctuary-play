@@ -66,6 +66,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.on = on;
       this.release();
       if (on) IS.Touch.setOn(false);
+      if (on) this.game.ui.hideTooltip(); // what a mouse has left open names keys
       IS.Touch.target = null;
       if (!on) IS.PadMenu.leave();
       document.body.classList.toggle('pad', on);
@@ -177,6 +178,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           if (h.done) continue;
           if (b === X) g.equipNearestGroundItem();
           else if (b === Y) g.castCrewOrder();
+          else if (g.time < g.siegeConfirmUntil) g.triggerSiegeEarly(); // "press once more", says the message after the long one
         }
       }
     },

@@ -489,7 +489,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       card.setAttribute('data-class', c.id);
       card.setAttribute('aria-pressed', c.id === viewed ? 'true' : 'false');
       card.innerHTML = IS.Icons.classPortrait(c.id, 'class-portrait') +
-        '<span class="cc-name">' + c.short + (owned(c.id) ? '' : '<small>' + IS.Icons.img('ui_glory', 'xs') + c.cost + '</small>') + '</span>';
+        '<span class="cc-name">' + c.short + (owned(c.id) ? '' : '<small>' + IS.Icons.sign('ui_glory') + c.cost + '</small>') + '</span>';
       card.onclick = function () {
         IS.Sound.init();
         self.viewedClass = c.id;
@@ -578,7 +578,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   function dealPicture(c) {
     var r = c.reward;
     if (r.trophy) return IS.Icons.trophy(r.trophy, 'deal-pic');
-    if (r.kit) return '<img class="deal-pic gun" src="assets/sprites/gun_' + IS.KITS[r.kit].style + '.png" alt="" draggable="false">';
+    if (r.kit) return '<img class="deal-pic gun" src="assets/icons/item_gun_' + IS.KITS[r.kit].style + '.png" alt="" draggable="false">';
     return '<canvas class="deal-pic" width="400" height="400" data-paint="' + r.paint + '"></canvas>';
   }
 
@@ -1086,7 +1086,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var div = this.els.bannerContainer.lastChild;
     if (!div) return;
     div.style.setProperty('--card', color || '#ffd54f');
-    var url = IS.Sprites.url(sprite);
+    var url = IS.Sprites.url(sprite) || sprite; // a sprite of the field or the picture of an item
     if (url) {
       var im = document.createElement('img');
       im.alt = '';
@@ -1257,7 +1257,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         var btn = document.createElement('button');
         btn.className = 'bp-btn' + (g.selectedBlueprint === bp.id ? ' active' : '');
         btn.title = bp.desc;
-        btn.innerHTML = '<span>' + (idx + 1) + '</span> ' + IS.Icons.img(bp.art || 'ui_brick', 'xs') + '<span>' + bp.name + ' (' + g.blueprintCost(bp) + '●)</span>';
+        btn.innerHTML = '<span>' + (idx + 1) + '</span> ' + IS.Icons.sign(bp.art || 'ui_brick') + '<span>' + bp.name + ' (' + g.blueprintCost(bp) + '●)</span>';
         if (p.gold < g.blueprintCost(bp)) btn.style.opacity = '0.45';
         btn.onclick = function () { g.selectBlueprint(bp.id); };
         bar.appendChild(btn);
@@ -1539,7 +1539,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var card = document.createElement('button');
       card.className = 'pick-card trophy-card';
       card.innerHTML =
-        IS.Icons.trophy(t.id, 'pick-pic') +
+        IS.Icons.trophy(t.id, 'pick-pic on-black') +
         '<span class="pick-name">' + t.name + '</span>' +
         trophyTextHtml(t, g.player.trophies);
       card.onclick = function () { self.pickTrophyCard(i); };
@@ -1806,11 +1806,11 @@ window.IronSanctuary = window.IronSanctuary || {};
         if (evDef) buffsHtml += '<span class="buff-tag" style="border-color:#ffd85e;background:rgba(120,85,18,0.82);color:#fff2b2">' + IS.Icons.rich(evDef.name) + '</span>';
       }
     }
-    if (p.stats.bloodMagic) buffsHtml += '<span class="buff-tag" style="border-color:#ff4769;background:rgba(150,20,40,0.75)">' + IS.Icons.img('tal_vamp', 'xs') + 'Магия крови</span>';
-    if (p.invulnTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.img('slot_hull', 'xs') + 'Неуязвим ' + p.invulnTimer.toFixed(1) + ' с</span>';
-    if (g.freezeTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.img('wpn_frost', 'xs') + 'Заморозка ' + g.freezeTimer.toFixed(1) + ' с</span>';
-    if (p.shieldTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.img('slot_hull', 'xs') + 'Эгида ' + p.shieldTimer.toFixed(1) + ' с</span>';
-    if (p.overchargeTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.img('tal_chain', 'xs') + 'Перегрузка ' + p.overchargeTimer.toFixed(1) + ' с</span>';
+    if (p.stats.bloodMagic) buffsHtml += '<span class="buff-tag" style="border-color:#ff4769;background:rgba(150,20,40,0.75)">' + IS.Icons.sign('tal_vamp') + 'Магия крови</span>';
+    if (p.invulnTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.sign('slot_hull') + 'Неуязвим ' + p.invulnTimer.toFixed(1) + ' с</span>';
+    if (g.freezeTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.sign('wpn_frost') + 'Заморозка ' + g.freezeTimer.toFixed(1) + ' с</span>';
+    if (p.shieldTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.sign('slot_hull') + 'Эгида ' + p.shieldTimer.toFixed(1) + ' с</span>';
+    if (p.overchargeTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.sign('tal_chain') + 'Перегрузка ' + p.overchargeTimer.toFixed(1) + ' с</span>';
     this.els.buffBar.innerHTML = buffsHtml;
 
     var primaryKey = document.querySelector('.skill-slot[data-skill="primary"] .skill-key');
@@ -1990,7 +1990,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     function place(id, key, chosen, onclick) {
       return card('skill-place' + (chosen ? ' chosen' : ''), id,
-        (id ? IS.Icons.skill(id, 'tank-card-pic') : '<span class="tank-card-pic skill-hole"></span>') +
+        (id ? IS.Icons.skillPicture(id, 'tank-card-pic') : '<span class="tank-card-pic skill-hole"></span>') +
         '<span class="tank-card-body"><b>' + (id ? IS.SKILLS[id].name : 'Свободно') + '</b>' +
         (id ? '<span class="upg-pips">' + pipsHtml(p.getSkillRank(id), IS.SKILLS[id].maxRank) + '</span>' : '') + '</span><kbd>' + key + '</kbd>', onclick);
     }
@@ -2018,7 +2018,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (any) IS.CUSTOMIZABLE_SKILLS.forEach(function (id) {
       var worn = p.skillLoadout.indexOf(id) !== -1;
       var btn = card('skill-tile' + (pick === id ? ' chosen' : '') + (worn ? ' worn' : '') + (p.isSkillUnlocked(id) ? '' : ' locked'),
-        worn ? null : id, IS.Icons.skill(id, 'tank-card-pic'), function () { self.skillPick = id; });
+        worn ? null : id, IS.Icons.skillPicture(id, 'tank-card-pic'), function () { self.skillPick = id; });
       btn.setAttribute('aria-label', IS.SKILLS[id].name);
       tiles.appendChild(btn);
     });
@@ -2062,7 +2062,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     var box = document.getElementById('skill-pick');
     box.classList.toggle('locked', !open);
-    box.innerHTML = '<div class="gp-picture">' + IS.Icons.skill(id, 'tank-pick-pic') + '</div><div class="gp-body"><div class="gp-text">' +
+    box.innerHTML = '<div class="gp-picture">' + IS.Icons.skillPicture(id, 'tank-pick-pic') + '</div><div class="gp-body"><div class="gp-text">' +
       '<b>' + sk.name + '</b><span class="sk-what" title="' + this._skillCostText(id) + ' · откат ' + sk.cooldown + ' с">' + sk.desc + '</span>' +
       (open && cost !== null ? '<span class="tr-good">▲ ' + sk.rankDesc + '</span>' : '') +
       (note ? '<em>' + note + '</em>' : '') + '</div><div class="gp-actions"></div></div>';
@@ -2142,10 +2142,23 @@ window.IronSanctuary = window.IronSanctuary || {};
     this._gearChanged();
   };
 
+  // The tank between the worn items is put together from them, as on the field
+  UIManager.prototype._drawWornTank = function () {
+    var g = this.game, cv = document.getElementById('worn-tank');
+    var draw = function () {
+      var size = Math.round(cv.clientWidth * Math.min(2, window.devicePixelRatio || 1));
+      if (!size) return; // the window is closed
+      if (cv.width !== size) cv.width = cv.height = size;
+      g.renderer.drawWornTank(cv.getContext('2d'), g.player, size);
+    };
+    draw();
+    IS.Sprites.whenLarge(g.renderer.wornParts(g.player), draw);
+  };
+
   UIManager.prototype.renderGearTab = function () {
     var self = this;
     var p = this.game.player;
-    document.getElementById('gear-hero').innerHTML = IS.Icons.classPortrait(p.classId, 'gear-portrait');
+    this._drawWornTank();
 
     var entries = this._bagEntries();
     var chosen = entries.find(function (e) { return e.item.uid === self.gearPick; });
@@ -2389,10 +2402,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (tankPart < 0.4 && p.gold >= prices.repairTank) advice = 'tank';
     else if (eaglePart < 0.4 && p.gold >= prices.healEagle) advice = 'eagle';
     var fix = document.getElementById('forge-fix'), kits = '';
-    for (var k = 0; k < p.maxFlaskCharges; k++) kits += IS.Icons.img('ui_repair', 'forge-kit' + (k < p.flaskCharges ? '' : ' spent'));
+    for (var k = 0; k < p.maxFlaskCharges; k++) kits += IS.Icons.bare('ui_repair', 'forge-kit' + (k < p.flaskCharges ? '' : ' spent'));
     fix.innerHTML = '';
     fix.appendChild(this._repairCard('Танк', IS.Icons.classPortrait(p.classId, 'fix-pic'), tankPart, kits, g.tankNeedsRepair(), prices.repairTank, advice === 'tank', function () { g.forgeRepairTank(); }));
-    fix.appendChild(this._repairCard('Орёл', '<img class="fix-pic" src="' + IS.Sprites.url('eagle') + '" alt="">', eaglePart, '', g.eagleNeedsRepair(), prices.healEagle, advice === 'eagle', function () { g.forgeHealEagle(); }));
+    fix.appendChild(this._repairCard('Орёл', '<img class="fix-pic" src="assets/icons/item_eagle.png" alt="">', eaglePart, '', g.eagleNeedsRepair(), prices.healEagle, advice === 'eagle', function () { g.forgeHealEagle(); }));
     if (this.forgeTab === 'raise') { if (this._renderRaise(old, advice === 'next')) advice = 'pick'; }
     else if (this._renderGoods(prices, advice === 'next')) advice = 'pick';
     document.getElementById('btn-forge-next').classList.toggle('primary-btn', advice === 'next');
@@ -2446,7 +2459,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (good) box.appendChild(this._forgeCell('rarity-' + good.rarity, IS.Icons.itemPicture(good), good.name, g.getItemPrice(good), good));
       else box.appendChild(document.createElement('span')).className = 'forge-cell sold';
     }
-    var chestArt = '<img class="item-picture" src="' + IS.Sprites.url('prop_chest_golden') + '" alt="">';
+    var chestArt = '<img class="item-picture" src="assets/icons/item_chest.png" alt="">';
     var chest = this._forgeCell('of-chest', chestArt, 'Сундук контрабандиста', prices.gamble, 'chest');
     chest.classList.toggle('chosen', this.forgePick === 'chest' || !!found);
     box.appendChild(chest);
@@ -2580,7 +2593,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (item.slot === 'cannon') {
       if (item.rune) {
         var rm = IS.WEAPON_RUNES.find(function (r) { return r.id === item.rune; });
-        if (rm) html += '<div class="tt-affix" style="color:' + rm.color + '">' + IS.Icons.img(IS.Icons.mapEmoji(rm.icon), 'xs') + ' ' + rm.name + '</div>';
+        if (rm) html += '<div class="tt-affix" style="color:' + rm.color + '">' + IS.Icons.sign(IS.Icons.mapEmoji(rm.icon)) + ' ' + rm.name + '</div>';
       }
       if (item.stats.splash) html += '<div class="tt-affix">• Радиус взрыва: ' + item.stats.splash + '</div>';
       if (item.stats.pierce) html += '<div class="tt-affix">• Пробитие: +' + item.stats.pierce + '</div>';
@@ -2761,7 +2774,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var tile = document.createElement('button');
       tile.className = 'gear-tile rarity-' + item.rarity + (inside || item === self.cubeMade ? ' chosen' : (first && !fits ? ' dim' : '')) + (evolves && !inside ? ' evolves' : '');
       tile.setAttribute('aria-label', item.name + (entry.worn ? ', надето' : ''));
-      tile.innerHTML = IS.Icons.itemPicture(item) + (entry.worn ? IS.Icons.classPortrait(p.classId, 'on-tank') : '');
+      tile.innerHTML = IS.Icons.itemPicture(item) + (entry.worn ? '<i class="on-tank">✓</i>' : '');
       tile.onclick = function () { self._putInCube(item); };
       bag.appendChild(tile);
     });
@@ -2912,7 +2925,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     var roads = fill('tank-roads', open ? PT.ROADS.map(function (road) {
       var done = road.steps.filter(function (id) { return p.treeNodes[id]; }).length;
-      return card('road-card', 'road', road.id, IS.Icons.img(road.icon, 'tank-card-pic') +
+      return card('road-card', 'road', road.id, IS.Icons.bare(road.icon, 'tank-card-pic') +
         '<span class="tank-card-body"><b>' + road.name + '</b><span class="upg-pips">' + pipsHtml(done, road.steps.length) + '</span></span>');
     }) : []);
     roads.classList.toggle('hidden', !open);
@@ -2972,7 +2985,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     } else if (pick.kind === 'road') {
       var road = PT.ROADS.find(function (r) { return r.id === pick.id; });
       var step = PT.nextStep(p.treeNodes, road);
-      art = IS.Icons.img(road.icon, 'tank-pick-pic');
+      art = IS.Icons.bare(road.icon, 'tank-pick-pic');
       name = road.name;
       text = step ? '<span class="tr-good" title="' + PT.NODE_MAP[step].desc + '">▲ ' + PT.stepText(road, step) + '</span>' : '';
       if (step !== road.key) text += '<span title="' + PT.NODE_MAP[road.key].desc + '">' + (step ? 'В конце: ' + road.end : PT.stepText(road, road.key)) + '</span>';
@@ -2989,7 +3002,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
     } else {
       var t = IS.trophy(pick.id);
-      art = IS.Icons.trophy(t.id, 'tank-pick-pic');
+      art = IS.Icons.trophy(t.id, 'tank-pick-pic on-black');
       name = t.name;
       text = trophyTextHtml(t, p.trophies.filter(function (o) { return o !== t.id; }));
     }

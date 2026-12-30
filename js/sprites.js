@@ -174,6 +174,23 @@ window.IronSanctuary = window.IronSanctuary || {};
     return e;
   }
 
+  // Large pictures of the parts of the player's tank, for the window. They load when it first asks.
+  var large = {};
+  function loadLarge(name) {
+    var e = large[name];
+    if (e) return e;
+    e = large[name] = { img: null, ready: false, tints: {}, glows: {}, wait: [] };
+    if (typeof Image === 'undefined') return e;
+    var im = e.img = new Image();
+    im.onload = function () {
+      e.ready = true;
+      e.wait.forEach(function (done) { done(); });
+      e.wait = [];
+    };
+    im.src = name.indexOf('relic_') === 0 ? 'assets/icons/item_' + name + '.png' : 'assets/tank/' + name + '.png';
+    return e;
+  }
+
   function canvas(w, h) {
     var c = document.createElement('canvas');
     c.width = w;
@@ -263,6 +280,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       return e.ready ? e.img : null;
     },
 
+    // Calls back every time one of the large pictures arrives
+    whenLarge: function (names, done) {
+      names.forEach(function (name) {
+        var e = loadLarge(name);
+        if (!e.ready) e.wait.push(done);
+      });
+    },
+
     // Shadow in the shape of the sprite. dx, dy: offset in the current axes.
     shadow: function (ctx, name, dx, dy, scale) {
       var m = MANIFEST[name];
@@ -287,13 +312,14 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // Draws the sprite around the current origin; nothing while the picture is loading.
     // opts: fit (length instead of the manifest's), scale, flash (0..1 white), tint (colour),
-    // color (for grey art: colours it as a whole), paint (an entry of IS.PAINTS), glow (colour), glowAlpha, flipY
+    // color (for grey art: colours it as a whole), paint (an entry of IS.PAINTS), glow (colour), glowAlpha, flipY,
+    // large: the picture for the window, the one of the field until it has come
     draw: function (ctx, name, opts) {
       var m = MANIFEST[name];
       if (!m) return;
-      var e = load(name);
-      if (!e.ready) return;
       var o = opts || {};
+      var e = o.large && loadLarge(name).ready ? loadLarge(name) : load(name);
+      if (!e.ready) return;
       var k = ((o.fit || m[0]) * (o.scale || 1)) / Math.max(e.img.width, e.img.height);
       var w = e.img.width * k, h = e.img.height * k;
       var x = -w * m[1], y = -h * m[2];

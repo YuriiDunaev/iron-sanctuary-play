@@ -406,7 +406,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     scout: { warn: 0.6, act: 0.6, rest: 1.1, cd: 6.5, near: 80, reach: 230, speed: 430, hit: 0.8, lesson: 'charge' },
     heavy: { warn: 1, rest: 1, cd: 9, reach: 120, radius: 135, hit: 1.2 }
   };
-  IS.SIGNS = { own: '#57ff8a', danger: '#ff3b30', boss: '#ff8878' };
+  IS.SIGNS = { own: '#57ff8a', danger: '#ff3b30' };
 
   IS.ENEMY_TYPES = {
     scout: {
@@ -1762,6 +1762,13 @@ window.IronSanctuary = window.IronSanctuary || {};
     techno: 'class_techno',
     cryo_sniper: 'class_cryo'
   };
+  // The picture without a background for each square one that has it
+  var BARE_ART = {
+    slot_cannon: 'slot_cannon', slot_hull: 'item_armor_cuirass', slot_tracks: 'item_tracks_steel', slot_relic: 'slot_relic',
+    tal_chain: 'tal_chain', tal_explosive: 'tal_explosive', tal_fire_aura: 'tal_fire_aura', tal_overdrive: 'tal_overdrive', tal_mortar: 'skill_mortar',
+    wpn_rail: 'wpn_rail', wpn_gatling: 'wpn_gatling', wpn_flame: 'tal_fire_aura', wpn_frost: 'skill_nova', wpn_acid: 'item_gun_acid',
+    ui_repair: 'tab_repair', ui_rift: 'tile_rift', ui_glory: 'ui_glory', ui_chest: 'item_chest', base_walls: 'tile_home', base_towers: 'skill_turret', crest: 'item_eagle'
+  };
   var TRICK_ART = {
     eagle_eye: 'wpn_rail', siege_tactician: 'ui_skull', eagle_blessing: 'crest', treasure_hunter: 'ui_chest',
     evasion_drift: 'slot_tracks', bulldozer: 'skill_dash', nitro_leech: 'tal_vamp', iron_momentum: 'slot_hull',
@@ -1875,11 +1882,15 @@ window.IronSanctuary = window.IronSanctuary || {};
     item: function (item, cls) {
       return IS.Icons.img(IS.Icons.itemId(item), cls, item ? item.name : '');
     },
-    // The same picture the item has on the tank and on the ground, so that four hulls do not look alike
+    // A large picture of a unique item or of the kind of the item: the ones of the field are made for 40 pixels and blur here
+    itemSrc: function (item) {
+      if (item.recipeId && RECIPE_ART[item.recipeId]) return IS.Icons.path(RECIPE_ART[item.recipeId]);
+      var own = IS.Loot.UNIQUES.some(function (u) { return u.uniqueId === item.uniqueId; });
+      return 'assets/icons/item_' + (own ? item.uniqueId : IS.Sprites.forItem(item)) + '.png';
+    },
     itemPicture: function (item) {
-      var id = item.recipeId && RECIPE_ART[item.recipeId];
-      return id ? IS.Icons.img(id, 'item-picture', item.name)
-        : '<img class="item-picture" src="' + IS.Sprites.url(IS.Sprites.forItem(item)) + '" alt="' + item.name + '" draggable="false">';
+      if (item.recipeId && RECIPE_ART[item.recipeId]) return IS.Icons.img(RECIPE_ART[item.recipeId], 'item-picture on-black', item.name);
+      return '<img class="item-picture" src="' + IS.Icons.itemSrc(item) + '" alt="' + item.name + '" draggable="false">';
     },
     weapon: function (style, cls) { return IS.Icons.img(WEAPON_ART[style] || 'wpn_standard', cls); },
     recipe: function (id, cls) { return IS.Icons.img(RECIPE_ART[id] || 'ui_cube', cls); },
@@ -1889,17 +1900,22 @@ window.IronSanctuary = window.IronSanctuary || {};
     trick: function (id, cls) { return IS.Icons.img(TRICK_ART[id], cls); },
     crewSrc: function (id) { return 'assets/icons/' + (CREW_ART[id] || 'crew_commander') + '.jpg'; },
     base: function (id, cls) { return IS.Icons.img(BASE_ART[id] || 'base_walls', cls); },
-    talent: function (id, cls) { return IS.Icons.img(TALENT_ART[id] || 'tal_explosive', cls); },
+    talent: function (id, cls) { var art = TALENT_ART[id] || 'tal_explosive'; return BARE_ART[art] ? IS.Icons.bare(art, cls) : IS.Icons.img(art, cls + ' on-black'); },
     skill: function (id, cls) { return IS.Icons.img('skill_' + id, cls); },
+    // The same picture without a background, for a card or a panel
+    bare: function (id, cls) { return '<img class="art-icon bare ' + cls + '" src="assets/icons/' + (BARE_ART[id] || id) + '.png" alt="" draggable="false">'; },
+    // A small one in a line of text
+    sign: function (id) { return BARE_ART[id] ? IS.Icons.bare(id, 'xs') : IS.Icons.img(id, 'xs on-black'); },
+    skillPicture: function (id, cls) { return IS.Icons.bare('skill_' + id, cls); },
     boss: function (id, cls) { return IS.Icons.img('boss_' + id, cls); },
     trophy: function (id, cls) { return IS.Icons.img('trophy_' + id, cls, (IS.trophy(id) || {}).name); },
-    tankUpgrade: function (id, cls) { return IS.Icons.img(TANK_UPG_ART[id] || 'slot_cannon', cls); },
+    tankUpgrade: function (id, cls) { return IS.Icons.bare(TANK_UPG_ART[id] || 'slot_cannon', cls); },
     rune: function (id, cls) { return IS.Icons.img(RUNE_ART[id] || 'wpn_flame', cls); },
     rift: function (id, cls) { return IS.Icons.img(RIFT_ART[id] || 'ui_rift', cls); },
     mode: function (id, cls) { return IS.Icons.img(MODE_ART[id] || 'base_beacon', cls); },
     set: function (setId, cls) {
       var s = IS.ITEM_SETS && IS.ITEM_SETS[setId];
-      return IS.Icons.img(s ? s.art : 'ui_cube', cls);
+      return s ? IS.Icons.bare(s.art, cls) : IS.Icons.img('ui_cube', cls);
     },
     mapEmoji: function (em) {
       return EMOJI_ART[em] || 'base_beacon';
@@ -1917,7 +1933,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (!found) return body;
       var em = found[0];
       var art = EMOJI_ART[em] || EMOJI_ART[em.replace('\uFE0F', '')] || EMOJI_ART[em + '\uFE0F'];
-      return (art ? IS.Icons.img(art, 'xs') + ' ' : '') + body;
+      return (art ? IS.Icons.sign(art) + ' ' : '') + body;
     },
     getCanvasImage: function (id, onLoad) {
       var key = id || 'base_beacon';

@@ -1579,8 +1579,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // ---- Who is who (specs/readable-fights/): above the darkness of the floor ----
-  // An outline in the shape of the pictures: a coloured line and a black one around it, so it is
-  // seen on a light floor and on a dark one. Made once for every set of pictures and colour.
+  // What lies around the shape of the pictures. Made once for every set of pictures.
+  // color: the light of the player, nothing for an enemy.
   // parts: [sprite, y, flipY]
   var OUT_HALF = 32, OUT_PX = 4;
   Renderer.prototype._outlineArt = function (parts, color) {
@@ -1614,15 +1614,20 @@ window.IronSanctuary = window.IronSanctuary || {};
       });
     };
     this.outCache[key] = layer(function (c) {
-      // A soft light in the colour of the role and a thin dark rim: the shape itself tells who it is.
-      // The light of the player is wider than the light of the enemies.
-      var own = color === IS.SIGNS.own, dark = solid('#000000'), tone = solid(color), i;
-      c.shadowColor = color;
-      c.shadowBlur = (own ? 6 : 4.5) * OUT_PX;
-      for (i = 0; i < (own ? 4 : 3); i++) c.drawImage(tone, 0, 0);
+      // No line around a tank: a soft shadow parts it from the floor, whatever the floor is.
+      // The player also stands in a round pool of light.
+      if (color === IS.SIGNS.own) {
+        var pool = c.createRadialGradient(side / 2, side / 2, side * 0.16, side / 2, side / 2, side / 2);
+        pool.addColorStop(0, IS.SIGNS.own + '80');
+        pool.addColorStop(0.5, IS.SIGNS.own + '38');
+        pool.addColorStop(1, IS.SIGNS.own + '00');
+        c.fillStyle = pool;
+        c.fillRect(0, 0, side, side);
+      }
+      c.shadowColor = 'rgba(0,0,0,0.85)';
+      c.shadowBlur = 3 * OUT_PX;
+      c.drawImage(solid('#000000'), 0, 0);
       c.shadowColor = 'transparent';
-      if (own) for (i = 0; i < 16; i++) c.drawImage(tone, Math.cos(i * Math.PI / 8) * 1.3 * OUT_PX, Math.sin(i * Math.PI / 8) * 1.3 * OUT_PX);
-      for (i = 0; i < 16; i++) c.drawImage(dark, Math.cos(i * Math.PI / 8) * 0.7 * OUT_PX, Math.sin(i * Math.PI / 8) * 0.7 * OUT_PX);
       c.globalCompositeOperation = 'destination-out';
       c.drawImage(shape, 0, 0);
     });
@@ -1639,6 +1644,24 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(im, -OUT_HALF, -OUT_HALF, OUT_HALF * 2, OUT_HALF * 2);
     ctx.restore();
+  };
+
+  // The edges of the screen are dark: a round light without an edge gives a tank its own colours back
+  Renderer.prototype._drawLift = function (ctx, x, y, r) {
+    var cv = this.liftArt;
+    if (!cv) {
+      cv = this.liftArt = document.createElement('canvas');
+      cv.width = cv.height = 64;
+      var c = cv.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(140,134,126,1)');
+      g.addColorStop(0.5, 'rgba(140,134,126,0.85)');
+      g.addColorStop(1, 'rgba(140,134,126,0)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 64, 64);
+    }
+    ctx.globalCompositeOperation = 'color-dodge';
+    ctx.drawImage(cv, x - r, y - r, r * 2, r * 2);
+    ctx.globalCompositeOperation = 'source-over';
   };
 
   // The shape of a role, 12 px
@@ -1665,10 +1688,16 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (e.hp <= 0) continue;
       // On a dark floor only the near ones are clear: that is its rule
       var far = this.darkFloor ? (Math.hypot(e.x - p.x, e.y - p.y) - 260) / 160 : 0;
-      ctx.globalAlpha = 1 - 0.75 * Math.max(0, Math.min(1, far));
+      var seen = 1 - 0.75 * Math.max(0, Math.min(1, far));
+      var edge = seen * Math.min(0.8, Math.hypot(e.x - p.x, e.y - p.y) / 320);
+      if (edge > 0.15) {
+        ctx.globalAlpha = edge;
+        this._drawLift(ctx, e.x, e.y, e.radius * 2.6);
+      }
+      ctx.globalAlpha = seen;
       var rank = IS.enemyRank(e.floor, e.circle);
       var parts = [[(boss ? 'boss_' : 'foe_') + e.typeId + '_hull', 0, false]];
-      this._drawOutline(ctx, parts, boss ? IS.SIGNS.boss : IS.ROLES[def.role].color, e.x, e.y, e.hullAngle, (e.radius / 15) * rank.size);
+      this._drawOutline(ctx, parts, '', e.x, e.y, e.hullAngle, (e.radius / 15) * rank.size);
       if (!boss) {
         var bar = e.hp < e.maxHp || e.tier !== 'normal' ? (e.tier === 'normal' ? 30 : 42) / 2 + 9 : 0;
         this._drawRoleMark(ctx, def.role, e.x - bar, e.y - e.radius - 11);
@@ -1997,14 +2026,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     var flash = isPreview ? 0 : this._hitLight(p, now);
     // The paint of the profile; the paint shop shows a tank with a paint of its own
     var paint = IS.paint(p.paint !== undefined ? p.paint : (IS.game && IS.game.meta ? IS.game.meta.paint : ''));
-    // Common items do not glow: a glow always means a better item.
-    var glowOf = function (it) {
-      return it && it.rarity !== 'common' && IS.RARITIES[it.rarity] ? IS.RARITIES[it.rarity].color : null;
-    };
+    var big = isPreview === 'window';
+    // Only the relic shines when it is better than common: a glow around the hull, the tracks and
+    // the gun was one more coloured line in the shape of the tank
+    var relGlow = eq.relic && eq.relic.rarity !== 'common' && IS.RARITIES[eq.relic.rarity] ? IS.RARITIES[eq.relic.rarity].color : null;
     var pulse = 0.7 + 0.2 * Math.sin(now * 3);
 
     ctx.save();
-    var hullA = isPreview ? -Math.PI / 4 : p.hullAngle;
+    var hullA = big ? -Math.PI / 2 : (isPreview ? -Math.PI / 4 : p.hullAngle);
     ctx.rotate(hullA);
     // The light comes from above left, whichever way the tank is turned
     var shX = 2.5 * Math.cos(hullA) + 3.5 * Math.sin(hullA), shY = 3.5 * Math.cos(hullA) - 2.5 * Math.sin(hullA);
@@ -2022,12 +2051,12 @@ window.IronSanctuary = window.IronSanctuary || {};
     for (var s = -1; s <= 1; s += 2) {
       ctx.save();
       ctx.translate(0, s * 13.5);
-      S.draw(ctx, trkId, { paint: paint, flash: flash, glow: glowOf(eq.tracks), glowAlpha: pulse, flipY: s > 0 });
+      S.draw(ctx, trkId, { large: big, paint: paint, flash: flash, flipY: s > 0 });
       ctx.restore();
     }
     // Armour goes under the body and shows around it, so the class stays recognisable
-    S.draw(ctx, armId, { paint: paint, flash: flash, glow: glowOf(eq.hull), glowAlpha: pulse });
-    S.draw(ctx, bodyId, { paint: paint, flash: flash });
+    S.draw(ctx, armId, { large: big, paint: paint, flash: flash });
+    S.draw(ctx, bodyId, { large: big, paint: paint, flash: flash });
     if (x.bulldozer) {
       ctx.fillStyle = '#c8b48a';
       for (var t = -9; t <= 9; t += 6) {
@@ -2043,14 +2072,14 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     var rec = isPreview ? 0 : p.recoil;
     ctx.save();
-    ctx.rotate(isPreview ? (-Math.PI / 4 + Math.sin(now * 1.1) * 0.38) : p.turretAngle);
+    ctx.rotate(big ? hullA : isPreview ? (-Math.PI / 4 + Math.sin(now * 1.1) * 0.38) : p.turretAngle);
     if (x.multishot >= 1) {
       this._drawShadedBarrel(ctx, 2 - rec * 0.7, -10.8, 14.5, 3.0, '#181c24', '#37404f', '#728096', '#d9a441');
       this._drawShadedBarrel(ctx, 2 - rec * 0.7, 10.8, 14.5, 3.0, '#181c24', '#37404f', '#728096', '#d9a441');
     }
     ctx.save();
     ctx.translate(-rec * 0.6, 0);
-    S.draw(ctx, gunId, { paint: paint, flash: flash, glow: glowOf(eq.cannon), glowAlpha: pulse });
+    S.draw(ctx, gunId, { large: big, paint: paint, flash: flash });
     ctx.restore();
     if (x.temper >= 3) {
       ctx.fillStyle = x.temper >= 9 ? '#ff7b29' : (x.temper >= 6 ? '#ffd85e' : '#73d4ff');
@@ -2060,7 +2089,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     ctx.save();
     ctx.translate(-1.6, 0);
-    S.draw(ctx, relId, { glow: glowOf(eq.relic), glowAlpha: pulse });
+    S.draw(ctx, relId, { large: big, glow: relGlow, glowAlpha: pulse });
     ctx.restore();
     this._drawTurretGear(ctx, gear, now, isPreview);
     this._drawMuzzleFlash(ctx, p, S.muzzle(gunId) - rec, isPreview);
@@ -2092,6 +2121,26 @@ window.IronSanctuary = window.IronSanctuary || {};
       ['body_' + (p.classId === 'cryo_sniper' ? 'cryo' : (p.classId || 'paladin')), 0, false]];
   };
 
+  // All parts of the tank as it is worn now
+  Renderer.prototype.wornParts = function (p) {
+    return this._chassisParts(p).map(function (part) { return part[0]; }).concat(
+      'gun_' + ((p.stats && p.stats.cannonStyle) || 'standard'),
+      'relic_' + (IS.Loot.getItemKind(p.equipment && p.equipment.relic) || 'seal'));
+  };
+
+  // The worn tank for the window, gun up, the turret in the middle. size: side of the square canvas in its own pixels.
+  Renderer.prototype.drawWornTank = function (ctx, p, size) {
+    // The longest gun reaches 39 units from the middle
+    var k = size / 80 / this._chassisScale(p);
+    ctx.clearRect(0, 0, size, size);
+    ctx.save();
+    ctx.translate(size / 2, size / 2);
+    ctx.scale(k, k);
+    this.drawPlayerChassis(ctx, p, 0, 'window');
+    ctx.restore();
+  };
+
+  // isPreview: true for a small sample, 'window' for the large tank between the worn items
   Renderer.prototype.drawPlayerChassis = function (ctx, p, now, isPreview) {
     var eq = p.equipment || {};
     var relRar = (eq.relic && eq.relic.rarity) || 'common';
@@ -2138,8 +2187,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.save();
     ctx.scale(scale, scale);
 
-    // Relic Rotating Runic Halo (for Rare / Unique Relics or high Reactor upgrade)
-    if (relRank >= 2 || upg.reactor >= 3) {
+    // Relic Rotating Runic Halo (for Rare / Unique Relics or high Reactor upgrade). It turns in the
+    // fight; standing still in the window it is only two stray lines.
+    if (isPreview !== 'window' && (relRank >= 2 || upg.reactor >= 3)) {
       ctx.save();
       ctx.strokeStyle = relColor;
       ctx.globalAlpha = relRank >= 3 ? 0.55 : 0.34;
@@ -3447,6 +3497,46 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (ev) drawArrow(ev.x, ev.y, '#d8c7ae', 'extra', ev.kind === 'convoy' ? 'Конвой' : (ev.kind === 'cursed_chest' ? 'Сундук' : 'Соперник'));
   };
 
+  // Rooms are the light part of the map. A wall is a thin line at the edge of a room and rock behind
+  // it stays dark: filled with the colour of its brick it was the brightest thing on the screen.
+  Renderer.prototype._drawMinimapGround = function (map, scale) {
+    var c = this.mmTerrainCtx, th = map.theme, s = scale * 2;
+    var open = function (x, y) {
+      if (!map.explored[y] || !map.explored[y][x]) return false;
+      var t = map.tiles[y][x];
+      return t !== T.BRICK && t !== T.STEEL;
+    };
+    var lay = function (x, y, color, alpha) {
+      c.globalAlpha = alpha;
+      c.fillStyle = color;
+      c.fillRect(x * s, y * s, s, s);
+      c.globalAlpha = 1;
+    };
+    c.fillStyle = '#0b0809';
+    c.fillRect(0, 0, this.mmTerrainCanvas.width, this.mmTerrainCanvas.height);
+    for (var y = 0; y < map.rows; y++) {
+      for (var x = 0; x < map.cols; x++) {
+        if (!map.explored[y][x]) continue;
+        var t = map.tiles[y][x];
+        if (t === T.BRICK || t === T.STEEL) {
+          // The side of a block that looks into a room
+          c.fillStyle = t === T.STEEL ? '#6f7178' : th.brickA;
+          c.globalAlpha = 0.8;
+          if (open(x, y - 1)) c.fillRect(x * s, y * s, s, 3);
+          if (open(x, y + 1)) c.fillRect(x * s, (y + 1) * s - 3, s, 3);
+          if (open(x - 1, y)) c.fillRect(x * s, y * s, 3, s);
+          if (open(x + 1, y)) c.fillRect((x + 1) * s - 3, y * s, 3, s);
+          c.globalAlpha = 1;
+          continue;
+        }
+        lay(x, y, '#3a3230', 1);
+        if (t === T.ICE) lay(x, y, '#3c99cc', 0.22);
+        else if (t === T.LAVA) lay(x, y, th.hazardSpark || '#d94d1a', 0.45);
+        else if (t === T.PORTAL) lay(x, y, map.portalOpen ? '#c675ff' : '#4a3a5c', 1);
+      }
+    }
+  };
+
   Renderer.prototype._drawMinimap = function (game, goal) {
     var ctx = this.mmCtx;
     var map = game.map;
@@ -3457,79 +3547,83 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (map.minimapDirty || this.mmCachedFloor !== map.floor) {
       map.minimapDirty = false;
       this.mmCachedFloor = map.floor;
-      var tCtx = this.mmTerrainCtx;
-      tCtx.fillStyle = '#080607';
-      tCtx.fillRect(0, 0, this.mmTerrainCanvas.width, this.mmTerrainCanvas.height);
-
-      for (var r = 0; r < map.rows; r++) {
-        for (var c = 0; c < map.cols; c++) {
-          if (!map.explored[r][c]) continue;
-          var t = map.tiles[r][c];
-          if (t === T.FLOOR || t === T.BUSH) tCtx.fillStyle = map.theme.floorB || '#262023';
-          else if (t === T.ICE) tCtx.fillStyle = '#3c99cc';
-          else if (t === T.BRICK) tCtx.fillStyle = map.theme.brickA || '#7a3c2c';
-          else if (t === T.STEEL) tCtx.fillStyle = map.theme.steelB || '#57606e';
-          else if (t === T.LAVA) tCtx.fillStyle = map.theme.hazardSpark || '#d94d1a';
-          else if (t === T.PORTAL) tCtx.fillStyle = map.portalOpen ? '#c675ff' : '#4a3a5c';
-          tCtx.fillRect(c * scale, r * scale, scale, scale);
-        }
-      }
+      this._drawMinimapGround(map, scale);
     }
 
+    // Two pixels of the canvas for one of the page: signs are sharp on a fine screen
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.mmTerrainCanvas, 0, 0);
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    var dot = function (x, y, r) {
+      ctx.beginPath();
+      ctx.arc((x / TS) * scale, (y / TS) * scale, r, 0, Math.PI * 2);
+      ctx.fill();
+    };
 
     // Sacred Eagle marker (tracks moving Escort cart live!)
     var epLive = map.getEagleWorldPos();
     var ec = (epLive.x / TS) * scale;
     var er = (epLive.y / TS) * scale;
     ctx.fillStyle = (game.eagleAlertTimer > 0 && Math.floor(game.time * 8) % 2 === 0) ? '#ff2b2b' : '#ffd54f';
-    ctx.fillRect(ec - 1, er - 1, 6, 6);
+    ctx.fillRect(ec - 3, er - 3, 6, 6);
 
     // Altars
     ctx.fillStyle = '#ff3870';
     for (var i = 0; i < game.altars.length; i++) {
       var al = game.altars[i];
-      ctx.fillRect((al.x / TS) * scale - 2, (al.y / TS) * scale - 2, 5, 5);
+      dot(al.x, al.y, 2.6);
     }
 
     // Enemies
     for (i = 0; i < game.enemies.length; i++) {
       var e = game.enemies[i];
-      var ex = (e.x / TS) * scale;
-      var ey = (e.y / TS) * scale;
       if (e.tier === 'boss') {
         ctx.fillStyle = '#ff2626';
-        ctx.fillRect(ex - 3, ey - 3, 7, 7);
+        dot(e.x, e.y, 3.8);
       } else if (e.tier !== 'normal') {
         ctx.fillStyle = e.tier === 'unique' ? '#ffaa2b' : '#5aa9ff';
-        ctx.fillRect(ex - 2, ey - 2, 4, 4);
+        dot(e.x, e.y, 2.3);
       } else {
         ctx.fillStyle = '#d44848';
-        ctx.fillRect(ex - 1, ey - 1, 3, 3);
+        dot(e.x, e.y, 1.6);
       }
       // A raid on the Eagle blinks, so it can be told from the rest at a glance
       if (e.raider && Math.floor(game.time * 4) % 2 === 0) {
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(ex - 2, ey - 2, 5, 5);
+        dot(e.x, e.y, 2.5);
       }
     }
 
     // The goal: every place of the step is gold, the nearest has a pulsing ring
     ctx.fillStyle = GOAL_COLOR;
-    goal.targets.forEach(function (t) { ctx.fillRect((t.x / TS) * scale - 3, (t.y / TS) * scale - 3, 7, 7); });
+    goal.targets.forEach(function (t) { dot(t.x, t.y, 3); });
     if (goal.target) {
       ctx.strokeStyle = GOAL_COLOR;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc((goal.target.x / TS) * scale + 0.5, (goal.target.y / TS) * scale + 0.5, 8 + 2 * Math.sin(now * 4), 0, Math.PI * 2);
+      ctx.arc((goal.target.x / TS) * scale, (goal.target.y / TS) * scale, 8 + 2 * Math.sin(now * 4), 0, Math.PI * 2);
       ctx.stroke();
     }
 
     // Player
     var px = (game.player.x / TS) * scale;
     var py = (game.player.y / TS) * scale;
-    ctx.fillStyle = '#57ff8a';
-    ctx.fillRect(px - 2, py - 2, 5, 5);
+    // An arrow that shows where the tank is heading
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(game.player.hullAngle);
+    ctx.beginPath();
+    ctx.moveTo(5, 0);
+    ctx.lineTo(-3.5, 3.6);
+    ctx.lineTo(-1.8, 0);
+    ctx.lineTo(-3.5, -3.6);
+    ctx.closePath();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#0b0809';
+    ctx.stroke();
+    ctx.fillStyle = IS.SIGNS.own;
+    ctx.fill();
+    ctx.restore();
   };
 
   IS.Renderer = Renderer;

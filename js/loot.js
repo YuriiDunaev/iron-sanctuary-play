@@ -6,37 +6,37 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // Radically distinct weapon archetypes so every cannon drop plays & feels completely different!
   var CANNON_BASES = [
-    { name: 'Штурмовая пушка', gender: 'f',       tag: 'штурм',    style: 'standard', dmg: 26, rof: 2.25, projSpeed: 500, brickPower: 1, critChance: 12, spread: 0, count: 1 },
-    { name: 'Спаренный автопулемёт', gender: 'm', tag: 'спарка',   style: 'twin',     dmg: 14, rof: 2.60, projSpeed: 510, brickPower: 1, spread: 0.08, count: 2 },
-    { name: 'Осадная гаубица', gender: 'f',       tag: 'гаубица',  style: 'heavy',    dmg: 62, rof: 1.05, projSpeed: 390, brickPower: 3, splash: 74, knockback: 18, spread: 0, count: 1 },
-    { name: 'Инферно-огнемёт', gender: 'm',       tag: 'огнемёт',  style: 'flame',    dmg: 19, rof: 3.20, projSpeed: 380, brickPower: 1, burn: true, splash: 42, spread: 0.08, count: 1 },
-    { name: 'Штормовой рельсотрон', gender: 'm',  tag: 'рельса',   style: 'rail',     dmg: 46, rof: 1.45, projSpeed: 840, brickPower: 2, pierce: 3, critChance: 10, spread: 0, count: 1 },
-    { name: 'Осадная картечница', gender: 'f',    tag: 'картечь',  style: 'shotgun',  dmg: 12, rof: 1.35, projSpeed: 430, brickPower: 2, knockback: 22, spread: 0.28, count: 6 },
-    { name: 'Плазмомёт Теслы', gender: 'm',       tag: 'плазма',    style: 'plasma',   dmg: 27, rof: 2.00, projSpeed: 530, brickPower: 1, chainLightning: 3, spread: 0.02, count: 1 },
-    { name: 'Крио-копьё', gender: 'n',            tag: 'крио',     style: 'frost',    dmg: 25, rof: 2.40, projSpeed: 560, brickPower: 1, chill: true, pierce: 1, spread: 0.01, count: 1 },
-    { name: 'Чумной кислотомёт', gender: 'm',     tag: 'кислота',  style: 'acid',     dmg: 28, rof: 1.70, projSpeed: 420, brickPower: 1, acid: true, splash: 54, spread: 0.04, count: 1 },
-    { name: 'Вулкан-Гатлинг', gender: 'm',        tag: 'гатлинг',  style: 'gatling',  dmg: 8,  rof: 7.40, projSpeed: 560, brickPower: 1, ricochet: 1, spread: 0.11, count: 1 }
+    { name: 'Штурмовая пушка', gender: 'f',       noun: 'Пушка', style: 'standard', dmg: 26, rof: 2.25, projSpeed: 500, brickPower: 1, critChance: 12, spread: 0, count: 1 },
+    { name: 'Спаренный автопулемёт', gender: 'm', noun: 'Автопулемёт', style: 'twin',     dmg: 14, rof: 2.60, projSpeed: 510, brickPower: 1, spread: 0.08, count: 2 },
+    { name: 'Осадная гаубица', gender: 'f',       noun: 'Гаубица', style: 'heavy',    dmg: 62, rof: 1.05, projSpeed: 390, brickPower: 3, splash: 74, knockback: 18, spread: 0, count: 1 },
+    { name: 'Инферно-огнемёт', gender: 'm',       noun: 'Огнемёт', style: 'flame',    dmg: 19, rof: 3.20, projSpeed: 380, brickPower: 1, burn: true, splash: 42, spread: 0.08, count: 1 },
+    { name: 'Штормовой рельсотрон', gender: 'm',  noun: 'Рельсотрон', style: 'rail',     dmg: 46, rof: 1.45, projSpeed: 840, brickPower: 2, pierce: 3, critChance: 10, spread: 0, count: 1 },
+    { name: 'Осадная картечница', gender: 'f',    noun: 'Картечница', style: 'shotgun',  dmg: 12, rof: 1.35, projSpeed: 430, brickPower: 2, knockback: 22, spread: 0.28, count: 6 },
+    { name: 'Плазмомёт Теслы', gender: 'm',       noun: 'Плазмомёт', style: 'plasma',   dmg: 27, rof: 2.00, projSpeed: 530, brickPower: 1, chainLightning: 3, spread: 0.02, count: 1 },
+    { name: 'Крио-копьё', gender: 'n',            noun: 'Копьё', style: 'frost',    dmg: 25, rof: 2.40, projSpeed: 560, brickPower: 1, chill: true, pierce: 1, spread: 0.01, count: 1 },
+    { name: 'Чумной кислотомёт', gender: 'm',     noun: 'Кислотомёт', style: 'acid',     dmg: 28, rof: 1.70, projSpeed: 420, brickPower: 1, acid: true, splash: 54, spread: 0.04, count: 1 },
+    { name: 'Вулкан-Гатлинг', gender: 'm',        noun: 'Гатлинг', style: 'gatling',  dmg: 8,  rof: 7.40, projSpeed: 560, brickPower: 1, ricochet: 1, spread: 0.11, count: 1 }
   ];
 
   var HULL_BASES = [
-    { kind: 'riveted', name: 'Клёпаный корпус', gender: 'm', hp: 55, armor: 5 },
-    { kind: 'cuirass', name: 'Катакомбная кираса', gender: 'f', hp: 80, armor: 8 },
-    { kind: 'bastion', name: 'Бастионная броня', gender: 'f', hp: 105, armor: 12 },
-    { kind: 'gothic', name: 'Готический панцирь', gender: 'm', hp: 70, armor: 10 }
+    { kind: 'riveted', name: 'Клёпаный корпус', gender: 'm', noun: 'Корпус', hp: 55, armor: 5 },
+    { kind: 'cuirass', name: 'Катакомбная кираса', gender: 'f', noun: 'Кираса', hp: 80, armor: 8 },
+    { kind: 'bastion', name: 'Бастионная броня', gender: 'f', noun: 'Броня', hp: 105, armor: 12 },
+    { kind: 'gothic', name: 'Готический панцирь', gender: 'm', noun: 'Панцирь', hp: 70, armor: 10 }
   ];
 
   var TRACK_BASES = [
-    { kind: 'steel', name: 'Стальные траки', gender: 'p', speed: 18, dashCd: 0.06 },
-    { kind: 'assault', name: 'Штурмовые гусеницы', gender: 'p', speed: 30, dashCd: 0.12 },
-    { kind: 'spiked', name: 'Шипованный привод', gender: 'm', speed: 24, dashCd: 0.08 },
-    { kind: 'phantom', name: 'Призрачные звенья', gender: 'p', speed: 36, dashCd: 0.15 }
+    { kind: 'steel', name: 'Стальные траки', gender: 'p', noun: 'Траки', speed: 18, dashCd: 0.06 },
+    { kind: 'assault', name: 'Штурмовые гусеницы', gender: 'p', noun: 'Гусеницы', speed: 30, dashCd: 0.12 },
+    { kind: 'spiked', name: 'Шипованный привод', gender: 'm', noun: 'Привод', speed: 24, dashCd: 0.08 },
+    { kind: 'phantom', name: 'Призрачные звенья', gender: 'p', noun: 'Звенья', speed: 36, dashCd: 0.15 }
   ];
 
   var RELIC_BASES = [
-    { kind: 'seal', name: 'Печать Святилища', gender: 'f', energy: 22, energyRegen: 2.4 },
-    { kind: 'crystal', name: 'Кристалл Орла', gender: 'm', energy: 30, energyRegen: 3.0 },
-    { kind: 'heart', name: 'Сердце Кузни', gender: 'n', energy: 26, energyRegen: 3.4 },
-    { kind: 'eye', name: 'Око Бездны', gender: 'n', energy: 35, energyRegen: 2.6 }
+    { kind: 'seal', name: 'Печать Святилища', gender: 'f', noun: 'Печать', energy: 22, energyRegen: 2.4 },
+    { kind: 'crystal', name: 'Кристалл Орла', gender: 'm', noun: 'Кристалл', energy: 30, energyRegen: 3.0 },
+    { kind: 'heart', name: 'Сердце Кузни', gender: 'n', noun: 'Сердце', energy: 26, energyRegen: 3.4 },
+    { kind: 'eye', name: 'Око Бездны', gender: 'n', noun: 'Око', energy: 35, energyRegen: 2.6 }
   ];
 
   // Adjectives agree with the noun: he, she, it, they (gender of a base)
@@ -80,7 +80,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // Names in older saves: every adjective was masculine, every noun in small letters
   // Unique items from saves made before their ids changed: the name tells which one it is
   function tidyUnique(item) {
-    nameSetPiece(item);
+    nameByPicture(item);
     if (!item || !item.uniqueId || !item.name) return item;
     if (UNIQUE_TEMPLATES.some(function (u) { return u.uniqueId === item.uniqueId; })) return item;
     var name = item.name.replace('★ ', '');
@@ -97,21 +97,39 @@ window.IronSanctuary = window.IronSanctuary || {};
     var pre = PREFIXES.find(function (x) { return name.indexOf(x.m + ' ') === 0; });
     if (!pre) return item;
     var rest = name.slice(pre.m.length + 1);
-    var bases = { cannon: CANNON_BASES, hull: HULL_BASES, tracks: TRACK_BASES, relic: RELIC_BASES }[item.slot] || [];
+    var bases = BASES[item.slot] || [];
     var base = bases.find(function (b) { return rest.toLowerCase().indexOf(b.name.toLowerCase()) === 0; });
     if (base) item.name = star + pre[base.gender] + ' ' + lowerFirstWord(base.name) + rest.slice(base.name.length);
     return item;
   }
 
-  var RARE_FIRST = ['Гнев', 'Клык', 'Молот', 'Щит', 'Ужас', 'Коготь', 'Клинок', 'Гром', 'Оплот'];
   var RARE_SECOND = ['Стали', 'Тьмы', 'Орла', 'Кузни', 'Бездны', 'Огня', 'Черепа', 'Рока', 'Титана'];
+  var RARE_CLASH = { 'Огнемёт': ['Огня'], 'Копьё': ['Огня'] };
+  var OLD_RARE = new RegExp('^(?:★ )?(?:Гнев|Клык|Молот|Щит|Ужас|Коготь|Клинок|Гром|Оплот) (' + RARE_SECOND.concat('Цитадели').join('|') + ')(?: · .+)?$');
+  var BASES = { cannon: CANNON_BASES, hull: HULL_BASES, tracks: TRACK_BASES, relic: RELIC_BASES };
 
-  // A piece of a set is called by its set, one word for a slot: "Щит Грозы". No other item has these second words.
-  var SET_PIECE = { cannon: 'Гнев', hull: 'Щит', tracks: 'Поступь', relic: 'Сердце' };
-  function nameSetPiece(item) {
-    if (!item || !item.setId || item.uniqueId || !IS.ITEM_SETS[item.setId]) return item;
-    var gun = item.slot === 'cannon' && CANNON_BASES.find(function (b) { return b.style === item.style; });
-    item.name = (item.name.indexOf('★ ') === 0 ? '★ ' : '') + SET_PIECE[item.slot] + ' ' + IS.ITEM_SETS[item.setId].of + (gun ? ' · ' + gun.tag : '');
+  // A rare item is called by what is on its picture: "Печать Черепа". A piece of a set has the word of
+  // the set in the second place, and no other item has these words: "Печать Грозы", "Кираса Грозы".
+  function baseOf(item) {
+    var kind = getItemKind(item);
+    return BASES[item.slot].find(function (b) { return (b.kind || b.style) === kind; }) || BASES[item.slot][0];
+  }
+  function rareName(base, second) {
+    var at = Math.max(0, RARE_SECOND.indexOf(second)), name; // a word of a set in an older name is not used
+    do {
+      name = base.noun + ' ' + RARE_SECOND[at];
+      at = (at + 1) % RARE_SECOND.length;
+    } while (name === base.name || (RARE_CLASH[base.noun] || []).indexOf(name.slice(base.noun.length + 1)) !== -1);
+    return name;
+  }
+  // Pieces of sets, and rare items from older saves: their first word was drawn by lot
+  function nameByPicture(item) {
+    if (!item || !item.name || item.uniqueId || !BASES[item.slot]) return item;
+    var set = item.setId && IS.ITEM_SETS[item.setId], old = OLD_RARE.exec(item.name);
+    if (!set && !old) return item;
+    var base = baseOf(item);
+    item.kind = base.kind || base.style;
+    item.name = (item.name.indexOf('★ ') === 0 ? '★ ' : '') + (set ? base.noun + ' ' + set.of : rareName(base, old[1]));
     return item;
   }
 
@@ -592,18 +610,15 @@ window.IronSanctuary = window.IronSanctuary || {};
       });
     }
 
-    // Construct the name (always include weapon archetype tag so Rares are instantly readable!)
     var name = baseName;
     if (rarityId === 'magic') {
       name = magicName(base, affixes.length);
     } else if (rarityId === 'rare') {
-      name = U.pick(RARE_FIRST) + ' ' + U.pick(RARE_SECOND);
-      if (slot === 'cannon' && base && base.tag) {
-        name += ' · ' + base.tag;
-      }
+      IS.RNG.next(); // once the first word; the order of rolls stays as it was
+      name = rareName(base, U.pick(RARE_SECOND));
     }
 
-    return nameSetPiece({
+    return nameByPicture({
       uid: nextItemUid++,
       slot: slot,
       kind: slot === 'cannon' ? style : base.kind,
@@ -630,7 +645,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (item.slot === 'cannon') return item.style || 'standard';
     if (UNIQUE_KINDS[item.uniqueId]) return UNIQUE_KINDS[item.uniqueId];
     if (item.kind) return item.kind;
-    var bases = item.slot === 'hull' ? HULL_BASES : (item.slot === 'tracks' ? TRACK_BASES : RELIC_BASES);
+    var bases = BASES[item.slot];
     if (item.isStarter) return bases[0].kind;
     var low = (item.name || '').toLowerCase();
     var named = bases.find(function (b) { return low.indexOf(b.name.toLowerCase()) !== -1; });
@@ -995,7 +1010,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     out.affixes = merged;
     out.setId = baseItem.setId || otherItem.setId || (nextRar === 'mythic' ? rollSetForItem(out.slot, out.style, out.uniqueId, 'mythic') : null);
-    nameSetPiece(out);
+    nameByPicture(out);
     if (nextRar === 'mythic' && out.name.indexOf('★') !== 0) {
       out.name = '★ ' + out.name;
       out.uniqueDesc = out.uniqueDesc || 'Выковано в кубе из двух вещей.';

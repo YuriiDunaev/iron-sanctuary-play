@@ -51,6 +51,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.evoStormTimer = 0.4;
     this.evoMeteorTimer = 2.4;
     this.bossBonusUniques = 0;
+    this.smugglerBuys = 0; // chests bought in the forge on this floor
     this.siegeWave = 0;
     this.siegePrepTimer = 0;
     this.rewardWait = 0;
@@ -813,7 +814,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     'siegeTriggered', 'bossBonusUniques', 'siegeWave', 'siegePrepTimer', 'escortProgress', 'escortAmbushStep',
     'huntTargetsTotal', 'huntTargetsKilled', 'huntEnrageTimer', 'eventSpawnTimer', 'cataclysmTimer', 'patrolTimer',
     'freezeTimer', 'bossEclipseTimer', 'crewOrderCd', 'driverSurgeTimer', 'entitySeq',
-    'rewardWait', 'findDebt', 'promises', 'emptyTimer', 'emptyGroups', 'altarsTotal'
+    'rewardWait', 'findDebt', 'promises', 'emptyTimer', 'emptyGroups', 'altarsTotal', 'smugglerBuys'
   ];
   var FLOOR_LISTS = ['altars', 'chests', 'props', 'forgeZones', 'mines', 'lootDrops', 'hotWarnings', 'hotTiles', 'shopItems'];
   var FLOOR_PLAYER_KEYS = [
@@ -1292,6 +1293,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.evoStormTimer = 0.4;
     this.evoMeteorTimer = 2.4;
     this.bossBonusUniques = 0;
+    this.smugglerBuys = 0; // chests bought in the forge on this floor
     this.siegeWave = 0;
     this.siegePrepTimer = 0;
     this.rewardWait = 0;
@@ -3414,7 +3416,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var changes = this._statChanges(before, this.player.stats);
     if (res.soldGold > 0) changes.push({ text: 'старое продано +' + res.soldGold + ' ●', good: true });
     this.addFloatingText(this.player.x, this.player.y - 26, '▲ ' + item.name, '#7bff8d', 14);
-    this.ui.showPickupCard(IS.Sprites.forItem(item), item.name, changes, IS.RARITIES[item.rarity].color);
+    this.ui.showPickupCard(IS.Icons.itemSrc(item), item.name, changes, IS.RARITIES[item.rarity].color);
     this.ui.updateHud();
     return true;
   };
@@ -6535,11 +6537,13 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (p.gold < price || p.inventory.length >= p.maxInventory) return null;
     p.gold -= price;
     var fBonus = this.getBaseUpgradeLevel('forge') * 0.04;
-    var r = Math.random();
-    var rar = r < (0.16 + fBonus) ? 'unique' : (r < (0.56 + fBonus) ? 'rare' : 'magic');
-    var item = this.genLootItem(this.getLootLevel(), null, rar);
+    var item = this._fairFind('SMUGGLER-' + this.smugglerBuys++, function () {
+      var r = this.fairDaily ? IS.RNG.next() : Math.random();
+      var rar = r < (0.16 + fBonus) ? 'unique' : (r < (0.56 + fBonus) ? 'rare' : 'magic');
+      return this.genLootItem(this.getLootLevel(), null, rar);
+    });
     p.addToInventory(item);
-    IS.Sound.playLootDrop(rar);
+    IS.Sound.playLootDrop(item.rarity);
     this.saveRun();
     return item;
   };

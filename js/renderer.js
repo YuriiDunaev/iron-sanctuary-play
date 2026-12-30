@@ -1106,7 +1106,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     for (i = 0; i < game.fireJumps.length; i++) this._drawFireJump(ctx, game.fireJumps[i]);
     for (i = 0; i < game.projectiles.length; i++) {
-      this._drawProjectile(ctx, game.projectiles[i], now);
+      if (game.projectiles[i].fromPlayer) this._drawProjectile(ctx, game.projectiles[i], now); // the enemy's: _drawSigns
     }
     for (i = 0; i < game.lightningArcs.length; i++) {
       var arc = game.lightningArcs[i];
@@ -1777,18 +1777,30 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.restore();
     if (p.hp > 0) this._drawOutline(ctx, this._chassisParts(p), IS.SIGNS.own, p.x, p.y, p.hullAngle, this._chassisScale(p));
 
-    // A shell that hurts always flies in a red ring; its light core is seen on a bright floor
+    // A shell that hurts flies above the darkness, with red fire behind it. Nothing covers its picture
     for (i = 0; i < game.projectiles.length; i++) {
-      var pr = game.projectiles[i];
-      if (pr.fromPlayer) continue;
-      ctx.beginPath();
-      ctx.arc(pr.x, pr.y, pr.radius + 3.5, 0, Math.PI * 2);
-      [[5.6, '#000000'], [3.4, IS.SIGNS.danger], [1, '#ffe9e4']].forEach(function (line) {
-        ctx.lineWidth = line[0];
-        ctx.strokeStyle = line[1];
-        ctx.stroke();
-      });
+      if (!game.projectiles[i].fromPlayer) this._drawHotShell(ctx, game.projectiles[i]);
     }
+  };
+
+  Renderer.prototype._drawHotShell = function (ctx, pr) {
+    var r = pr.radius, len = Math.max(18, r * 5), wide = r + 1.5, trail = this._softArt('trail', IS.SIGNS.danger);
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(pr.x + 2, pr.y + 8, len * 0.32, r * 0.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.translate(pr.x, pr.y);
+    ctx.rotate(pr.angle);
+    this._drawSoftGlow(ctx, IS.SIGNS.danger, len * 0.95);
+    // Twice: one layer of the fire is too thin for a bright floor. Inside it is the colour of the effect
+    ctx.drawImage(trail, -len * 2.3, -wide, len * 2.3, wide * 2);
+    ctx.drawImage(trail, -len * 2.3, -wide, len * 2.3, wide * 2);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(this._softArt('trail', pr.color || '#ff9a5a'), -len * 1.5, -r * 0.7, len * 1.5, r * 1.4);
+    ctx.globalCompositeOperation = 'source-over';
+    IS.Sprites.draw(ctx, 'shot_enemy', { fit: len });
+    ctx.restore();
   };
 
   // A row of kills: a ring of fire that grows with every kill and burns down with the time left

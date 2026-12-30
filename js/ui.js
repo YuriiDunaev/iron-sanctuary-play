@@ -584,12 +584,13 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // ==================== CONTRACTS ====================
   // One goal: its text, how far it is and what it opens
-  // The second kit of the chosen tank, once its contract is finished
+  // The two starts of the chosen tank as pictures: a cannon and a skill. The second one is opened by a contract
   UIManager.prototype._renderKitRow = function () {
     var self = this, g = this.game, id = this.viewedClass, kit = IS.KITS[id];
     var row = document.getElementById('kit-row');
     var open = !!kit && g.meta.unlockedClasses.indexOf(id) !== -1 && IS.Contracts.has(g.meta, 'kit', id);
     document.getElementById('kit-block').classList.toggle('hidden', !open);
+    document.getElementById('guns-block').classList.toggle('hidden', open);
     row.innerHTML = '';
     if (!open) return;
     var cls = IS.TANK_CLASSES.find(function (c) { return c.id === id; });
@@ -599,7 +600,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       btn.className = 'kit-btn' + (chosen ? ' selected' : '');
       btn.setAttribute('aria-pressed', chosen ? 'true' : 'false');
       btn.title = o.name;
-      btn.textContent = IS.WEAPON_STYLE_LABELS[o.style] + ' и ' + IS.SKILLS[o.skill].short;
+      btn.setAttribute('aria-label', IS.WEAPON_STYLE_LABELS[o.style] + ' и ' + IS.SKILLS[o.skill].short);
+      btn.innerHTML = '<span class="kit-part"><img src="assets/icons/item_gun_' + o.style + '.png" alt="" draggable="false"><b>' + IS.WEAPON_STYLE_LABELS[o.style] + '</b></span>' +
+        '<span class="kit-part">' + IS.Icons.skillPicture(o.skill, 'kit-skill') + '<b>' + IS.SKILLS[o.skill].short + '</b></span>';
       btn.onclick = function () {
         g.meta.kits[id] = o.on;
         g.saveMeta();

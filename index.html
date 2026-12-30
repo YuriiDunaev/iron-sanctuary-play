@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
   <link rel="apple-touch-icon" href="assets/icons/app_icon.png" />
   <title>TANKONAUT</title>
-  <link rel="stylesheet" href="styles.css?v=14f005db" />
+  <link rel="stylesheet" href="styles.css?v=1205061f" />
 </head>
 <body>
   <!-- Over everything until the menu can be shown, and before a fight whose pictures are still on the way -->
@@ -503,7 +503,7 @@
           <button class="set-row" id="set-equip" role="switch"><span>Надевать лучшее сразу</span><i></i></button>
           <button class="set-row" id="set-shake" role="switch"><span>Дрожание экрана</span><i></i></button>
           <button class="set-row" id="set-fullscreen" role="switch"><span>Полный экран</span><i></i></button>
-          <div class="set-row hidden" id="set-home-screen"><span>Полный экран</span><span class="set-way"><svg role="img" aria-label="Поделиться" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9H5v12h14V9h-3M12 15V3M8 6.5 12 2.5l4 4"/></svg>На экран «Домой»</span></div>
+          <button class="set-row hidden" id="set-home-screen"><span>Полный экран</span><span class="set-way">Как включить<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span></button>
         </div>
         <div class="set-drive">
           <div class="set-keys keys-only">
@@ -527,6 +527,16 @@
           <button class="gothic-btn menu-big" id="btn-settings-close">Назад</button>
           <button class="gothic-btn primary-btn menu-big" id="btn-settings-next">В бой</button>
         </div>
+      </div>
+      <!-- An iPhone gives the full screen only to a game opened from its home screen: three steps -->
+      <div class="menu-full hidden" id="home-way">
+        <div class="menu-head"><h2 class="menu-title">Полный экран</h2></div>
+        <ol class="way-steps">
+          <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9H5v12h14V9h-3M12 15V3M8 6.5 12 2.5l4 4"/></svg><span><b>Поделиться</b>В браузере, иногда под&nbsp;«•••»</span></li>
+          <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg><span><b>На экран «Домой»</b>Пункт в списке</span></li>
+          <li><img src="assets/icons/app_icon.png" alt="" draggable="false"><span><b>Откройте значок</b><i id="home-way-progress">Прогресс там начнётся заново</i></span></li>
+        </ol>
+        <div class="menu-actions"><button class="gothic-btn primary-btn menu-big" id="btn-home-way-close">Понятно</button></div>
       </div>
     </div>
 
@@ -568,7 +578,8 @@
   <script src="js/renderer.js?v=b2d4f3d2"></script>
   <script src="js/touch.js?v=4d1d9c16"></script>
   <script src="js/update.js?v=80a54e63"></script>
-  <script src="js/ui.js?v=9c824fe2"></script>
-  <script src="js/game.js?v=4c18afba"></script>
+  <script src="js/homescreen.js?v=c1dc3a69"></script>
+  <script src="js/ui.js?v=10874de3"></script>
+  <script src="js/game.js?v=663b3513"></script>
 </body>
 </html>

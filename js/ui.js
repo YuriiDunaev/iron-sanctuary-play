@@ -851,12 +851,15 @@ window.IronSanctuary = window.IronSanctuary || {};
       var change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
       if (change && change.catch) change.catch(function () {}); // the browser may refuse; the switch then stays as it was
     });
+    byId('set-home-screen').addEventListener('click', function () { self.showHomeWay(true); });
+    byId('btn-home-way-close').addEventListener('click', function () { self.showHomeWay(false); });
     document.addEventListener('fullscreenchange', function () { self.syncSettings(); });
     // The window lies over the pause: while it is open, the keys do not reach the game
     window.addEventListener('keydown', function (ev) {
       if (byId('settings-screen').classList.contains('hidden')) return;
       ev.stopPropagation();
-      if (ev.code === 'Escape') { self.closeSettings(); IS.Update.moment(); }
+      if (ev.code === 'Escape' && !byId('home-way').classList.contains('hidden')) self.showHomeWay(false);
+      else if (ev.code === 'Escape') { self.closeSettings(); IS.Update.moment(); }
       else if (ev.code === 'KeyM') IS.Sound.toggleMute();
       else if (ev.code === 'KeyN') IS.Sound.toggleMusicMute();
       else if (ev.code === 'KeyT') g.setAutoFire(!g.autoFire);
@@ -877,6 +880,17 @@ window.IronSanctuary = window.IronSanctuary || {};
   UIManager.prototype.closeSettings = function () {
     document.getElementById('settings-screen').classList.add('hidden');
     this.settingsFrom.focus({ preventScroll: true });
+  };
+
+  // The steps to the full screen on an iPhone take the place of the settings
+  UIManager.prototype.showHomeWay = function (on) {
+    var way = document.getElementById('home-way');
+    way.classList.toggle('hidden', !on);
+    if (on) IS.HomeScreen.leave(this.game).then(function (moved) {
+      document.getElementById('home-way-progress').textContent = moved ? 'Прогресс перейдёт туда' : 'Прогресс там начнётся заново';
+    });
+    way.previousElementSibling.classList.toggle('hidden', on);
+    document.getElementById(on ? 'btn-home-way-close' : 'set-home-screen').focus({ preventScroll: true });
   };
 
   UIManager.prototype.syncSettings = function () {
@@ -904,7 +918,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     flip('set-shake', !this.game.meta.noShake);
     flip('set-fullscreen', !!document.fullscreenElement);
     document.getElementById('set-fullscreen').classList.toggle('hidden', !document.fullscreenEnabled);
-    // An iPhone gives the full screen only to videos. From its home screen the game opens without the bars
+    // An iPhone gives the full screen only to videos: the row opens the way over the home screen
     document.getElementById('set-home-screen').classList.toggle('hidden', !!document.fullscreenEnabled || navigator.standalone !== false);
   };
 

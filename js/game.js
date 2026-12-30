@@ -7467,6 +7467,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // Boot game when DOM is ready
   window.addEventListener('DOMContentLoaded', function () {
-    IS.game = new Game();
+    var start = function () { IS.game = new Game(); };
+    if (!IS.HomeScreen.take(start)) start();
   });
 })(window.IronSanctuary);

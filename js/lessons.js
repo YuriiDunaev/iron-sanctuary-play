@@ -125,6 +125,12 @@
       return !g.lessons || !l || (g.meta.learnedFloor >= l.floor && g.meta.runsDone >= (l.run || 0));
     },
 
+    // Will it be open when this floor is reached
+    openOn: function (g, id, floor) {
+      var l = BY_ID[id];
+      return this.open(g, id) || (Math.min(IS.LESSON_LAST_FLOOR, floor) >= l.floor && g.meta.runsDone >= (l.run || 0));
+    },
+
     // The base in the main menu: there the plan of the last run says nothing
     homeOpen: function (meta) {
       return meta.learnedFloor >= BY_ID.base.floor && meta.runsDone >= BY_ID.base.run;

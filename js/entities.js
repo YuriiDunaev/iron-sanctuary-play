@@ -1053,6 +1053,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   EnemyTank.prototype.takeDamage = function (amount, isCrit, game, silent, hitFromAngle) {
     if (this.hp <= 0) return;
+    if (this.move && (this.move.under || this.move.up > 0)) return; // a boss under the floor or in a leap
     if (this.waits) { // the sleeping boss: a hit from near wakes him, a stray spark far from the player does nothing
       if (IS.UTILS.dist(this.x, this.y, game.player.x, game.player.y) > IS.QUICK.near) return;
       game._startBossSiege();
@@ -1190,6 +1191,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.angle = Math.atan2(opts.vy, opts.vx);
     this.radius = opts.radius || 4;
     this.fromPlayer = !!opts.fromPlayer;
+    this.stray = !!opts.stray; // not from the gun of the player: turrets, drones, splinters of a killed enemy
     this.owner = opts.owner || null;
     this.damage = opts.damage || 15;
     this.isCrit = !!opts.isCrit;

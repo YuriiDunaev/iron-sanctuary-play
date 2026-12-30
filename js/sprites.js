@@ -74,6 +74,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     raid_breach: [96, 0.2, 0.5],
     prop_barricade: [150, 0.5, 0.5],
     prop_forge: [84, 0.5, 0.5],
+    prop_cage: [76, 0.5, 0.47],
+    prop_cage_open: [71.5, 0.5, 0.5],
     prop_forge_lit: [84, 0.5, 0.5],
     elite_absorb: [24, 0.5, 0.5],
     elite_berserker: [26, 0.5, 0.5],

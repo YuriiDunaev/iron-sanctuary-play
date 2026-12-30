@@ -1483,7 +1483,13 @@ window.IronSanctuary = window.IronSanctuary || {};
     siege: { id: 'siege', goal: 'Защитите Орла', why: 'Босс придёт с последней волной' },
     escort: { id: 'escort', goal: 'Проводите Орла к порталу', why: 'Он едет, пока вы рядом' },
     forges: { id: 'forges', goal: 'Захватите горны', why: 'Встаньте в круг, и горн начнёт бить врагов' },
-    hunt: { id: 'hunt', goal: 'Уничтожьте титанов', why: 'Они охотятся по одному, босс последний' }
+    hunt: { id: 'hunt', goal: 'Уничтожьте титанов', why: 'Они охотятся по одному, босс последний' },
+    rescue: { id: 'rescue', goal: 'Освободите экипаж', why: 'Клетку открывают, когда рядом нет врагов' }
+  };
+
+  // Rare tasks: offered on these floors in place of one of the paths until taken, once in a run
+  IS.RARE_TASKS = {
+    rescue: { from: 3, to: 9 } // only where somebody joins the crew
   };
 
   // How each task plays (specs/living-floors/, scenario 2).
@@ -1500,7 +1506,12 @@ window.IronSanctuary = window.IronSanctuary || {};
     forges: { crowd: 0.35, guard: 1.8, pay: 1.26, gold: 36, boss: 'Он идёт гасить горны',
       damage: 0.3, range: 300, hp: 420, hpPower: 130 },
     hunt: { crowd: 0.35, guard: 0.35, pay: 1.8, gold: 50, boss: 'Он последний из титанов',
-      first: 3, next: 40, soon: 3 }
+      first: 3, next: 40, soon: 3 },
+    rescue: { crowd: 0.3, guard: 0.3, pay: 1.3, gold: 100, boss: 'Он сторожил клетку',
+      guards: 3,                       // usual packs around the cage
+      from: 80, to: 300,               // how far from the cage they stand
+      away: 480,                       // how far from the start of the tank the cage is
+      radius: 74, clear: 230, open: 1.6 } // the tank stands so near, no enemy so near, for so many seconds
   };
 
   // desc: what the altar does now; bossDesc: what the boss gets if it is still standing
@@ -1579,7 +1590,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     {
       id: 'blood_pact',
       name: 'Кровавый Договор',
-      word: 'Убийства чинят танк, ремкомплекты не работают',
+      word: 'Танк чинят только убийства',
       icon: '🩸',
       cost: 'Ремкомплекты не работают',
       gain: 'Убийство чинит 10% прочности, золото +40%',
@@ -2052,7 +2063,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     siege: 'base_walls',
     escort: 'crest',
     forges: 'base_forge',
-    hunt: 'ui_skull'
+    hunt: 'ui_skull',
+    rescue: 'ui_skull'
   };
   var EMOJI_ART = {
     '🛡️': 'slot_hull', '🛡': 'slot_hull',

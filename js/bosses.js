@@ -577,7 +577,8 @@
     var c = Math.cos(s.a), n = Math.sin(s.a);
     g.projectiles.push(new IS.Projectile({
       x: s.x + c * 20, y: s.y + n * 20, vx: c * rule.speed, vy: n * rule.speed, radius: rule.radius, owner: e, style: style,
-      damage: Math.round(e.damage * rule.hit), rolls: rolls, life: life, color: color, brickPower: 3
+      damage: Math.round(e.damage * rule.hit), rolls: rolls, life: life, color: color, brickPower: 3,
+      sparesEagle: true // meant for the tank, even if he has turned to the Eagle meanwhile
     }));
   }
 
@@ -649,7 +650,6 @@
       var k = U.clamp(1 - m.t / rule.act, 0, 1), s = m.spots[0];
       e.x = m.from.x + (s.x - m.from.x) * k;
       e.y = m.from.y + (s.y - m.from.y) * k;
-      e.phaseInvulnTimer = Math.max(e.phaseInvulnTimer || 0, 0.05);
       m.up = m.t > 0 ? Math.max(0.01, Math.sin(k * Math.PI)) : 0;
       if (m.t > 0) return;
       this.land(g, e, m, rule, s);
@@ -676,7 +676,6 @@
     },
     warn: function (g, e, m, rule, dt) {
       var s = m.spots[0], d = U.dist(e.x, e.y, s.x, s.y), step = Math.min(d, 340 * dt);
-      e.phaseInvulnTimer = Math.max(e.phaseInvulnTimer || 0, 0.05);
       if (d > 0.5) {
         e.x += (s.x - e.x) * step / d;
         e.y += (s.y - e.y) * step / d;

@@ -889,6 +889,15 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.restore();
     }
 
+    // The cage of the prisoner. Its circle fills while the tank opens the lock
+    if (game.cage && sees(game.cage, 100)) {
+      ctx.save();
+      ctx.translate(game.cage.x, game.cage.y);
+      if (!game.cage.open && !game.cage.shut) this._drawRuneCircle(ctx, IS.TASKS.rescue.radius, '#ffd85e', now, 1, game.cage.progress / 100);
+      IS.Sprites.draw(ctx, game.cage.open ? 'prop_cage_open' : 'prop_cage', {});
+      ctx.restore();
+    }
+
     // Interactive Map Props (Explosive Barrels, Neutral Capturable Turrets, Tesla Pylons!)
     for (i = 0; i < (game.props || []).length; i++) {
       if (sees(game.props[i], 60)) this._drawProp(ctx, game.props[i], now);
@@ -3113,7 +3122,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawSoft(ctx, 'bubble', '#8cefff', r + 5, 0.9);
       IS.Sprites.draw(ctx, 'fx_frost', { fit: r * 2 + 14 });
     }
-    if (e.tier === 'boss' && (e.phaseInvulnTimer || 0) > 0 && !(e.move && e.move.up)) {
+    if (e.tier === 'boss' && (e.phaseInvulnTimer || 0) > 0) {
       this._drawSoft(ctx, 'ring', '#ffb83c', body + 12, 0.85 + 0.12 * Math.sin(now * 5));
     }
     if (e.teslaWardActive) {
@@ -3793,6 +3802,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     for (i = 0; i < (game.forgeZones || []).length; i++) {
       punchLight(game.forgeZones[i].x, game.forgeZones[i].y, game.forgeZones[i].radius * 1.35, 'rgba(255, 245, 225, 0.6)');
     }
+    if (game.cage) punchLight(game.cage.x, game.cage.y, 130, 'rgba(255, 232, 190, 0.85)'); // a lamp burns in it
     for (i = 0; i < (game.props || []).length; i++) {
       if (game.props[i].kind === 'neutral_turret') punchLight(game.props[i].x, game.props[i].y, 58, 'rgba(235, 255, 235, 0.55)');
     }

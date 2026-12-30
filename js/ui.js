@@ -18,6 +18,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.trophyOpen = false;
     this._crewRecruitQueue = [];
     this._sayNext = []; // banners that wait
+    this._windowWasOpen = false;
     this._crewRecruitTimer = null;
     this._crewCalloutTimer = null;
     this._lastCrewOrderId = null;
@@ -108,8 +109,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (typeof Image === 'undefined' || !document.images) return;
     var self = this, scene = new Image();
     scene.src = IS.Icons.path('menu_scene');
-    // The windows of a run have metal keys: asked for in advance, but the menu does not wait for them
-    ['btn_up', 'btn_down'].forEach(function (name) { new Image().src = 'assets/icons/' + name + '.webp'; });
     var pics = [scene].concat(Array.prototype.filter.call(document.images, function (im) { return im.closest('#menu-main'); }));
     var come = function () { return pics.filter(function (im) { return im.complete; }).length; };
     this._cover(function () { return come() === pics.length; }, function () { return come() / pics.length; }, function () { self.menuCame = true; IS.Update.menuHere(); });
@@ -1119,14 +1118,24 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // ==================== BANNERS & QUIET EVENT LOG ====================
-  // Banners and the log never lie over an open window: what was on screen waits hidden,
+  // Banners and the log never lie over an open window: they wait hidden and their time stands still,
   // and an answer to an action in the window is one line under it.
   UIManager.prototype.syncWindowState = function () {
     var open = this.isModalOpen();
     if (open === this._windowWasOpen) return;
     this._windowWasOpen = open;
     document.body.classList.toggle('window-open', open);
-    if (!open) document.getElementById('window-note').classList.add('hidden');
+    if (open) {
+      clearTimeout(this._sayTimer);
+      this._windowSince = performance.now();
+      return;
+    }
+    document.getElementById('window-note').classList.add('hidden');
+    var now = this.els.bannerContainer.children[0], hid = performance.now() - this._windowSince;
+    this._sayNext.forEach(function (m) { m._since += hid; });
+    if (!now) return;
+    if (this._windowSince - now._shown < 1500) this._show(now); // not read yet: said again
+    else this._sayDone(now);
   };
 
   UIManager.prototype._windowNote = function (text) {
@@ -1175,12 +1184,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     IS.PadSigns.swap(div); // the input may have changed while it waited
     this.els.bannerContainer.appendChild(div);
     clearTimeout(this._sayTimer);
-    this._sayTimer = setTimeout(function () {
-      if (div.parentNode) div.parentNode.removeChild(div);
-      var next;
-      while ((next = self._sayNext.shift()) && performance.now() - next._since > 6000);
-      if (next) self._show(next);
-    }, 3450);
+    this._sayTimer = setTimeout(function () { self._sayDone(div); }, 3450);
+  };
+
+  UIManager.prototype._sayDone = function (div) {
+    if (div.parentNode) div.parentNode.removeChild(div);
+    var next;
+    while ((next = this._sayNext.shift()) && performance.now() - next._since > 6000);
+    if (next) this._show(next);
   };
 
   UIManager.prototype.clearBanners = function () {
@@ -1782,8 +1793,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     cardsEl.innerHTML = '';
     var availMuts = IS.ABYSS_MUTATIONS.filter(function (m) { return !g.abyssMutations[m.id]; });
 
-    if (nextFl <= finalFloor && g.campaignGraph && g.campaignGraph[nextFl]) {
-      var routeRow = g.campaignGraph[nextFl];
+    var routeRow = nextFl <= finalFloor && g.routeRow(nextFl);
+    if (routeRow) {
       // A trophy helps to choose only when the paths have different bosses: the last floor has one for all
       var ownTrophies = routeRow.map(function (node) {
         var theme = IS.FLOOR_THEMES.find(function (t) { return t.id === node.biomeId; }) || IS.FLOOR_THEMES[0];
@@ -1796,6 +1807,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           var modeId = node.modeId || 'altars';
           var biome = IS.FLOOR_THEMES.find(function (t) { return t.id === node.biomeId; }) || IS.FLOOR_THEMES[0];
           var bonus = IS.ROUTE_BONUSES && IS.ROUTE_BONUSES.find(function (x) { return x.id === node.bonusId; });
+          if (modeId === 'rescue') bonus = { word: 'Опытный ' + g.joinsOn(nextFl).role.toLowerCase(), desc: 'Сядет в танк уже обученным: первый навык можно выбрать сразу' };
           var bossObj = IS.BOSSES[(nextFl === finalFloor) ? 'iron_lord' : biome.bossId];
           var card = document.createElement('button');
           card.className = 'route-card';

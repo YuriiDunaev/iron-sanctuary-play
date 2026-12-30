@@ -46,6 +46,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.hotTiles = [];
     this.activeEvent = null;
     this.runCrew = []; // crew members of this run: they join on their floors
+    this.rareDone = {}; // rare tasks taken in this run
+    this.prisoner = null; // who waits in the cage of this floor
+    this.cage = null;
+    this.freedCard = false;
     this.eventSpawnTimer = 26;
     this.cataclysmTimer = 18;
     this.evoStormTimer = 0.4;
@@ -192,7 +196,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
 
       if (ev.repeat) return;
-      if (self.ui.crewCardOpen && self.floorWaits() && !self.ui.isModalOpen()) {
+      if (self.cardStops() && !self.ui.isModalOpen()) {
         if (code === 'Tab') ev.preventDefault();
         if (['Enter', 'NumpadEnter', 'Space', 'Escape'].indexOf(code) !== -1 && performance.now() - self.ui.crewCardAt > 400) {
           ev.preventDefault();
@@ -650,7 +654,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var newlyRecruited = [];
     for (var i = 0; i < IS.CREW_ROSTER.length; i++) {
       var def = IS.CREW_ROSTER[i];
-      if (this.isCrewUnlocked(def.id)) continue;
+      if (this.isCrewUnlocked(def.id) || def.id === this.prisoner) continue;
       if (fl >= (def.unlockFloor || 2) && this.isCrewLessonOpen(def.id)) {
         this.runCrew.push(def.id);
         newlyRecruited.push(def);
@@ -673,6 +677,31 @@ window.IronSanctuary = window.IronSanctuary || {};
         if (this.ui) this.ui.updateHud(true);
       }
     }
+  };
+
+  // Who joins on this floor; of several the last one
+  Game.prototype.joinsOn = function (floor) {
+    var self = this;
+    var list = IS.CREW_ROSTER.filter(function (def) {
+      return !self.isCrewUnlocked(def.id) && floor >= def.unlockFloor && IS.Lessons.openOn(self, def.id === 'commander' ? 'crew' : def.id, floor);
+    });
+    return list.length ? list[list.length - 1] : null;
+  };
+
+  // The paths to a floor. A rare task takes the place of one of them, by the seed: the saved graph stays as it is
+  Game.prototype.routeRow = function (floor) {
+    var row = this.campaignGraph && this.campaignGraph[floor], self = this;
+    if (!row) return null;
+    row = row.slice();
+    var free = row.map(function (_, i) { return i; });
+    Object.keys(IS.RARE_TASKS).forEach(function (id) {
+      var rule = IS.RARE_TASKS[id];
+      if (floor < rule.from || floor > rule.to || self.rareDone[id] || !free.length) return;
+      if (id === 'rescue' && !self.joinsOn(floor)) return;
+      var at = free.splice(Math.floor(IS.RNG.at((self.runSeed || 'RESUME') + '|rare|' + id + floor) * free.length), 1)[0];
+      row[at] = Object.assign({}, row[at], { modeId: id, bonusId: id === 'rescue' ? null : row[at].bonusId });
+    });
+    return row;
   };
 
   Game.prototype.getBaseUpgradeLevel = function (partId) {
@@ -867,7 +896,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     'huntTargetsTotal', 'huntTargetsKilled', 'huntEnrageTimer', 'eventSpawnTimer', 'cataclysmTimer', 'patrolTimer',
     'freezeTimer', 'bossEclipseTimer', 'crewOrderCd', 'driverSurgeTimer', 'entitySeq',
     'fireSeq', 'suiteTimer', 'mateTimer', 'waveCd', 'rewardWait', 'findDebt', 'promises', 'emptyTimer', 'emptyGroups', 'altarsTotal', 'smugglerBuys',
-    'raid', 'raidWarning', 'raidNo', 'breaches', 'eagleLost', 'eagleMended', 'siegeDoor', 'barricades', 'huntNext'
+    'raid', 'raidWarning', 'raidNo', 'breaches', 'eagleLost', 'eagleMended', 'siegeDoor', 'barricades', 'huntNext', 'prisoner', 'cage'
   ];
   var FLOOR_LISTS = ['altars', 'chests', 'props', 'forgeZones', 'mines', 'lootDrops', 'hotWarnings', 'hotTiles', 'shopItems'];
   var FLOOR_PLAYER_KEYS = [
@@ -1044,6 +1073,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         kindsHad: this.kindsHad,
         freshKindFloor: this.freshKindFloor,
         runCrew: this.runCrew,
+        rareDone: this.rareDone,
         player: {
           classId: p.classId,
           level: p.level,
@@ -1127,6 +1157,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.findDebt = 0;
     this.runElapsedSec = 0;
     this.runCrew = [];
+    this.rareDone = {};
     this.ui.clearCrewRecruits();
     this.activeRouteBonus = null;
     this.forgeDiscount = 1.0;
@@ -1230,6 +1261,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // Runs saved before the crew joined in every run: keep the crew the profile had
     this.runCrew = (Array.isArray(saved.runCrew) ? saved.runCrew : (this.meta.unlockedCrew || [])).slice();
+    this.rareDone = saved.rareDone || {};
     this.ui.clearCrewRecruits();
 
     var sp = saved.player;
@@ -1289,7 +1321,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.activeRouteBonus = loadOpts.routeBonusId || (isResume ? this.activeRouteBonus : null);
     this.forgeDiscount = (this.activeRouteBonus === 'forge') ? 0.70 : 1.0;
     this.activeRift = riftModifier || IS.RIFT_MODIFIERS[0];
-    this.floorMode = floorMode || (floorNum === 1 ? 'altars' : 'altars');
+    this.floorMode = floorMode || 'altars';
     if (!isResume) this.victoryStats = null;
     if (newMutationId) {
       this.abyssMutations[newMutationId] = true;
@@ -1299,6 +1331,15 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.ui.showLessonHint('');
     var forgeWas = IS.Lessons.open(this, 'forge'); // before the lessons of this floor: could he be repaired for gold
     IS.Lessons.reach(this, floorNum);
+    this.prisoner = this.cage = null;
+    this.freedCard = false;
+    if (this.floorMode === 'rescue') {
+      var was = isResume && loadOpts.floorState && loadOpts.floorState.scalars, who = this.joinsOn(floorNum);
+      if (was) this.prisoner = was.prisoner || null;
+      else if (who && !loadOpts.portalOpen) this.prisoner = who.id;
+      else if (!isResume) this.floorMode = 'altars'; // nobody to free
+    }
+    if (!isResume && IS.RARE_TASKS[this.floorMode]) this.rareDone[this.floorMode] = true;
     if (this.player) {
       var power = IS.powerLevel(floorNum, this.circle);
       this.player.inventory.concat(Object.values(this.player.equipment)).forEach(function (it) { IS.Loot.refitItem(it, power); });
@@ -1565,6 +1606,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.ui._riftCache = null;
     this.circle += 1;
     this.circleNext = false;
+    this.rareDone = {};
     this.victoryStats = null;
     this.victoryShown = false;
     this.activeAscension = Math.min(IS.ASCENSION_LEVELS.length - 1, this.activeAscension + 1);
@@ -1744,8 +1786,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     var altarRoomIdx = isAltarMode ? [0, 2, 1, 3].slice(0, altarCount) : [];
     var rolesPool = firstFloor ? ['blood', 'wrath'] : ['shield', 'blood', 'wrath', 'abyss'];
     var task = IS.TASKS[this.floorMode] || IS.TASKS.altars;
+    var cageRoom = this.floorMode === 'rescue' ? this._placeCage() : -1;
 
     for (var i = 0; i < rooms.length; i++) {
+      if (i === cageRoom) continue; // has its own guard
       var rmRoom = rooms[i];
       var rx = rmRoom.cx * TS + TS / 2;
       var ry = rmRoom.cy * TS + TS / 2;
@@ -1819,7 +1863,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     var self = this;
     var rooms = this.map.rooms;
     var rm = (this.activeRift && this.activeRift.mods) || {};
-    if (this.floorMode === 'siege') {
+    if (this.floorMode === 'rescue') {
+      this._guardCage(floorNum, rm);
+    } else if (this.floorMode === 'siege') {
       this.siegeWave = 0;
       this.siegePrepTimer = this.wavePause();
       this.siegeDoor = this._waveDoor();
@@ -1922,21 +1968,83 @@ window.IronSanctuary = window.IronSanctuary || {};
     var size = Math.round((4 + Math.min(3, floorNum)) * IS.difficultyRules(this.runDifficulty).pack + (floorNum - 1) * IS.ENEMY_DENSITY.packPerFloor);
     if (lesson) size = Math.max(2, Math.round(size * lesson.pack));
     rule.groups.forEach(function (share, group) {
-      for (var i = 0; i < size; i++) {
-        var at = null;
-        for (var tries = 0; tries < 30 && !at; tries++) {
-          var ex = x + U.rand(-190, 190), ey = start - way * share + U.rand(-75, 75);
-          if (self._collidesMap(ex, ey, 16, false, false) || U.dist(ex, ey, x, start) < 530 || U.dist(ex, ey, self.player.x, self.player.y) < 420) continue;
-          if (!self.enemies.some(function (e) { return U.dist(e.x, e.y, ex, ey) < 42; })) at = { x: ex, y: ey };
-        }
-        if (!at) continue;
-        var tier = IS.Lessons.tierOf(self, i === 0 ? (group % 2 ? 'champion' : 'unique') : 'normal');
-        var en = new IS.EnemyTank(at.x, at.y, self._pickEnemyType(floorNum), floorNum, tier, rm, self.abyssMutations);
-        en.uid = self.entitySeq++;
-        if (lesson && tier === 'normal') en.lessonPay = lesson.pay / lesson.pack;
-        self.enemies.push(en);
-      }
+      self._postGuards(size, group % 2 ? 'champion' : 'unique', rm, function () { return { x: x + U.rand(-190, 190), y: start - way * share + U.rand(-75, 75) }; });
     });
+  };
+
+  // A pack in the places that spot() gives; the first of it is an elite. Far from the Eagle and from the tank
+  Game.prototype._postGuards = function (size, elite, rm, spot) {
+    var floorNum = this.map.floor, lesson = IS.Lessons.floorRules(this), eagle = this.map.getEagleWorldPos(), self = this, out = [];
+    var south = (this.map.eagleTile.r - 10) * TS; // the courtyard of the Eagle begins here
+    for (var i = 0; i < size; i++) {
+      var at = null;
+      for (var tries = 0; tries < 30 && !at; tries++) {
+        var q = spot();
+        if (q.y >= south || this._collidesMap(q.x, q.y, 16, false, false) || U.dist(q.x, q.y, eagle.x, eagle.y) < 530 || U.dist(q.x, q.y, this.player.x, this.player.y) < (rm.breakout ? 200 : 420)) continue;
+        if (!this.enemies.some(function (e) { return U.dist(e.x, e.y, q.x, q.y) < 42; })) at = q;
+      }
+      if (!at) continue;
+      var tier = IS.Lessons.tierOf(this, i === 0 ? elite : 'normal');
+      var en = new IS.EnemyTank(at.x, at.y, this._pickEnemyType(floorNum), floorNum, tier, rm, this.abyssMutations);
+      en.uid = self.entitySeq++;
+      if (lesson && tier === 'normal') en.lessonPay = lesson.pay / lesson.pack;
+      this.enemies.push(en);
+      out.push(en);
+    }
+    return out;
+  };
+
+  // The cage of the prisoner stands in one of the northern rooms, by the seed, and not beside the tank: a break-out
+  // begins in the north. Returns the number of the room
+  Game.prototype._placeCage = function () {
+    var m = this.map, eagle = m.getEagleWorldPos(), p = this.player, away = function (o) { return U.dist(o.x, o.y, p.x, p.y); };
+    var north = m.rooms.map(function (r, i) { return { i: i, x: r.cx * TS + TS / 2, y: r.cy * TS + TS / 2, c: r.cx, r: r.cy }; })
+      .filter(function (o) { return o.r <= m.eagleTile.r - 13 && U.dist(o.x, o.y, eagle.x, eagle.y) >= 530 + IS.TASKS.rescue.from; });
+    var far = north.filter(function (o) { return away(o) >= IS.TASKS.rescue.away; });
+    if (!far.length) far = north.sort(function (a, b) { return away(b) - away(a); }).slice(0, 1);
+    var room = far[Math.floor(IS.RNG.at((this.runSeed || 'RESUME') + '|cage|' + m.floor) * far.length)];
+    for (var k = 0; k < 9; k++) m.setTile(room.c - 1 + k % 3, room.r - 1 + Math.floor(k / 3), T.FLOOR);
+    this.cage = { x: room.x, y: room.y, progress: 0, open: false, shut: true, guards: 0 };
+    return room.i;
+  };
+
+  Game.prototype._guardCage = function (floorNum, rm) {
+    var rule = IS.TASKS.rescue, at = this.cage, lesson = IS.Lessons.floorRules(this), all = [];
+    var size = Math.round((4 + Math.min(3, floorNum)) * IS.difficultyRules(this.runDifficulty).pack + (floorNum - 1) * IS.ENEMY_DENSITY.packPerFloor);
+    if (lesson) size = Math.max(2, Math.round(size * lesson.pack));
+    for (var n = 0; n < rule.guards; n++) {
+      all = all.concat(this._postGuards(size, n ? 'champion' : 'unique', rm, function () {
+        var a = U.rand(0, Math.PI * 2), d = U.rand(rule.from, rule.to);
+        return { x: at.x + Math.cos(a) * d, y: at.y + Math.sin(a) * d };
+      }));
+    }
+    all.forEach(function (e) { e.guard = true; });
+    at.guards = all.length;
+  };
+
+  // The lock yields when nobody of the enemy is near. After the card of the freed one the boss comes
+  Game.prototype._updateCage = function (dt) {
+    var c = this.cage, rule = IS.TASKS.rescue, p = this.player;
+    if (!c || c.open) {
+      this._startBossSiege();
+      return;
+    }
+    var near = U.dist(p.x, p.y, c.x, c.y) <= rule.radius;
+    c.shut = this._enemyWithin(c.x, c.y, rule.clear);
+    if (near && !c.shut) c.progress = Math.min(100, c.progress + dt * 100 / rule.open);
+    else if (!near) c.progress = Math.max(0, c.progress - dt * 25);
+    if (c.progress < 100) return;
+    c.open = true;
+    var gold = rule.gold * this.getPowerLevel(), who = this.prisoner;
+    p.gold += gold;
+    this._goldText(c, gold);
+    this.spawnShockRing(c.x, c.y, 120, '#ffd85e');
+    this.spawnParticles(c.x, c.y, '#c9d4e0', 24, 170);
+    if (!who) return;
+    this.prisoner = null;
+    Object.assign(p.crew[who], { level: 2, xp: 0, xpToNext: Math.round(130 * 1.52) }); // his first skill can be chosen at once
+    this.freedCard = true;
+    this._checkCrewUnlocks(false);
   };
 
   // From which side the next wave comes: known before it, and never the same twice in a row
@@ -1946,7 +2054,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var free = sides.filter(function (s) { return s !== last; });
       last = free[Math.floor(IS.RNG.at(key + w) * free.length)];
     }
-    var door = last !== 'front' && this._doorAt([last], key + this.siegeWave);
+    var door = last !== 'front' && this._doorAt([last], key + this.siegeWave, true);
     if (door) return door;
     var at = this._pointOnWay(this.map.getEagleWorldPos(), this.map.getPortalWorldPos(), IS.QUICK.waveFrom);
     return { side: 'front', x: at.x, y: at.y };
@@ -2055,6 +2163,14 @@ window.IronSanctuary = window.IronSanctuary || {};
         if (sleeper.length) out.note = 'Последним проснётся босс';
         out.done = this.huntTargetsKilled;
         out.top = 78;
+      } else if (this.floorMode === 'rescue' && this.cage) {
+        var cage = this.cage, guards = this.enemies.filter(function (e) { return e.guard && e.hp > 0; }).length;
+        out.targets = [cage];
+        out.lights = [{ x: cage.x, y: cage.y - 60 }]; // behind the cage, so that the man in it is seen
+        out.top = 84;
+        out.share = cage.guards ? 1 - guards / cage.guards : 1;
+        if (cage.shut) out.note = U.dist(p.x, p.y, cage.x, cage.y) <= IS.TASKS.rescue.radius ? 'Враги рядом не дают открыть клетку' : 'Разбейте охрану у клетки';
+        else out.note = 'Путь свободен. Подъезжайте к клетке';
       } else {
         out.targets = this.altars;
         out.total = this.altarsTotal;
@@ -2079,6 +2195,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var c = U.randInt(rm.x1 + 1, rm.x2 - 1);
       var r = U.randInt(rm.y1 + 1, rm.y2 - 1);
       if (c === rm.cx && r === rm.cy) continue;
+      if (this.cage && U.dist(c * TS + TS / 2, r * TS + TS / 2, this.cage.x, this.cage.y) < 90) continue;
       if (reqP > 0 && r > maxEnemyRow) continue;
       var wx = c * TS + TS / 2;
       var wy = r * TS + TS / 2;
@@ -2168,7 +2285,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           this.update(FIXED_DT);
           this._simAccum = Math.max(0, this._simAccum - FIXED_DT);
           steps++;
-          if (!this.running || this.ui.isModalOpen() || (this.goalView && this.goalView.boss)) { // he comes: the fight stands from this step
+          if (!this.running || this.ui.isModalOpen() || this.fightStands()) { // a boss comes or a card opens: the fight stands from this step
             this._simAccum = 0;
             break;
           }
@@ -2275,13 +2392,18 @@ window.IronSanctuary = window.IronSanctuary || {};
     return this.startHold && IS.FLOOR_START.waits;
   };
 
-  // Also while the camera shows a boss who comes: nothing may be fired, spent or built blindly
+  // The card of a new member stops the fight at the start of a floor and at the open cage
+  Game.prototype.cardStops = function () {
+    return this.ui.crewCardOpen && (this.floorWaits() || this.freedCard);
+  };
+
+  // Nothing may be fired, spent or built: the fight has not begun, a card holds it, or the camera shows a boss who comes
   Game.prototype.fightStands = function () {
-    return this.floorWaits() || !!(this.goalView && this.goalView.boss);
+    return this.floorWaits() || this.cardStops() || !!(this.goalView && this.goalView.boss);
   };
 
   Game.prototype._stepFloorStart = function (dt) {
-    var waits = this.floorWaits(), stands = waits && this.ui.crewCardOpen;
+    var waits = this.floorWaits(), stands = this.cardStops();
     if (waits && !this.goalView) this._cameraHome(); // the screen may have been turned meanwhile
     stands = stands || this._stepGoalView(dt);
     if (!stands && waits) {
@@ -2296,7 +2418,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // An input ends the view to the goal; the next one, if it is one of the fight, starts the fight.
   // Skills, repair and orders do nothing while the floor waits, so the first one is not wasted
   Game.prototype._answerFloorStart = function (fights) {
-    if (!this.running || this.ui.isModalOpen() || (this.floorWaits() && this.ui.crewCardOpen)) return;
+    if (!this.running || this.ui.isModalOpen() || this.cardStops()) return;
     if (this.goalView && this.goalView.boss) return; // keys are held in a fight: they must not cut the entrance
     if (this.goalView || this.goalViewDue) this.endGoalView();
     else if (fights) this.startHold = false;
@@ -2662,7 +2784,7 @@ window.IronSanctuary = window.IronSanctuary || {};
               x: dx, y: dy,
               vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520,
               radius: 3.8,
-              fromPlayer: true, owner: p,
+              fromPlayer: true, stray: true, owner: p,
               damage: Math.round(s.finalDmg * 0.40),
               brickPower: 1,
               color: '#5cf2ff'
@@ -2812,12 +2934,17 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.ui.updateHud();
   };
 
-  Game.prototype._findNearestEnemy = function (x, y, maxDist) {
+  // Turrets, allies and stray shells let the sleeping boss sleep while the player is far from him
+  Game.prototype._sleepsOn = function (e) {
+    return !!e.waits && U.dist(this.player.x, this.player.y, e.x, e.y) > IS.QUICK.near;
+  };
+
+  Game.prototype._findNearestEnemy = function (x, y, maxDist, stray) {
     var best = null;
     var bestD = maxDist;
     for (var i = 0; i < this.enemies.length; i++) {
       var e = this.enemies[i];
-      if (!e || e.hp <= 0) continue;
+      if (!e || e.hp <= 0 || this._offGround(e) || (stray && this._sleepsOn(e))) continue;
       var d = U.dist(x, y, e.x, e.y);
       if (d < bestD) {
         bestD = d;
@@ -3044,7 +3171,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.turrets.forEach(function (t) {
       if (!t.suite || t.hp <= 0) return;
       t.salvoAt = self.time;
-      var foe = self._findNearestEnemy(t.x, t.y, t.range);
+      var foe = self._findNearestEnemy(t.x, t.y, t.range, true);
       if (!foe) return;
       var aim = Math.atan2(foe.y - t.y, foe.x - t.x), far = U.dist(t.x, t.y, foe.x, foe.y);
       var share = p.card('eng_salvo', 'share') * (t.nth ? p.card('eng_pair', 'share') : 1) * (t.dug >= 1 ? 1 : 0.6);
@@ -3055,7 +3182,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         self.beamFlashes.push({ x1: t.x, y1: t.y, x2: x, y2: y, life: 0.12, maxLife: 0.12, color: way.color, width: 3.5 });
       }
       shells.forEach(function (pr) {
-        var copy = Object.assign(Object.create(IS.Projectile.prototype), pr, { hitIds: {}, missed: false, damage: pr.damage * share, procCoeff: pr.procCoeff * 0.4, vampiric: false });
+        var copy = Object.assign(Object.create(IS.Projectile.prototype), pr, { hitIds: {}, missed: false, stray: true, damage: pr.damage * share, procCoeff: pr.procCoeff * 0.4, vampiric: false });
         copy.x = ray ? x : t.x + Math.cos(aim) * 14;
         copy.y = ray ? y : t.y + Math.sin(aim) * 14;
         self._aimShell(copy, aim + U.angleDiff(p.turretAngle, pr.angle));
@@ -3966,7 +4093,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
       if (t.body) this._driveConverted(t, dt);
       var iceShells = !t.body && this.player.hasTrophy('sentry');
-      var target = this._findNearestEnemy(t.x, t.y, t.range);
+      var target = this._findNearestEnemy(t.x, t.y, t.range, true);
       if (target) {
         var ang = Math.atan2(target.y - t.y, target.x - t.x);
         t.angle = U.lerpAngle(t.angle, ang, Math.min(1, dt * 12));
@@ -3982,6 +4109,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             vy: Math.sin(t.angle) * 560,
             radius: 4,
             fromPlayer: true,
+            stray: true,
             owner: this.player,
             damage: t.damage * (iceShells ? 0.8 : 1),
             chill: iceShells,
@@ -4008,7 +4136,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   Game.prototype._driveConverted = function (t, dt) {
-    var b = t.body, foe = this._findNearestEnemy(t.x, t.y, 900);
+    var b = t.body, foe = this._findNearestEnemy(t.x, t.y, 900, true);
     if (foe && U.dist(t.x, t.y, foe.x, foe.y) > 200) {
       var ang = Math.atan2(foe.y - t.y, foe.x - t.x);
       b.hullAngle = U.lerpAngle(b.hullAngle, ang, Math.min(1, dt * 6));
@@ -4504,7 +4632,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype._updateRewardWait = function (dt) {
     if (this.map.portalOpen) return;
     var mark = [this.player.level, this.altars.length, this.huntTargetsKilled, this.siegeWave,
-      this.forgeZones.filter(function (z) { return z.captured; }).length].join();
+      this.forgeZones.filter(function (z) { return z.captured; }).length, !!(this.cage && this.cage.open)].join();
     if (mark !== this.rewardMark) {
       if (this.rewardMark) this.rewardWait = 0;
       this.rewardMark = mark;
@@ -4571,7 +4699,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     var p = this.player;
     var rm = (this.activeRift && this.activeRift.mods) || {};
 
-    if (this.floorMode === 'siege') {
+    if (this.floorMode === 'rescue') {
+      this._updateCage(dt);
+    } else if (this.floorMode === 'siege') {
       // 4 escalating defense waves with build-prep pauses!
       if (this.siegePrepTimer > 0) {
         this.siegePrepTimer -= dt;
@@ -5189,15 +5319,16 @@ window.IronSanctuary = window.IronSanctuary || {};
     return this._doorAt(p.x > eagle.x ? ['left', 'right'] : ['right', 'left'], (this.runSeed || 'RAID') + '|' + m.floor + '|' + this.raidNo) || front;
   };
 
-  // A place in one of the side walls, out of sight and far from the Eagle, with a way to him
-  Game.prototype._doorAt = function (sides, key) {
+  // A place in one of the side walls, far from the Eagle, with a way to him. A raid comes from out of sight; a wave is
+  // announced long before, so its place does not depend on the player and the size of the screen (Daily Run)
+  Game.prototype._doorAt = function (sides, key, inSight) {
     var m = this.map, eagle = m.getEagleWorldPos(), p = this.player, flow = m.buildFlowField(eagle.x, eagle.y, true);
     for (var i = 0; i < sides.length; i++) {
       var c = sides[i] === 'left' ? 1 : m.cols - 2, step = sides[i] === 'left' ? 1 : -1, found = [];
       for (var r = 6; r < m.rows - 3; r++) {
         var x = c * TS + TS / 2, y = r * TS + TS / 2;
         if (U.dist(x, y, eagle.x, eagle.y) < IS.EAGLE_RULES.far) continue;
-        if (Math.abs(x - p.x) < this.viewW / 2 + 60 && Math.abs(y - p.y) < this.viewH / 2 + 60) continue;
+        if (!inSight && Math.abs(x - p.x) < this.viewW / 2 + 60 && Math.abs(y - p.y) < this.viewH / 2 + 60) continue;
         // Behind the wall: at most five tiles of brick up to the first open one
         for (var k = 0; k < 6; k++) {
           var t = m.getTile(c + step * k, r);
@@ -5261,7 +5392,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   Game.prototype.triggerSiegeEarly = function () {
-    if (this.floorWaits() || this.siegeTriggered || this.map.portalOpen || !IS.Lessons.open(this, 'early')) return;
+    if (this.fightStands() || this.siegeTriggered || this.map.portalOpen || !IS.Lessons.open(this, 'early')) return;
     IS.Lessons.used(this, 'early');
     if (this.time > this.siegeConfirmUntil) {
       this.siegeConfirmUntil = this.time + 3.5;
@@ -6257,7 +6388,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype._strikeEnemy = function (pr, en) {
     var p = this.player;
     pr.hitIds[en.uid] = true;
-    if (en.waits) this._startBossSiege(); // a shell of the player wakes the boss from any distance
+    if (en.waits) this._startBossSiege(); // a shell of the player wakes the boss from any distance; a stray one flies past, see _sleepsOn
     var hitDmg = en.tier === 'boss' ? pr.damage * (p.stats.bossAltarDmgMult || 1) : pr.damage;
     var hitFromAng = pr.lob ? undefined : Math.atan2(pr.y - en.y, pr.x - en.x); // a pot falls from above, over a shield
     if (p.hasTrophy('sting') && !en.stung && en.hp >= en.maxHp) hitDmg *= 2;
@@ -6348,10 +6479,10 @@ window.IronSanctuary = window.IronSanctuary || {};
   // ==================== CANNONS WITH THEIR OWN WAY (IS.GUN_WAYS) ====================
   // What a beam meets first: a wall, an enemy, an altar or a thing that can be shot
   Game.prototype._castBeam = function (x, y, ang, reach) {
-    var dx = Math.cos(ang), dy = Math.sin(ang), touches = function (o) { return U.dist(x, y, o.x, o.y) < o.radius + 3; };
+    var self = this, dx = Math.cos(ang), dy = Math.sin(ang), touches = function (o) { return U.dist(x, y, o.x, o.y) < o.radius + 3; };
     for (var len = 0; len < reach; len += 8, x += dx * 8, y += dy * 8) {
       if (this.map.isSolidForBullet(Math.floor((x + dx * 8) / TS), Math.floor((y + dy * 8) / TS))) return { len: len, hit: true, en: null };
-      var en = this.enemies.find(function (e) { return e.hp > 0 && touches(e); });
+      var en = this.enemies.find(function (e) { return e.hp > 0 && touches(e) && !self._offGround(e); });
       if (en) return { len: len, hit: true, en: en };
       if (this.altars.some(touches) || this.props.some(function (o) { return o && (o.kind === 'barrel' || o.kind === 'tesla_pylon') && touches(o); })) return { len: len, hit: true, en: null };
     }
@@ -6375,14 +6506,14 @@ window.IronSanctuary = window.IronSanctuary || {};
         this._aimShell(pr, Math.atan2(p.y - pr.y, p.x - pr.x));
       }
     } else if (pr.style === 'rockets') {
-      var target = this._findNearestEnemy(pr.x, pr.y, w.sight);
+      var target = this._findNearestEnemy(pr.x, pr.y, w.sight, pr.stray);
       if (target) this._aimShell(pr, pr.angle + U.clamp(U.angleDiff(pr.angle, Math.atan2(target.y - pr.y, target.x - pr.x)), -w.turn * dt, w.turn * dt));
       if (Math.random() < 0.5) this.particles.push({ x: pr.x, y: pr.y, vx: U.rand(-14, 14), vy: U.rand(-14, 14), life: 0.3, maxLife: 0.3, size: 3.2, color: '#6b5a52' });
     } else if (pr.style === 'orb') {
       pr.pulse = (pr.pulse || 0) - dt;
       if (pr.pulse > 0) return false;
       pr.pulse = w.gap;
-      var near = this.enemies.filter(function (e) { return e.hp > 0 && U.dist(pr.x, pr.y, e.x, e.y) < w.reach + e.radius; })
+      var near = this.enemies.filter(function (e) { return e.hp > 0 && !self._offGround(e) && U.dist(pr.x, pr.y, e.x, e.y) < w.reach + e.radius && !(pr.stray && self._sleepsOn(e)); })
         .sort(function (a, b) { return U.dist(pr.x, pr.y, a.x, a.y) - U.dist(pr.x, pr.y, b.x, b.y); }).slice(0, w.most);
       var full = pr.damage;
       pr.damage = full * w.share;
@@ -6420,7 +6551,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var bit = new IS.Projectile({
         x: x, y: y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, radius: pr.radius * 0.62, fromPlayer: true, owner: pr.owner,
         damage: pr.damage * w.share, isCrit: pr.isCrit, brickPower: pr.brickPower, volley: pr.volley, chill: pr.chill, burn: pr.burn, acid: pr.acid,
-        critFreeze: pr.critFreeze, procCoeff: pr.procCoeff * 0.4, style: 'shard', way: w, bit: true, isMythic: pr.isMythic, life: 0.42, color: pr.color
+        critFreeze: pr.critFreeze, procCoeff: pr.procCoeff * 0.4, style: 'shard', way: w, bit: true, isMythic: pr.isMythic, life: 0.42, color: pr.color, stray: pr.stray
       });
       if (en) bit.hitIds[en.uid] = true;
       this.projectiles.push(bit);
@@ -6466,7 +6597,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     pr.x = pr.lob.x;
     pr.y = pr.lob.y;
     this.map.damageTile(Math.floor(pr.x / TS), Math.floor(pr.y / TS), pr.brickPower, false, pr.volley);
-    var en = this._findNearestEnemy(pr.x, pr.y, pr.splash + 14);
+    var en = this._findNearestEnemy(pr.x, pr.y, pr.splash + 14, pr.stray);
     if (en) this._strikeEnemy(pr, en);
     else this._doSplash(pr.x, pr.y, pr.splash, pr.damage * 0.6, true, null);
     this.spawnBlast(pr.x, pr.y, pr.splash, 'fire');
@@ -6670,6 +6801,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           if (eIdx < 0) break;
           var en = this.enemies[eIdx];
           if (!en || en.hp <= 0 || pr.hitIds[en.uid] || this._offGround(en) || (pr.way && pr.style === 'orb')) continue; // a ball of lightning strikes around, see _guideShell
+          if (pr.stray && this._sleepsOn(en)) continue;
           if (U.dist(pr.x, pr.y, en.x, en.y) < en.radius + pr.radius) {
             if (en.trick === 'absorb' && en.trickOn === 'act') {
               en.swallowed++;
@@ -6963,7 +7095,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (m.fromPlayer) {
         for (var eIdx = this.enemies.length - 1; eIdx >= 0; eIdx--) {
           var en = this.enemies[eIdx];
-          if (U.dist(m.x, m.y, en.x, en.y) < en.radius + 16) {
+          if (!this._offGround(en) && U.dist(m.x, m.y, en.x, en.y) < en.radius + 16) {
             triggered = true;
             break;
           }
@@ -7181,7 +7313,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         var cAng = (Math.PI * 2 / 6) * cs;
         this.projectiles.push(new IS.Projectile({
           x: en.x, y: en.y, vx: Math.cos(cAng) * 520, vy: Math.sin(cAng) * 520,
-          radius: 4.5, fromPlayer: true, owner: p, damage: Math.round(p.stats.finalDmg * 1.15),
+          radius: 4.5, fromPlayer: true, stray: true, owner: p, damage: Math.round(p.stats.finalDmg * 1.15),
           pierce: 2, chill: true, brickPower: 1, color: '#8ef8ff'
         }));
       }

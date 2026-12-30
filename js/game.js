@@ -5457,6 +5457,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       boss.waits = false;
       this.spawnShockRing(boss.x, boss.y, 120, '#ff4d4d');
     } else {
+      if (this.floorMode === 'siege' && this.siegeDoor) this._breach(this.siegeDoor); // before his seed: the sparks take random numbers
       boss = this._fairFoe('boss', function () {
         var place = this._bossPlace();
         return this._makeBoss(place.x, place.y);
@@ -5531,7 +5532,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     var at = this.map.getPortalWorldPos(), eagle = this.map.getEagleWorldPos(), door = this.siegeDoor;
     if (this.floorMode === 'siege' && door) {
       if (door.side === 'front') return { x: door.x, y: door.y };
-      this._breach(door);
       return this._byDoor(door, door.dig + 1);
     }
     if (this.floorMode === 'escort') {

@@ -714,7 +714,10 @@
   SHAPES.cogs = {
     aim: function (g, e, m, rule) {
       var ring = !rule.spread, i;
-      if (ring && !m.spots.length) m.angle = toPlayer(g, e) + Math.PI / rule.count; // the player stands between two of them
+      if (ring && m.aimOf !== m.n) { // the first time the player stands between two of them, then they fill the gaps
+        m.aimOf = m.n;
+        m.angle = toPlayer(g, e) + (m.n % 2 ? 0 : Math.PI / rule.count);
+      }
       if (!ring) m.angle = toPlayer(g, e);
       m.spots = [];
       for (i = 0; i < rule.count; i++) {

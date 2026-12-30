@@ -428,7 +428,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     storm: { shape: 'line', warn: 0.8, lock: 0.5, lines: 4, far: 640, width: 13, times: 3, rest: 0.6, hit: 1.9 },
     arms: { shape: 'arms', warn: 0.8, act: 3.4, arms: 3, turn: 0.8, far: 270, width: 12, rest: 0.4, hit: 1.7, gap: 0.5 },
     cogs: { shape: 'cogs', warn: 0.8, count: 3, spread: 0.5, speed: 250, radius: 15, bounces: 5, life: 5, rest: 0.4, hit: 2, open: 2 },
-    cogstorm: { shape: 'cogs', warn: 1.1, count: 8, speed: 250, radius: 15, bounces: 3, life: 4, rest: 0.5, hit: 2, open: 2 },
+    cogstorm: { shape: 'cogs', warn: 1, count: 8, speed: 250, radius: 15, bounces: 3, life: 4, times: 2, rest: 0.5, hit: 2, open: 2 },
     steam: { shape: 'sector', look: 'steam', half: 0.785, warn: 0.9, far: 235, times: 2, rest: 0.5, hit: 2, open: 2.2 },
     // a jet of fire: width to each side; the ground burns after it
     flame: { shape: 'jet', look: 'fire', warn: 0.9, lock: 0.5, act: 1.2, far: 260, width: 24, times: 1, rest: 0.4, hit: 1.3, gap: 0.4, spill: 3 },

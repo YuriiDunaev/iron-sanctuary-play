@@ -763,7 +763,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     // The portal is larger than its tile, so it goes over the finished floor
     for (var pi = 0; pi < ground.portals.length; pi++) {
-      this._drawPortalTile(ctx, ground.portals[pi].x, ground.portals[pi].y, now, map.portalOpen || !!(game.goalView && game.goalView.gate));
+      // Closed, it means something only to the Eagle on his way: after a boss it opens where he fell
+      if (map.portalOpen || game.floorMode === 'escort') this._drawPortalTile(ctx, ground.portals[pi].x, ground.portals[pi].y, now, map.portalOpen);
     }
 
     // 2. Tread Marks, Cooling Hot Magma Scorch Craters & Spinning Brass Shell Casings!
@@ -1009,12 +1010,13 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawBolt(ctx, lp.x, lp.y, game.activeBoss.x, game.activeBoss.y, '#8fd8ff', 3.5, 0.9, paused);
     }
     // Bosses last: nobody of the escort stands over them
+    this._drawEntranceFloor(ctx, game, now);
     var ranks = game.enemies.filter(function (en) { return en.tier !== 'boss'; })
       .concat(game.enemies.filter(function (en) { return en.tier === 'boss'; }));
     for (i = 0; i < ranks.length; i++) {
       if (!sees(ranks[i], ranks[i].tier === 'boss' ? 240 : 110)) continue; // a boss has tall parts, smoke and a way to come
       this._drawEnemyTank(ctx, ranks[i], now, game.freezeTimer > 0, ranks[i].tier === 'boss' ? game.bossEntrance(ranks[i]) : 1);
-      if (hasSiegeLock && ranks[i].tier === 'boss') {
+      if (hasSiegeLock && ranks[i].tier === 'boss' && game.bossEntrance(ranks[i]) === 1) {
         this._drawSiegeTargetReticle(ctx, ranks[i].x, ranks[i].y, ranks[i].radius + 14, now);
       }
       if (ranks[i].markedTimer > 0) {
@@ -1131,6 +1133,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.save();
     ctx.translate(-camX, -camY);
 
+    this._drawEntranceOver(ctx, game, now);
     this._drawSpillEdges(ctx, game);
     this._drawSigns(ctx, game);
 
@@ -1184,7 +1187,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     // 15B. Crisp Enemy HP Bars & Elite Names (never darkened by Lightmap!)
     for (i = 0; i < game.enemies.length; i++) {
       var en = game.enemies[i];
-      if (!en || en.hp <= 0 || en.tier === 'boss' || !sees(en, 90)) continue;
+      if (!en || en.hp <= 0 || en.tier === 'boss' || (game.goalView && game.goalView.boss) || !sees(en, 90)) continue; // no names in the entrance
       if (en.hp < en.maxHp || en.tier !== 'normal') {
         var barW = en.tier === 'normal' ? 30 : 42, top = this._signTop(en);
         var barColor = en.tier === 'unique' ? '#ffaa2b' : (en.tier === 'champion' ? '#5aa9ff' : '#e63c3c');
@@ -1358,8 +1361,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       for (var c = c0; c <= c1; c++) {
         var tile = map.tiles[r][c], tx = c * TS, ty = r * TS, mine = own(c, r);
         this._putTile(ctx, 'pfloor_' + (c % 4) + '_' + (r % 4), tx, ty);
+        // Not where the boss comes: it looks like a hatch he climbed out of
         // A rare grate on the painted floor, never two side by side
-        if (tile === T.FLOOR && map.floorVar[r][c] === 3 && (c * 7 + r * 5) % 13 === 0) {
+        if (Math.max(Math.abs(c - (map.cols >> 1)), Math.abs(r - 5)) > 3 && tile === T.FLOOR && map.floorVar[r][c] === 3 && (c * 7 + r * 5) % 13 === 0) {
           ctx.save();
           ctx.translate(tx + TS / 2, ty + TS / 2);
           ctx.globalAlpha = 0.7;
@@ -1930,6 +1934,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.save();
     for (i = 0; i < game.enemies.length; i++) {
       var e = game.enemies[i], def = IS.ENEMY_TYPES[e.typeId], boss = e.tier === 'boss';
+      if (boss && game.bossEntrance(e) < 1) continue; // his outline would wait for him in his place
       if (e.hp <= 0 || game._offGround(e) || e.x < this.camX - 110 || e.y < this.camY - 110 || e.x > this.camX + game.viewW + 110 || e.y > this.camY + game.viewH + 110) continue;
       // On a dark floor only the near ones are clear: that is its rule
       var far = this.darkFloor ? (Math.hypot(e.x - p.x, e.y - p.y) - 260) / 160 : 0;
@@ -1943,7 +1948,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var rank = IS.enemyRank(e.floor, e.circle);
       var parts = [[(boss ? 'boss_' : 'foe_') + e.typeId + '_hull', 0, false]];
       this._drawOutline(ctx, parts, '', e.x, e.y, e.hullAngle, (e.radius / 15) * rank.size);
-      if (!boss) {
+      if (!boss && !(game.goalView && game.goalView.boss)) {
         var bar = e.hp < e.maxHp || e.tier !== 'normal' ? (e.tier === 'normal' ? 30 : 42) / 2 + 9 : 0;
         this._drawRoleMark(ctx, def.role, e.x - bar, this._signTop(e) - 11);
       }
@@ -3051,12 +3056,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.translate(0, -46 * e.move.up);
       ctx.scale(1 + 0.22 * e.move.up, 1 + 0.22 * e.move.up);
     }
-    if (come < 1) {
-      var comes = IS.game.goalView, small = comes.gate ? 0.45 * (1 - come) : 0; // only the portal lets him out small
-      ctx.translate(comes.dx * (1 - come), comes.dy * (1 - come));
-      ctx.scale(1 - small, 1 - small);
-      ctx.globalAlpha = Math.min(1, come * 3);
-    }
+    var white = boss ? this._comeIn(ctx, e, come) : 0;
+    if (white < 0) return ctx.restore(); // the teleport has not begun to build him
+    if (boss && come < 1 && !IS.game.goalView.door) come = 1; // his legs stand still in it
 
     var r = e.radius;
     // The picture grows with the floor, the hitbox does not.
@@ -3064,7 +3066,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var scale = (r / 15) * rank.size;
     // Rings and shields go around the whole boss, not around his turret
     var body = boss ? IS.Sprites.MANIFEST['boss_' + e.typeId + '_hull'][0] / 2 * scale : r;
-    var hit = this._hitLight(e, now);
+    var hit = Math.max(white, this._hitLight(e, now));
     var trait = e.tier === 'champion' || e.tier === 'unique' ? e.mainTrait() : null;
     trait = trait && trait.id;
 
@@ -3550,9 +3552,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.restore();
     });
     if (come < 1) return;
-    // Dust of the stop, while the entrance is still shown
+    // Dust of the stop at the breach, or of the waking, while the entrance is still shown
     var view = IS.game && IS.game.goalView;
-    var since = view && view.boss === e ? view.t - IS.BOSS_VIEW.go - (view.wakes ? 0 : IS.BOSS_VIEW.roll) : -1;
+    var since = view && view.boss === e && (view.wakes || view.door) ? view.t - IS.BOSS_VIEW.go - (view.wakes ? 0 : IS.BOSS_VIEW.roll) : -1;
     if (since < 0 || since > 0.7) return;
     for (var d = 0; d < 12; d++) {
       var da = d * Math.PI / 6 + 0.2, far = e.radius * (1.7 + since * 1.6); // around him, not over him
@@ -3781,13 +3783,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       // A boss is seen from afar, and even in a darkness rift there is something of him
       punchLight(lit.x, lit.y, lit.radius * 4, 'rgba(255, 245, 240, ' + (isDarkRift ? 0.3 : 0.7) + ')');
     }
-    // The portal flares and lets the boss out
+    // The place where the boss comes is lit
     var gate = game.goalView && game.goalView.boss;
     if (gate) {
       var flare = Math.max(0, Math.min(1, game.goalView.t / 0.35, (IS.BOSS_VIEW.go + IS.BOSS_VIEW.stay - game.goalView.t) / 0.5));
-      var mouth = map.getPortalWorldPos();
-      if (game.goalView.gate) punchLight(mouth.x, mouth.y, 300, 'rgba(200, 150, 255, ' + (0.95 * flare) + ')');
-      punchLight(gate.x, gate.y - 20, 220, 'rgba(255, 245, 240, ' + ((game.goalView.gate ? 0.55 : 0.2) * flare) + ')');
+      punchLight(gate.x, gate.y - 20, 220, 'rgba(255, 245, 240, ' + (0.55 * flare) + ')');
     }
 
     // 6. Flying Projectiles illuminate corridors as they pass!
@@ -4242,7 +4242,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         lay(x, y, '#3a3230', 1);
         if (t === T.ICE) lay(x, y, '#3c99cc', 0.22);
         else if (t === T.LAVA) lay(x, y, th.hazardSpark || '#d94d1a', 0.45);
-        else if (t === T.PORTAL) lay(x, y, map.portalOpen ? '#c675ff' : '#4a3a5c', 1);
+        else if (t === T.PORTAL && (map.portalOpen || IS.game.floorMode === 'escort')) lay(x, y, map.portalOpen ? '#c675ff' : '#4a3a5c', 1);
       }
     }
   };

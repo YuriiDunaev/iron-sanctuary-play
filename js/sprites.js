@@ -179,6 +179,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     shot_shard: [22, 0.5, 0.5],
     shot_harpoon: [30, 0.5, 0.5],
     shot_enemy: [22, 0.5, 0.5],
+    shot_pike: [60, 0.5, 0.95],
     shot_charge: [30, 0.5, 0.5],
     shot_flask: [30, 0.5, 0.5],
     shot_boss_iron_lord: [22, 0.5, 0.5],

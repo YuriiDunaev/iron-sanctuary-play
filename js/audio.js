@@ -455,6 +455,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (kind === 'fuse') this._tone(920, 920, 0.06, 'square', 0.05);
     else if (kind === 'aim') this._tone(700, 1500, 0.8, 'sine', 0.04);
     else if (kind === 'rush') this._tone(90, 260, 0.55, 'sawtooth', 0.07);
+    else if (kind === 'gaze') { // two voices that come together
+      this._tone(300, 620, 0.95, 'sawtooth', 0.045);
+      this._tone(940, 640, 0.95, 'sawtooth', 0.035);
+    } else if (kind === 'fence') this._tone(1300, 260, 0.75, 'triangle', 0.07);
     else if (kind === 'slam') this._tone(60, 130, 0.85, 'square', 0.06);
     else if (kind === 'ram' || kind === 'saws') { // the saw spins up
       this._tone(120, 940, 0.8, 'sawtooth', 0.05);
@@ -488,12 +492,31 @@ window.IronSanctuary = window.IronSanctuary || {};
     else this._tone(1500, 340, 1.05, 'sine', 0.055);
   };
 
+  // A boss is brought in: a rising hum, then he is there with his whole weight
+  SoundEngine.prototype.playTeleport = function (there) {
+    if (there) {
+      this._tone(1200, 90, 0.35, 'sine', 0.12);
+      this._tone(70, 34, 0.45, 'triangle', 0.2);
+      this._noise(0.25, 2600, 0.08, 'highpass');
+      return;
+    }
+    this._tone(90, 760, 1.05, 'sine', 0.09);
+    this._tone(135, 1140, 1.05, 'triangle', 0.04, 0.03);
+    this._noise(1, 1800, 0.035, 'bandpass', 0.1);
+  };
+
   // The warning of a boss is over: the blow itself
   SoundEngine.prototype.playBossBlow = function (kind) {
     if (this._tooSoon('blow-' + kind, 0.2)) return;
     if (kind === 'ram') {
       this._tone(150, 420, 0.6, 'sawtooth', 0.09);
       this._noise(0.6, 900, 0.12, 'bandpass');
+    } else if (kind === 'gaze') {
+      this._tone(640, 610, 1.1, 'sawtooth', 0.07);
+      this._tone(320, 306, 1.1, 'square', 0.04);
+    } else if (kind === 'pike' || kind === 'fence') { // iron in stone
+      this._tone(1500, 900, 0.12, 'triangle', 0.09);
+      this._noise(0.1, 1200, 0.12, 'bandpass');
     } else if (kind === 'saws') {
       this._tone(880, 520, 0.7, 'sawtooth', 0.05);
       this._noise(0.3, 3000, 0.08, 'highpass');

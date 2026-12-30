@@ -7,7 +7,7 @@
   var Game = IS.Game, Renderer = IS.Renderer, U = IS.UTILS, TS = IS.TILE_SIZE, T = IS.TILES;
   var EAGLE_ROOM = 150; // a ram, a leap and a tunnel stop here
   var GUARDS = { leviathan: ['cryo'], behemoth: ['kamikaze'], iron_lord: ['tesla', 'kamikaze'] };
-  var OVER_WALLS = { ram: true, places: true, leap: true, dig: true };
+  var OVER_WALLS = { ram: true, places: true, leap: true, dig: true, fence: true };
   var TINT = { fire: '#ffb27a', ice: '#bff0ff', poison: '#c8f060', holy: '#ffd9b0', steam: '#f0e6d8', sting: '#ffd28a', claws: '#ffd28a', blast: '#ffb27a' };
   var SHAPES = {};
 
@@ -38,6 +38,23 @@
       if (!g._collidesMap(q.x, q.y, 16, false, false) && U.dist(q.x, q.y, nest.x, nest.y) >= EAGLE_ROOM) return q;
     }
     return { x: from.x, y: from.y };
+  }
+
+  // The middle of a way out of the fence that no wall closes
+  function wayOut(g, p, rule) {
+    var ways = [];
+    for (var i = 0; i < 16; i++) { // along the corridors too: always the same angles
+      var a = i * Math.PI / 8, free = true;
+      for (var d = 12; d <= rule.radius + 36 && free; d += 12) free = !g._collidesMap(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 13, false, false);
+      if (free) ways.push(a);
+    }
+    return ways.length ? U.pick(ways) : null;
+  }
+
+  // A point of the turret as it is drawn; high: how far a tall part stands up
+  function onTurret(e, p, high) {
+    var k = (e.radius / 15) * IS.enemyRank(e.floor, e.circle).size, c = Math.cos(e.turretAngle) * k, s = Math.sin(e.turretAngle) * k;
+    return { x: e.x + p[0] * c - p[1] * s, y: e.y + p[0] * s + p[1] * c - (high || 0) * k };
   }
 
   function kindOf(g, e, kit) {
@@ -89,6 +106,7 @@
     var p = this.player, rule = IS.BOSS_MOVES[kindOf(this, e, kit)], d = U.dist(e.x, e.y, p.x, p.y);
     if (p.dead || e.atEagle || d > Math.min(rule.far || 420, 460)) return false;
     if (!OVER_WALLS[rule.shape]) return sees;
+    if (rule.shape === 'fence') return wayOut(this, p, rule) !== null;
     // Bricks do not stop a ram
     return rule.shape !== 'ram' || this._ramLength(e, toPlayer(this, e), d) >= d - 24;
   };
@@ -149,6 +167,7 @@
 
   Game.prototype._againBossMove = function (e, m, rule) {
     m.n++;
+    m.past = 0;
     if (m.n < (rule.times || 1)) {
       m.on = 'warn';
       m.t = rule.warn;
@@ -205,11 +224,14 @@
   Game.prototype._callBossGuard = function (e) {
     var kinds = GUARDS[e.typeId] || GUARDS[e.chimeraBossId];
     if (!kinds || this.enemies.length >= IS.ENEMY_DENSITY.bossSummonLimit) return;
-    var at = this._findFreeSpotNear(e.x, e.y, 46);
-    var guard = new IS.EnemyTank(at.x, at.y, IS.Lessons.typeOf(this, U.pick(kinds)), this.map.floor, 'normal', this.activeRift && this.activeRift.mods);
+    var guard = this._fairFoe('guard', function () {
+      var at = this._findFreeSpotNear(e.x, e.y, 46);
+      var en = new IS.EnemyTank(at.x, at.y, IS.Lessons.typeOf(this, U.pick(kinds)), this.map.floor, 'normal', this.activeRift && this.activeRift.mods);
+      en.targetEagle = e.typeId === 'iron_lord' || (e.typeId === 'behemoth' && IS.RNG.next() < 0.4);
+      return en;
+    });
     guard.uid = this.entitySeq++;
     guard.aggro = true;
-    guard.targetEagle = e.typeId === 'iron_lord' || (e.typeId === 'behemoth' && Math.random() < 0.4);
     this.enemies.push(guard);
   };
 
@@ -406,12 +428,11 @@
     }
   };
 
-  // ---- Jets of fire, the ground burns after them ----
+  // ---- A jet of fire, the ground burns after it ----
   SHAPES.jet = {
     aim: function (g, e, m, rule) {
       m.angle = toPlayer(g, e);
-      m.spots = [];
-      for (var i = 0; i < rule.rays; i++) m.spots.push(ray(g, e.x, e.y, m.angle + (i - (rule.rays - 1) / 2 + (m.n % 2) / 2) * (rule.spread || 0), rule.far));
+      m.spots = [ray(g, e.x, e.y, m.angle, rule.far)];
     },
     act: function (g, e, m, rule) {
       if (m.wait <= 0 && anySpot(m, g.player.x, g.player.y, g.player.radius + rule.width)) {
@@ -445,6 +466,12 @@
       m.spots = [];
       if (m.kind === 'spikes') { // the ring closes on him
         for (i = 0; i < rule.n; i++) add(p.x, p.y, rule.radius * (rule.n - i) / rule.n, rule.radius * (rule.n - i - 1) / rule.n);
+      } else if (m.kind === 'spiral') { // arms that wind out of him, one of them goes over the tank; then the other way
+        var way = m.n % 2 ? -1 : 1, turnOf = function (d) { return (d - 70) / 38 * 0.42 * way; };
+        for (i = 0; i < rule.n * rule.arms; i++) {
+          var step = Math.floor(i / rule.arms), far = 70 + step * 38, b = a - turnOf(U.dist(e.x, e.y, p.x, p.y)) + turnOf(far) + (i % rule.arms) * Math.PI * 2 / rule.arms;
+          m.spots.push({ x: e.x + Math.cos(b) * far, y: e.y + Math.sin(b) * far, r: rule.radius, r0: 0, at: rule.warn + step * rule.step, tower: i % 2 });
+        }
       } else if (m.kind === 'charges') { // a row across his way
         for (i = 0; i < rule.n; i++) add(p.x + Math.cos(side) * (i - 2) * 62, p.y + Math.sin(side) * (i - 2) * 62, rule.radius);
       } else {
@@ -484,12 +511,114 @@
         r._drawPlace(ctx, s, U.clamp(m.past / s.at, 0, 1), s.at - m.past < 0.5);
         var fly = 1 - (s.at - m.past) / 0.75;
         if (!rule.fly || fly <= 0) return;
-        var h = Math.sin(fly * Math.PI) * 80, x = e.x + (s.x - e.x) * fly, y = e.y + (s.y - e.y) * fly;
+        // From the tops of the towers, if he has them
+        var from = s.tower !== undefined && e.typeId === 'iron_lord' ? onTurret(e, Renderer.BOSS_LIFE.iron_lord.tops[s.tower], 26) : e;
+        var h = Math.sin(fly * Math.PI) * 80, x = from.x + (s.x - from.x) * fly, y = from.y + (s.y - from.y) * fly;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
         ctx.beginPath();
         ctx.ellipse(x, y + 4, 11, 6, 0, 0, Math.PI * 2);
         ctx.fill();
-        r._drawAt(ctx, rule.fly, x, y - h, v.now * 7, 30, IS.SIGNS.danger);
+        r._drawAt(ctx, rule.fly, x, y - h, v.now * 7 + s.at * 9 + s.x, 30, IS.SIGNS.danger);
+      });
+    }
+  };
+
+  // ---- The gaze: beams from both eyes of the skull close on the tank from the sides ----
+  SHAPES.gaze = {
+    aim: function (g, e, m, rule) {
+      if (m.on === 'warn') m.angle = toPlayer(g, e);
+      e.turretAngle = m.angle;
+      if (m.on === 'warn') m.half = Math.min(0.65, Math.atan(rule.side / U.dist(e.x, e.y, g.player.x, g.player.y)));
+      var off = m.half * (m.on === 'act' ? Math.max(0, m.t / rule.act) : 1);
+      m.spots = [-1, 1].map(function (side) {
+        var eye = e.typeId === 'iron_lord' ? onTurret(e, [4, 1.9 * side]) : e;
+        return ray(g, eye.x, eye.y, m.angle + off * side, rule.far);
+      });
+    },
+    act: function (g, e, m, rule) {
+      this.aim(g, e, m, rule);
+      if (m.wait <= 0 && anySpot(m, g.player.x, g.player.y, g.player.radius + rule.width)) {
+        m.wait = rule.gap;
+        g._bossBlow(e, rule, '#ff6a5a');
+      }
+      if (m.t <= 0) g._againBossMove(e, m, rule);
+    },
+    draw: function (r, ctx, e, m, rule, v) {
+      if (v.warn) r._drawSector(ctx, { x: e.x, y: e.y, a: m.angle }, rule.far, m.half, v.k, v.still ? 1 : 0.7);
+      m.spots.forEach(function (s, i) {
+        if (v.warn) r._drawBeam(ctx, s.x, s.y, s.x2, s.y2, IS.SIGNS.danger, 3 + 3 * v.k, 0.35 + 0.4 * v.k);
+        else r._drawBeam(ctx, s.x, s.y, s.x2, s.y2, IS.SIGNS.danger, rule.width * (1.25 + 0.15 * Math.sin(v.now * 40 + i)), 1, true);
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        r._drawSoftGlow(ctx, '#ff3a24', 7 + 12 * v.k);
+        ctx.restore();
+      });
+    }
+  };
+
+  // ---- The fence: pikes of his crown fall around the tank and leave one way out, then the place inside bursts ----
+  SHAPES.fence = {
+    long: true,
+    round: true,
+    aim: function (g, e, m, rule) {
+      var p = g.player, out = wayOut(g, p, rule), i;
+      m.ring = { x: p.x, y: p.y, r: rule.radius, r0: 0, a: out === null ? toPlayer(g, e) : out };
+      m.spots = [];
+      for (i = 0; i < rule.n; i++) {
+        var a = m.ring.a + rule.gap + i * (Math.PI * 2 - rule.gap * 2) / (rule.n - 1);
+        m.spots.push({ x: p.x + Math.cos(a) * rule.radius, y: p.y + Math.sin(a) * rule.radius, at: rule.warn - (rule.n - 1 - i) * rule.step });
+      }
+    },
+    warn: function (g, e, m) {
+      m.spots.forEach(function (s) {
+        if (s.down || m.past < s.at) return;
+        s.down = true;
+        g.spawnParticles(s.x, s.y, '#ffb27a', 4, 110);
+        IS.Sound.playBossBlow('pike');
+      });
+    },
+    act: function (g, e, m, rule) {
+      var p = g.player, c = m.ring, d = U.dist(p.x, p.y, c.x, c.y);
+      // The iron is red-hot: he who drives over it is hurt, the way out is free
+      if (m.wait <= 0 && Math.abs(d - c.r) < p.radius && Math.abs(U.angleDiff(c.a, Math.atan2(p.y - c.y, p.x - c.x))) > rule.gap) {
+        m.wait = 0.6;
+        g._bossBlow(e, rule);
+      }
+      m.past = Math.max(m.past, rule.warn);
+      if (m.t > 0) return;
+      IS.Sound.playBossBlow('fire');
+      g.shakeScreen(0.5);
+      g.spawnBlast(c.x, c.y, c.r * 1.05);
+      g.spawnShockRing(c.x, c.y, c.r, '#ffb87a');
+      if (d < c.r) g._bossBlow(e, rule);
+      g._againBossMove(e, m, rule);
+    },
+    draw: function (r, ctx, e, m, rule, v) {
+      var c = m.ring, k = v.warn ? 0 : 1 - Math.max(0, m.t / rule.act);
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 45, 35, ' + (v.warn ? 0.1 : 0.16) + ')';
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 60, 50, 0.28)';
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.r * k, 0, Math.PI * 2);
+      ctx.fill();
+      edge(ctx, v.warn ? 1.6 : 4, function () { ctx.arc(c.x, c.y, c.r, c.a + rule.gap, c.a - rule.gap + Math.PI * 2); });
+      ctx.restore();
+      m.spots.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (s) {
+        var left = s.down ? 0 : (s.at - m.past) / 0.4;
+        if (left > 1) return;
+        ctx.save();
+        ctx.translate(s.x, s.y - left * 190);
+        ctx.globalAlpha = 1 - left * 0.6;
+        ctx.save();
+        ctx.scale(0.45, 1);
+        ctx.translate(0, -28);
+        r._drawSoftGlow(ctx, '#ff7a3c', 40); // seen on a dark floor
+        ctx.restore();
+        IS.Sprites.draw(ctx, 'shot_pike');
+        ctx.restore();
       });
     }
   };

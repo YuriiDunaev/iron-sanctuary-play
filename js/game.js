@@ -567,6 +567,19 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
   };
 
+  // Who comes during a floor of the Daily Run: the same tank in the same place for everyone, whatever was shot before.
+  // who: what brings it; came counts them
+  Game.prototype._fairFoe = function (who, make) {
+    if (!this.fairDaily) return make.call(this);
+    this.came[who] = (this.came[who] || 0) + 1;
+    return IS.RNG.withSeed(this.runSeed + '-F' + this.map.floor + '-foe|' + who + '|' + this.came[who], make.bind(this));
+  };
+
+  // The search of a free place takes one number, however long it lasts: a taken place does not change the tank itself
+  Game.prototype._fairPlace = function (find) {
+    return this.fairDaily ? IS.RNG.withSeed('place|' + IS.RNG.next(), find.bind(this)) : find.call(this);
+  };
+
   Game.prototype._checkWeaponUnlocks = function () {
     if (!this.meta || !IS.WEAPON_UNLOCKS) return;
     var p = this.player;
@@ -896,7 +909,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     'huntTargetsTotal', 'huntTargetsKilled', 'huntEnrageTimer', 'eventSpawnTimer', 'cataclysmTimer', 'patrolTimer',
     'freezeTimer', 'bossEclipseTimer', 'crewOrderCd', 'driverSurgeTimer', 'entitySeq',
     'fireSeq', 'suiteTimer', 'mateTimer', 'waveCd', 'rewardWait', 'findDebt', 'promises', 'emptyTimer', 'emptyGroups', 'altarsTotal', 'smugglerBuys',
-    'raid', 'raidWarning', 'raidNo', 'breaches', 'eagleLost', 'eagleMended', 'siegeDoor', 'barricades', 'huntNext', 'prisoner', 'cage'
+    'raid', 'raidWarning', 'raidNo', 'breaches', 'eagleLost', 'eagleMended', 'siegeDoor', 'barricades', 'huntNext', 'prisoner', 'cage', 'came'
   ];
   var FLOOR_LISTS = ['altars', 'chests', 'props', 'forgeZones', 'mines', 'lootDrops', 'hotWarnings', 'hotTiles', 'shopItems'];
   var FLOOR_PLAYER_KEYS = [
@@ -1453,6 +1466,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.patrolTimer = IS.EAGLE_RULES.first;
     this.raid = this.raidWarning = null;
     this.raidNo = 0;
+    this.came = {}; // how many have come from where on this floor, see _fairFoe
     this.breaches = [];
     this.eagleSaid = -99; // when the player was told about danger to the Eagle
     this.siegeDoor = null; // where the next wave comes from
@@ -2440,8 +2454,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.shake = Math.max(0, this.shake - dt * 2.2);
       if (!v.landed && v.t >= V.go + (v.wakes ? 0 : V.roll)) { // the whole weight comes to a stop, or the engine starts
         v.landed = true;
-        this.shakeScreen(1);
-        IS.Sound.playExplosion(true);
+        this.shakeScreen(v.wakes || v.door ? 1 : 0.5);
+        if (v.wakes || v.door) IS.Sound.playExplosion(true);
+        else IS.Sound.playTeleport(true);
       }
     }
     if (v.t >= V.wait + V.go + V.stay + V.back) {
@@ -2456,20 +2471,19 @@ window.IronSanctuary = window.IronSanctuary || {};
     return true;
   };
 
-  // The boss comes in while the fight stands. Only a view: he is in his place already. Out of the portal
-  // when it is near, through the breach of a siege, else from the north; a sleeping one wakes where he is
+  // The boss comes in while the fight stands. Only a view: he is in his place already. By the
+  // teleport (js/entrance.js), through the breach of a siege, and a sleeping one wakes where he is
   Game.prototype._showBossEntrance = function (boss, wakes) {
     if (calmScreen()) return;
     var cam = this._clampCamera(boss.x - this.viewW / 2, boss.y - this.viewH * 0.55);
     cam.y = Math.min(cam.y, boss.y - this.viewH * 0.55); // clear of the bar with his name, even at the northern edge
-    var gate = this.map.getPortalWorldPos(), door = this.floorMode === 'siege' && this.siegeDoor;
-    var near = !wakes && !door && U.dist(gate.x, gate.y, boss.x, boss.y) < TS * 3;
-    var from = door || (near ? gate : { x: boss.x, y: boss.y - 1 });
+    var door = this.floorMode === 'siege' && this.siegeDoor, from = door || boss;
     var dx = from.x - boss.x, dy = from.y - boss.y, len = Math.sqrt(dx * dx + dy * dy);
     if (len < 1) { dx = 0; dy = -1; len = 1; }
     var way = wakes ? 0 : IS.BOSS_VIEW.way / len;
     this.goalViewDue = false;
-    this.goalView = { t: 0, x1: cam.x, y1: cam.y, boss: boss, landed: false, gate: near, wakes: !!wakes, dx: dx * way, dy: dy * way };
+    this.goalView = { t: 0, x1: cam.x, y1: cam.y, boss: boss, landed: false, door: !!door, wakes: !!wakes, dx: dx * way, dy: dy * way };
+    if (!wakes && !door) IS.Sound.playTeleport(false);
   };
 
   // How far the boss has come out, 0..1; 1 when there is no entrance
@@ -4440,9 +4454,13 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   Game.prototype._findFreeSpotNear = function (wx, wy, rad) {
+    return this._fairPlace(function () { return this._searchSpot(wx, wy, rad); });
+  };
+
+  Game.prototype._searchSpot = function (wx, wy, rad) {
     var p = this.player;
     for (var tries = 0; tries < 100; tries++) {
-      var ang = Math.random() * Math.PI * 2;
+      var ang = U.rand(0, Math.PI * 2);
       var d = tries < 20 ? U.rand(22, rad || 48) : 24 + (tries - 20) * 2; // crowded: the nearest free place
       var cx = U.clamp(wx + Math.cos(ang) * d, TS * 1.5, this.map.width - TS * 1.5);
       var cy = U.clamp(wy + Math.sin(ang) * d, TS * 1.5, this.map.height - TS * 1.5);
@@ -4494,9 +4512,10 @@ window.IronSanctuary = window.IronSanctuary || {};
         al.spawnTimer -= dt;
         if (al.spawnTimer <= 0) {
           al.spawnTimer = Math.max(5.5, 10 - this.map.floor * 0.8);
-          var spot = this._findFreeSpotNear(al.x, al.y, 34);
-          var rm = (this.activeRift && this.activeRift.mods) || {};
-          var en = new IS.EnemyTank(spot.x, spot.y, this._pickEnemyType(this.map.floor), this.map.floor, 'normal', rm, this.abyssMutations);
+          var en = this._fairFoe('altar' + al.x + ':' + al.y, function () {
+            var spot = this._findFreeSpotNear(al.x, al.y, 34), rm = (this.activeRift && this.activeRift.mods) || {};
+            return new IS.EnemyTank(spot.x, spot.y, this._pickEnemyType(this.map.floor), this.map.floor, 'normal', rm, this.abyssMutations);
+          });
           en.uid = this.entitySeq++;
           en.aggro = true;
           en.unpaid = true; // it never ends, so it is no way to earn
@@ -4571,8 +4590,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     var size = slow ? Math.min(3, 2 + this.emptyGroups) : Math.min(IS.QUICK.groupMax, IS.QUICK.group + this.emptyGroups);
     this.emptyGroups++;
     for (var i = 0; i < size; i++) {
-      var sp = this._findFreeSpotNear(at.x, at.y, 60);
-      var en = new IS.EnemyTank(sp.x, sp.y, this._pickEnemyType(this.map.floor), this.map.floor, 'normal', rm, this.abyssMutations);
+      var en = this._fairFoe('group', function () {
+        var sp = this._findFreeSpotNear(at.x, at.y, 60);
+        return new IS.EnemyTank(sp.x, sp.y, this._pickEnemyType(this.map.floor), this.map.floor, 'normal', rm, this.abyssMutations);
+      });
       en.uid = this.entitySeq++;
       en.aggro = true;
       en.unpaid = true;
@@ -4714,9 +4735,11 @@ window.IronSanctuary = window.IronSanctuary || {};
           var door = this.siegeDoor || this._waveDoor(); // an older save knows no side
           this._breach(door);
           for (var wi = 0; wi < wCount; wi++) {
-            var sp = door.side === 'front' ? this._findFreeSpotNear(door.x + U.rand(-150, 150), door.y - TS, 32) : this._byDoor(door, wi);
             var tier = IS.Lessons.tierOf(this, (wi === 0 && this.siegeWave >= 3) ? 'unique' : (wi < 2 && this.siegeWave >= 2 ? 'champion' : 'normal'));
-            var en = new IS.EnemyTank(sp.x, sp.y, this._pickEnemyType(this.map.floor), this.map.floor, tier, rm, this.abyssMutations);
+            var en = this._fairFoe('wave', function () {
+              var sp = door.side === 'front' ? this._findFreeSpotNear(door.x + U.rand(-150, 150), door.y - TS, 32) : this._byDoor(door, wi);
+              return new IS.EnemyTank(sp.x, sp.y, this._pickEnemyType(this.map.floor), this.map.floor, tier, rm, this.abyssMutations);
+            });
             en.uid = this.entitySeq++;
             en.aggro = true;
             en.targetEagle = true;
@@ -4766,8 +4789,10 @@ window.IronSanctuary = window.IronSanctuary || {};
           this.escortAmbushStep++;
           var ambCount = Math.round(3 * IS.ENEMY_DENSITY.waveMult);
           for (var ai = 0; ai < ambCount; ai++) {
-            var asp = this._findFreeSpotNear(curPos.x + (ai - (ambCount - 1) / 2) * 110, Math.max(TS * 3, ny - 160), 34);
-            var amb = new IS.EnemyTank(asp.x, asp.y, this._pickEnemyType(this.map.floor), this.map.floor, IS.Lessons.tierOf(this, ai === 0 ? 'champion' : 'normal'), rm, this.abyssMutations);
+            var amb = this._fairFoe('ambush', function () {
+              var asp = this._findFreeSpotNear(curPos.x + (ai - (ambCount - 1) / 2) * 110, Math.max(TS * 3, ny - 160), 34);
+              return new IS.EnemyTank(asp.x, asp.y, this._pickEnemyType(this.map.floor), this.map.floor, IS.Lessons.tierOf(this, ai === 0 ? 'champion' : 'normal'), rm, this.abyssMutations);
+            });
             amb.uid = this.entitySeq++;
             amb.aggro = true;
             amb.targetEagle = true;
@@ -4791,8 +4816,10 @@ window.IronSanctuary = window.IronSanctuary || {};
           fz.spawnCd -= dt;
           if (fz.spawnCd <= 0 && this.enemies.length < IS.ENEMY_DENSITY.reinforceLimit) {
             fz.spawnCd = 3.8;
-            var fsp = this._findFreeSpotNear(fz.x + U.rand(-110, 110), fz.y + U.rand(-110, 110), 30);
-            var fEn = new IS.EnemyTank(fsp.x, fsp.y, this._pickEnemyType(this.map.floor), this.map.floor, IS.Lessons.tierOf(this, Math.random() < 0.35 ? 'champion' : 'normal'), rm, this.abyssMutations);
+            var fEn = this._fairFoe('forge' + fi, function () {
+              var fsp = this._findFreeSpotNear(fz.x + U.rand(-110, 110), fz.y + U.rand(-110, 110), 30);
+              return new IS.EnemyTank(fsp.x, fsp.y, this._pickEnemyType(this.map.floor), this.map.floor, IS.Lessons.tierOf(this, IS.RNG.next() < 0.35 ? 'champion' : 'normal'), rm, this.abyssMutations);
+            });
             fEn.uid = this.entitySeq++;
             fEn.aggro = true;
             fEn.unpaid = true; // it never ends, so it is no way to earn
@@ -4977,6 +5004,50 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
   };
 
+  // A convoy, a cursed chest or a rival somewhere on the floor
+  Game.prototype._startEvent = function () {
+    var rm = (this.activeRift && this.activeRift.mods) || {};
+    var kind = U.pick(['convoy', 'cursed_chest', 'rival']);
+    var evEp = this.map.getEagleWorldPos();
+    var safeRooms = this.map.rooms.filter(function (rObj) {
+      return U.dist(rObj.cx * TS + TS / 2, rObj.cy * TS + TS / 2, evEp.x, evEp.y) >= 470;
+    });
+    var spRoom = U.pick(safeRooms.length ? safeRooms : [this.map.rooms[0]]);
+    var sp = this._fairPlace(function () { return this._findFreeSpotInRoom(spRoom, 360); }) || { x: spRoom.cx * TS + TS / 2, y: spRoom.cy * TS + TS / 2 };
+
+    if (kind === 'convoy') {
+      var conv = new IS.EnemyTank(sp.x, sp.y, 'scout', this.map.floor, 'unique', rm, this.abyssMutations);
+      conv.uid = this.entitySeq++;
+      conv.name = 'Золотой конвой';
+      conv.color = '#d99e26';
+      conv.trim = '#fff099';
+      conv.isConvoy = true;
+      conv.speed = 92;
+      conv.maxHp = Math.round(conv.maxHp * 1.35);
+      conv.hp = conv.maxHp;
+      this.enemies.push(conv);
+      this.activeEvent = { kind: 'convoy', entity: conv, timer: 28, coinTick: 1.0, x: conv.x, y: conv.y };
+      this.ui.showBanner('💰 Золотой конвой уходит к порталу', 'unique');
+    } else if (kind === 'cursed_chest') {
+      this.activeEvent = { kind: 'cursed_chest', x: sp.x, y: sp.y, activated: false, timer: 18, spawnCd: 2.0 };
+      this.ui.showBanner('☠️ На этаже проклятый сундук', 'unique');
+    } else {
+      var riv = new IS.EnemyTank(sp.x, sp.y, 'soldier', this.map.floor, 'unique', rm, this.abyssMutations);
+      riv.uid = this.entitySeq++;
+      riv.name = 'Танк-соперник';
+      riv.color = '#6e1b4f';
+      riv.trim = '#ff66cc';
+      riv.isRival = true;
+      riv.aggro = true;
+      riv.fanCd = 3.5;
+      riv.maxHp = Math.round(riv.maxHp * 1.5);
+      riv.hp = riv.maxHp;
+      this.enemies.push(riv);
+      this.activeEvent = { kind: 'rival', entity: riv, x: riv.x, y: riv.y };
+      this.ui.showBanner('⚔️ На этаже танк-соперник', 'danger');
+    }
+  };
+
   Game.prototype._updateEvents = function (dt) {
     var p = this.player;
     var rm = (this.activeRift && this.activeRift.mods) || {};
@@ -4988,45 +5059,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.eventSpawnTimer -= dt;
       if (this.eventSpawnTimer <= 0 && this.map.rooms.length > 0) {
         this.eventSpawnTimer = 55;
-        var kind = U.pick(['convoy', 'cursed_chest', 'rival']);
-        var evEp = this.map.getEagleWorldPos();
-        var safeRooms = this.map.rooms.filter(function (rObj) {
-          return U.dist(rObj.cx * TS + TS / 2, rObj.cy * TS + TS / 2, evEp.x, evEp.y) >= 470;
-        });
-        var spRoom = U.pick(safeRooms.length ? safeRooms : [this.map.rooms[0]]);
-        var sp = this._findFreeSpotInRoom(spRoom, 360) || { x: spRoom.cx * TS + TS / 2, y: spRoom.cy * TS + TS / 2 };
-
-        if (kind === 'convoy') {
-          var conv = new IS.EnemyTank(sp.x, sp.y, 'scout', this.map.floor, 'unique', rm, this.abyssMutations);
-          conv.uid = this.entitySeq++;
-          conv.name = 'Золотой конвой';
-          conv.color = '#d99e26';
-          conv.trim = '#fff099';
-          conv.isConvoy = true;
-          conv.speed = 92;
-          conv.maxHp = Math.round(conv.maxHp * 1.35);
-          conv.hp = conv.maxHp;
-          this.enemies.push(conv);
-          this.activeEvent = { kind: 'convoy', entity: conv, timer: 28, coinTick: 1.0, x: conv.x, y: conv.y };
-          this.ui.showBanner('💰 Золотой конвой уходит к порталу', 'unique');
-        } else if (kind === 'cursed_chest') {
-          this.activeEvent = { kind: 'cursed_chest', x: sp.x, y: sp.y, activated: false, timer: 18, spawnCd: 2.0 };
-          this.ui.showBanner('☠️ На этаже проклятый сундук', 'unique');
-        } else {
-          var riv = new IS.EnemyTank(sp.x, sp.y, 'soldier', this.map.floor, 'unique', rm, this.abyssMutations);
-          riv.uid = this.entitySeq++;
-          riv.name = 'Танк-соперник';
-          riv.color = '#6e1b4f';
-          riv.trim = '#ff66cc';
-          riv.isRival = true;
-          riv.aggro = true;
-          riv.fanCd = 3.5;
-          riv.maxHp = Math.round(riv.maxHp * 1.5);
-          riv.hp = riv.maxHp;
-          this.enemies.push(riv);
-          this.activeEvent = { kind: 'rival', entity: riv, x: riv.x, y: riv.y };
-          this.ui.showBanner('⚔️ На этаже танк-соперник', 'danger');
-        }
+        this._fairFoe('event', this._startEvent);
       }
       return;
     }
@@ -5065,8 +5098,10 @@ window.IronSanctuary = window.IronSanctuary || {};
         if (ev.spawnCd <= 0 && this.enemies.length < IS.ENEMY_DENSITY.reinforceLimit) {
           ev.spawnCd = 3.2;
           for (var ci = 0; ci < 2; ci++) {
-            var csp = this._findFreeSpotNear(ev.x + U.rand(-120, 120), ev.y + U.rand(-120, 120), 28);
-            var cen = new IS.EnemyTank(csp.x, csp.y, this._pickEnemyType(this.map.floor), this.map.floor, ci === 0 ? 'champion' : 'normal', rm, this.abyssMutations);
+            var cen = this._fairFoe('trial', function () {
+              var csp = this._findFreeSpotNear(ev.x + U.rand(-120, 120), ev.y + U.rand(-120, 120), 28);
+              return new IS.EnemyTank(csp.x, csp.y, this._pickEnemyType(this.map.floor), this.map.floor, ci === 0 ? 'champion' : 'normal', rm, this.abyssMutations);
+            });
             cen.uid = this.entitySeq++;
             cen.aggro = true;
             this.enemies.push(cen);
@@ -5368,11 +5403,13 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.raid = { no: this.raidNo, took: 0, share: this.getPowerLevel() === 1 ? R.lesson : R.raid[IS.difficultyRules(this.runDifficulty).id] };
     this._breach(door);
     for (var i = 0; i < count; i++) {
-      var at = door.side === 'front' ? this._findFreeSpotNear(door.x + (i - 1) * 42, door.y, 24) : this._byDoor(door, i);
-      var type = this._pickEnemyType(floor);
-      if (type === 'mortar' || type === 'kamikaze') type = 'soldier';
-      var en = new IS.EnemyTank(at.x, at.y, type, floor,
-        IS.Lessons.tierOf(this, i === 0 && IS.RNG.at((this.runSeed || 'RAID') + '|' + floor + '|' + this.raidNo + '|lead') < (0.30 + floor * 0.08) ? 'champion' : 'normal'), rm);
+      var en = this._fairFoe('raid' + this.raidNo, function () {
+        var at = door.side === 'front' ? this._findFreeSpotNear(door.x + (i - 1) * 42, door.y, 24) : this._byDoor(door, i);
+        var type = this._pickEnemyType(floor);
+        if (type === 'mortar' || type === 'kamikaze') type = 'soldier';
+        return new IS.EnemyTank(at.x, at.y, type, floor,
+          IS.Lessons.tierOf(this, i === 0 && IS.RNG.at((this.runSeed || 'RAID') + '|' + floor + '|' + this.raidNo + '|lead') < (0.30 + floor * 0.08) ? 'champion' : 'normal'), rm);
+      });
       en.uid = this.entitySeq++;
       en.targetEagle = true;
       en.raider = true;
@@ -5420,8 +5457,10 @@ window.IronSanctuary = window.IronSanctuary || {};
       boss.waits = false;
       this.spawnShockRing(boss.x, boss.y, 120, '#ff4d4d');
     } else {
-      var place = this._bossPlace();
-      boss = this._makeBoss(place.x, place.y);
+      boss = this._fairFoe('boss', function () {
+        var place = this._bossPlace();
+        return this._makeBoss(place.x, place.y);
+      });
       this.enemies.push(boss);
     }
     // Where he goes while nobody draws him off
@@ -5454,17 +5493,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     for (var i = 0; i < escCount; i++) {
       // At both sides of the boss, never on him
       var escSide = (i % 2 ? 1 : -1) * (boss.radius + 62 + Math.floor(i / 2) * 50);
-      var escSpot = this._findFreeSpotNear(boss.x + escSide, boss.y + TS * 0.5, 22);
-      if (this._collidesMap(escSpot.x, escSpot.y, 16, false, false)) escSpot = this._findFreeSpotNear(boss.x, boss.y + TS * 3, 70); // a narrow road
-      var esc = new IS.EnemyTank(
-        escSpot.x,
-        escSpot.y,
-        this._pickEnemyType(this.map.floor),
-        this.map.floor,
-        IS.Lessons.tierOf(this, i === 0 && this.map.floor >= 2 ? 'unique' : 'champion'),
-        rmB,
-        this.abyssMutations
-      );
+      var esc = this._fairFoe('escort', function () {
+        var escSpot = this._fairPlace(function () {
+          var side = this._findFreeSpotNear(boss.x + escSide, boss.y + TS * 0.5, 22);
+          return this._collidesMap(side.x, side.y, 16, false, false) ? this._findFreeSpotNear(boss.x, boss.y + TS * 3, 70) : side; // a narrow road
+        });
+        return new IS.EnemyTank(escSpot.x, escSpot.y, this._pickEnemyType(this.map.floor), this.map.floor,
+          IS.Lessons.tierOf(this, i === 0 && this.map.floor >= 2 ? 'unique' : 'champion'), rmB, this.abyssMutations);
+      });
       esc.uid = this.entitySeq++;
       esc.targetEagle = true;
       esc.aggro = true;
@@ -5866,8 +5902,10 @@ window.IronSanctuary = window.IronSanctuary || {};
       // Summon desperate boss flankers
       if (this.enemies.length < IS.ENEMY_DENSITY.bossSummonLimit) {
         for (var bf = 0; bf < 2; bf++) {
-          var gSpot = this._findFreeSpotNear(e.x + (bf === 0 ? -36 : 36), e.y, 26);
-          var gTank = new IS.EnemyTank(gSpot.x, gSpot.y, 'scout', this.map.floor, IS.Lessons.tierOf(this, 'champion'), this.activeRift && this.activeRift.mods);
+          var gTank = this._fairFoe('flank', function () {
+            var gSpot = this._findFreeSpotNear(e.x + (bf === 0 ? -36 : 36), e.y, 26);
+            return new IS.EnemyTank(gSpot.x, gSpot.y, 'scout', this.map.floor, IS.Lessons.tierOf(this, 'champion'), this.activeRift && this.activeRift.mods);
+          });
           gTank.uid = this.entitySeq++;
           gTank.aggro = true;
           gTank.targetEagle = true;

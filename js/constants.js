@@ -415,7 +415,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     drowned_admiral: ['broadside', 'charges', 'broadsides'],
     dune_scorpion: ['sting', 'leap', 'dig'],
     crimson_cardinal: ['toll', 'cross', 'tolls'],
-    iron_lord: ['ram', 'arcs', 'hellfire'],
+    iron_lord: ['gaze', 'fence', 'spiral'],
     archon_tesla: ['arcs', 'arms', 'storm'],
     gear_juggernaut: ['cogs', 'steam', 'cogstorm']
   };
@@ -430,9 +430,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     cogs: { shape: 'cogs', warn: 0.8, count: 3, spread: 0.5, speed: 250, radius: 15, bounces: 5, life: 5, rest: 0.4, hit: 2, open: 2 },
     cogstorm: { shape: 'cogs', warn: 1.1, count: 8, speed: 250, radius: 15, bounces: 3, life: 4, rest: 0.5, hit: 2, open: 2 },
     steam: { shape: 'sector', look: 'steam', half: 0.785, warn: 0.9, far: 235, times: 2, rest: 0.5, hit: 2, open: 2.2 },
-    // jets of fire: rays, spread between them, width to each side; the ground burns after them
-    flame: { shape: 'jet', look: 'fire', warn: 0.9, lock: 0.5, act: 1.2, rays: 1, far: 260, width: 24, times: 1, rest: 0.4, hit: 1.3, gap: 0.4, spill: 3 },
-    hellfire: { shape: 'jet', look: 'fire', warn: 0.9, lock: 0.5, act: 0.6, rays: 5, spread: 0.46, far: 280, width: 15, times: 2, rest: 0.6, hit: 1.9, gap: 0.7, spill: 1 },
+    // a jet of fire: width to each side; the ground burns after it
+    flame: { shape: 'jet', look: 'fire', warn: 0.9, lock: 0.5, act: 1.2, far: 260, width: 24, times: 1, rest: 0.4, hit: 1.3, gap: 0.4, spill: 3 },
     grates: { shape: 'arms', look: 'fire', warn: 0.9, act: 3.2, arms: 4, turn: 0.62, far: 215, width: 15, rest: 0.4, hit: 2, gap: 0.5 },
     // places on the floor, one after another: n, step in seconds, radius
     embers: { shape: 'places', look: 'fire', fly: 'shot_boss_moloch', warn: 1, n: 5, step: 0.12, radius: 48, rest: 0.4, hit: 1.7, spill: 3.2 },
@@ -446,6 +445,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     claws: { shape: 'sector', look: 'claws', warn: 0.65, lock: 0.5, half: 0.8, far: 105, rest: 0.5, hit: 2 },
     broadside: { shape: 'balls', warn: 0.95, lock: 0.5, n: 7, spread: 0.15, side: 12, speed: 250, radius: 9, far: 330, times: 1, rest: 0.4, hit: 1.9 },
     broadsides: { shape: 'balls', warn: 0.85, lock: 0.5, n: 7, spread: 0.15, side: 12, speed: 265, radius: 9, far: 330, times: 2, rest: 0.5, hit: 1.8 },
+    // two beams from the eyes close from the sides, side: how far from the tank each begins, so it is as far to get out near him as away from him. They do not follow the tank: it has to get out from between them
+    gaze: { shape: 'gaze', warn: 1.35, act: 1.1, side: 78, far: 430, width: 9, times: 1, rest: 0.5, hit: 2.4, gap: 0.6 },
+    // n pikes fall around the tank, gap: half of the way out; after act the place inside bursts
+    fence: { shape: 'fence', warn: 0.8, n: 12, step: 0.05, act: 1.5, radius: 100, gap: 0.5, rest: 0.5, hit: 2.4 },
+    spiral: { shape: 'places', look: 'fire', fly: 'shot_boss_iron_lord', warn: 1, n: 8, arms: 3, step: 0.13, radius: 40, times: 2, rest: 0.7, hit: 2.1 },
     // near: the claws when the tank is close
     sting: { shape: 'line', look: 'sting', warn: 0.95, lock: 0.5, far: 560, width: 9, times: 1, rest: 0.4, hit: 2.7, near: { dist: 112, kind: 'claws' } },
     cross: { shape: 'line', look: 'holy', warn: 1, lock: 0.55, far: 250, width: 14, times: 2, rest: 0.5, hit: 1.8, drain: 0.5 },
@@ -465,7 +469,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     drowned_admiral: { style: 'boss_drowned_admiral', keep: 200, n: 2, side: 12, radius: 7, speed: 0.95, rate: 0.95, lead: 0.8, share: 0.95, brick: 4, color: '#6fe0d0' },
     dune_scorpion: { style: 'boss_dune_scorpion', keep: 190, n: 1, radius: 5, speed: 1.3, rate: 0.42, lead: 0.4, share: 0.8, color: '#ffc35c' },
     crimson_cardinal: { style: 'boss_crimson_cardinal', keep: 185, n: 1, side: 10, alt: true, radius: 6, speed: 1.15, rate: 0.45, lead: 0.8, share: 1, drains: true, color: '#ff5a72' },
-    iron_lord: { style: 'boss_iron_lord', keep: 175, n: 2, side: 7, radius: 7, speed: 1.05, rate: 0.92, lead: 0.35, share: 1, splash: 28, color: '#ff7a3c' },
+    iron_lord: { style: 'boss_iron_lord', keep: 175, n: 2, side: 7, radius: 7, speed: 1.05, rate: 0.92, lead: 0.35, share: 1.15, splash: 28, color: '#ff7a3c' },
     archon_tesla: { style: 'boss_archon_tesla', keep: 215, n: 2, side: 9, radius: 6, speed: 1.3, rate: 0.5, lead: 0.8, share: 0.46, color: '#b48cff' },
     gear_juggernaut: { style: 'boss_gear_juggernaut', keep: 180, n: 2, side: 11, radius: 6, speed: 1, rate: 0.72, lead: 0.9, share: 0.66, splash: 26, color: '#ffb84d' }
   };
@@ -1029,9 +1033,9 @@ window.IronSanctuary = window.IronSanctuary || {};
   // The view to the goal at the start of a floor (specs/living-floors/), seconds
   IS.GOAL_VIEW = { wait: 0.2, go: 0.75, stay: 0.75, back: 0.55 };
 
-  // The entrance of a boss (specs/epic-bosses/, scenario 2), seconds: the camera goes, the boss rolls out
-  // of the portal over `roll` from half the way on, and the camera comes back
-  IS.BOSS_VIEW = { wait: 0, go: 0.35, stay: 1.05, back: 0.4, roll: 0.75, way: 84 };
+  // The entrance of a boss (specs/epic-bosses/, scenario 2, js/entrance.js), seconds: the camera goes, `roll` is
+  // the time from there to the blow, `stay` holds the camera, then it comes back
+  IS.BOSS_VIEW = { wait: 0, go: 0.35, stay: 1.2, back: 0.4, roll: 0.75, way: 84 };
 
   // A floor waits for the first move of the player: there is time to read (tests of the fight switch it off)
   IS.FLOOR_START = { waits: true, keys: ['Space', 'KeyF', 'KeyQ', 'KeyE', 'KeyR', 'KeyV', 'KeyZ', 'KeyX', 'Digit1', 'Digit2', 'Digit3', 'Digit4'] };

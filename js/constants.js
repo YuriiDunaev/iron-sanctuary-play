@@ -946,7 +946,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     packPerFloor: 0.25,    // extra enemies per room for every floor after the first
     waveMult: 1.4,         // siege waves and convoy ambushes
     raidExtra: 1,          // extra tanks in a raid on the Eagle
-    raidCap: 5,            // no new raid while this many raiders are alive
     reinforceLimit: 34,    // altars and forges stop sending enemies at this number
     patrolLimit: 36,
     bossSummonLimit: 24,   // a boss calls helpers only below this number
@@ -1005,9 +1004,23 @@ window.IronSanctuary = window.IronSanctuary || {};
     return Math.max(1, floor || 1) + (Math.max(1, circle || 1) - 1) * IS.CIRCLE.levels;
   };
 
-  // All raiders together take at most this share of the Eagle's HP per second, on any floor:
-  // about 50 seconds on the usual difficulty to come back and stop them.
-  IS.RAID_EAGLE_DPS = { easy: 0.015, normal: 0.02, hard: 0.03 };
+  // The Eagle and the raids on him (specs/eagle-matters/). Shares are of his whole HP.
+  IS.EAGLE_RULES = {
+    perSecond: { easy: 0.015, normal: 0.02, hard: 0.03 }, // all ordinary enemies together: there is time to come back
+    boss: 3,          // a boss takes this many times more
+    raid: { easy: 0.25, normal: 0.3, hard: 0.4 }, // one raid takes no more, then it hunts the player
+    lesson: 0.1,      // the only raid of floor 1
+    first: 18,        // seconds before the first raid of a floor
+    pause: 22,        // and between the end of one and the next
+    warn: 5,          // from the horn to the breach
+    far: 530,         // the breach is not nearer to him
+    self: 0.05,       // auras and sets repair no more of him on one floor
+    repair: 0.25,     // one repair in the forge
+    least: 0.25,      // he never starts a floor with less
+    whole: 0.1,       // lost no more on a floor: he is whole, and there is a find for it
+    cracked: 0.67,    // below these shares his picture changes
+    broken: 0.34
+  };
 
   IS.enemyRank = function (floor, circle) {
     var f = Math.max(1, floor || 1);
@@ -1233,15 +1246,76 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // What each tank does in its own way (specs/class-ways/, Scenario 2). It works with all its cannons.
   // Strength is a share of the tank's own damage or HP, so it grows with the tank.
+  // step: what each step of a card of the tank adds to the damage of its cannon
   IS.WAYS = {
     // A shield after a ram; reach: so close to the Eagle it covers him too
-    paladin: { time: 2.6, share: 0.22, eagle: 0.08, reach: 230 },
+    paladin: { color: '#ffd24d', dark: '#3b2a0c', step: 0.15, time: 2.6, share: 0.22, eagle: 0.08, reach: 230 },
     // fire: share of the cannon's damage a second; reach: the gap between two tanks that fire jumps over
-    pyro: { fire: 0.12, time: 3.2, every: 0.35, reach: 46, fade: 0.8 },
+    pyro: { color: '#ff7a33', dark: '#3d180b', step: 0.12, fire: 0.12, time: 3.2, every: 0.35, reach: 46, fade: 0.8 },
     // A turret on tracks: gap to the tank, seconds between shots on the move and dug in, until a new one is built
-    techno: { gap: 46, damage: 0.24, moving: 0.62, dug: 0.32, settle: 0.45, hp: 80, hpShare: 4, again: 8 },
+    techno: { color: '#a98bff', dark: '#221a3d', step: 0.095, gap: 46, damage: 0.24, moving: 0.62, dug: 0.32, settle: 0.45, hp: 80, hpShare: 4, again: 8 },
     // Seconds of standing for a charged shot; power: how many seconds of fire it is worth
-    cryo_sniper: { time: 2, power: 0.8 }
+    cryo_sniper: { color: '#7fe6ff', dark: '#0f2c36', step: 0.085, time: 2, power: 0.8 }
+  };
+
+  // Growth from floor 1 to floor 10 without a stop (specs/living-floors/, Scenario 3): about 1.5 levels a floor
+  IS.GROWTH = {
+    first: 205, power: 2.4, // experience for a new level
+    steep: 17, steepBy: 1.44, // after floor 10 levels are as rare as they were
+    price: 2.2, step: 3.1, // an upgrade of the tank: from baseCost and costStep
+    lateFloor: 6, lateGold: 1.25
+  };
+  IS.xpForLevel = function (level) {
+    var G = IS.GROWTH;
+    return Math.round(G.first * Math.pow((Math.min(level, G.steep) + 1) / 2, G.power) * Math.pow(G.steepBy, Math.max(0, level - G.steep)));
+  };
+
+  // Cards of a new level that belong to one tank (specs/class-ways/, Scenario 3). from: the first floor they come on.
+  // The one with a single step is the finale: from its floor on it comes first, until it is taken.
+  IS.CLASS_TALENTS = [
+    { id: 'pal_plow', classId: 'paladin', from: 1, maxStacks: 2, name: 'Широкий отвал', desc: 'Таран расталкивает врагов по сторонам' },
+    { id: 'pal_far', classId: 'paladin', from: 1, maxStacks: 2, name: 'Дальний заслон', desc: 'Щит после тарана закрывает Орла, где бы вы ни были' },
+    { id: 'pal_mirror', classId: 'paladin', from: 4, maxStacks: 2, name: 'Отражение', desc: 'Снаряды отскакивают от щита в тех, кто стрелял' },
+    { id: 'pal_through', classId: 'paladin', from: 4, maxStacks: 2, name: 'Напролом', desc: 'Таран, убивший врага, сразу готов снова' },
+    { id: 'pal_sky', classId: 'paladin', from: 7, maxStacks: 1, name: 'Небесный таран', desc: 'Таран кончается вспышкой и оглушает всех вокруг' },
+    { id: 'pyro_sparks', classId: 'pyro', from: 1, maxStacks: 2, name: 'Искры', desc: 'Огонь перелетает дальше и даже через стены' },
+    { id: 'pyro_ground', classId: 'pyro', from: 1, maxStacks: 2, name: 'Горячая земля', desc: 'Там, куда попал снаряд, ещё горит земля' },
+    { id: 'pyro_panic', classId: 'pyro', from: 4, maxStacks: 2, name: 'Паника', desc: 'Горящие враги на миг перестают стрелять' },
+    { id: 'pyro_embers', classId: 'pyro', from: 4, maxStacks: 2, name: 'Угли', desc: 'Сгоревший враг оставляет угли, и они жгут других' },
+    { id: 'pyro_wave', classId: 'pyro', from: 7, maxStacks: 1, name: 'Огненный вал', desc: 'Когда горит целая толпа, по полю идёт волна огня' },
+    { id: 'eng_pair', classId: 'techno', from: 1, maxStacks: 2, name: 'Напарник', desc: 'За танком едет вторая турель' },
+    { id: 'eng_arm', classId: 'techno', from: 1, maxStacks: 2, name: 'Ремонтный рукав', desc: 'Окопавшиеся турели чинят танк рядом с собой' },
+    { id: 'eng_wire', classId: 'techno', from: 4, maxStacks: 2, name: 'Проводка', desc: 'Ток между танком и турелями бьёт тех, кто его пересёк' },
+    { id: 'eng_bait', classId: 'techno', from: 4, maxStacks: 2, name: 'Приманка', desc: 'Враги целятся в турели, а сломанная взрывается' },
+    { id: 'eng_salvo', classId: 'techno', from: 7, maxStacks: 1, name: 'Общий залп', desc: 'Турели стреляют из вашей пушки вместе с вами' },
+    { id: 'ice_head', classId: 'cryo_sniper', from: 1, maxStacks: 2, name: 'Холодная голова', desc: 'Если чуть отъехать, заряд не пропадёт' },
+    { id: 'ice_shards', classId: 'cryo_sniper', from: 1, maxStacks: 2, name: 'Осколки', desc: 'Заряженный выстрел разлетается ледяными осколками' },
+    { id: 'ice_cold', classId: 'cryo_sniper', from: 4, maxStacks: 2, name: 'Стужа', desc: 'Пока вы стоите, враги рядом замерзают' },
+    { id: 'ice_ready', classId: 'cryo_sniper', from: 4, maxStacks: 2, name: 'Наготове', desc: 'Убьёте заряженным выстрелом, и следующий уже готов' },
+    { id: 'ice_wall', classId: 'cryo_sniper', from: 7, maxStacks: 1, name: 'Сквозь стены', desc: 'Заряженный выстрел проходит сквозь стены' }
+  ];
+  // What a card does when it is taken once and twice. Strength is a share of the cannon's, as in IS.WAYS.
+  IS.CLASS_CARDS = {
+    pal_plow: { reach: [30, 52], speed: [330, 470], stun: [0.4, 0.8] },
+    pal_far: { eagle: [1, 1.7] },
+    pal_mirror: { power: [1.8, 3], wear: [0.5, 0.3] }, // wear: how much of the shell the shield still takes
+    pal_through: { ready: [1, 1], energy: [0, 1] },
+    pal_sky: { reach: [175], stun: [1.6] },
+    pyro_sparks: { reach: [34, 70] },
+    pyro_ground: { radius: [26, 36], time: [1.6, 2.6], share: [0.5, 0.7] },
+    pyro_panic: { time: [1, 1.8] },
+    pyro_embers: { radius: [40, 54], time: [2.5, 4], share: [0.6, 0.8] },
+    pyro_wave: { crowd: [5], again: [12], speed: [560], reach: [720], share: [1.6] },
+    eng_pair: { share: [0.5, 1] },
+    eng_arm: { heal: [0.02, 0.035], reach: [130, 130] },
+    eng_wire: { share: [0.3, 0.5], reach: [340, 340] },
+    eng_bait: { reach: [250, 360], share: [1.2, 2], radius: [90, 115] },
+    eng_salvo: { share: [0.32] },
+    ice_head: { time: [0.6, 1.2] },
+    ice_shards: { bits: [5, 7], share: [0.14, 0.17] },
+    ice_cold: { reach: [120, 165], time: [1.3, 0.9], stun: [1, 1.4] },
+    ice_ready: { power: [1, 1.4] },
+    ice_wall: { reach: [620] }
   };
 
   // gun: a share of the cannon's damage, so that a boss falls in about the same time with every tank
@@ -1556,7 +1630,6 @@ window.IronSanctuary = window.IronSanctuary || {};
   ];
 
   // Permanent Roguelite Citadel Base Upgrades (persist across runs + visually evolve your Sanctuary!)
-  IS.EAGLE_REPAIR = 300; // what one repair in the forge gives the Eagle
 
   IS.BASE_UPGRADES = [
     {
@@ -1958,7 +2031,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     trick: function (id, cls) { return IS.Icons.img(TRICK_ART[id], cls); },
     crewSrc: function (id) { return 'assets/icons/' + (CREW_ART[id] || 'crew_commander') + '.jpg'; },
     base: function (id, cls) { return IS.Icons.img(BASE_ART[id] || 'base_walls', cls); },
-    talent: function (id, cls) { var art = TALENT_ART[id] || 'tal_explosive'; return BARE_ART[art] ? IS.Icons.bare(art, cls) : IS.Icons.img(art, cls + ' on-black'); },
+    talent: function (id, cls) { var art = TALENT_ART[id] || 'tal_' + id; return BARE_ART[art] ? IS.Icons.bare(art, cls) : IS.Icons.img(art, cls + ' on-black'); },
     skill: function (id, cls) { return IS.Icons.img('skill_' + id, cls); },
     // The same picture without a background, for a card or a panel
     bare: function (id, cls) { return '<img class="art-icon bare ' + cls + '" src="assets/icons/' + (BARE_ART[id] || id) + '.png" alt="" draggable="false">'; },
@@ -2101,6 +2174,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       var dx = x2 - x1;
       var dy = y2 - y1;
       return Math.sqrt(dx * dx + dy * dy);
+    },
+    // From a point to a segment
+    segDist: function (x, y, x1, y1, x2, y2) {
+      var dx = x2 - x1, dy = y2 - y1, k = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(x - x1 - dx * k, y - y1 - dy * k);
     },
     angleDiff: function (a, b) {
       var d = b - a;

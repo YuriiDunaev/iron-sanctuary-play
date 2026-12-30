@@ -891,6 +891,16 @@ window.IronSanctuary = window.IronSanctuary || {};
     // 2B. Escort Mode: rails to the portal and the cart, under the Eagle
     if (game.floorMode === 'escort') this._drawEscortTrack(ctx, map);
 
+    // 2C. Holes in the side walls where raids came through
+    for (i = 0; i < game.breaches.length; i++) {
+      var hole = game.breaches[i];
+      ctx.save();
+      ctx.translate(hole.x + (hole.side === 'left' ? -TS : TS), hole.y);
+      if (hole.side === 'right') ctx.scale(-1, 1);
+      IS.Sprites.draw(ctx, 'raid_breach', {});
+      ctx.restore();
+    }
+
     // 3. Sacred Eagle Relic (gothic gold)
     this._drawEagle(ctx, game, now);
 
@@ -1002,6 +1012,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
       ctx.restore();
     }
+    this._drawCards(ctx, game, now);
     for (i = 0; i < game.coilWalls.length; i++) {
       var cw = game.coilWalls[i], cwx = (cw.c + 0.5) * TS, cwy = (cw.r + 0.5) * TS;
       if (map.getTile(cw.c, cw.r) !== T.BRICK && map.getTile(cw.c, cw.r) !== T.STEEL) continue;
@@ -1429,9 +1440,19 @@ window.IronSanctuary = window.IronSanctuary || {};
     var eScale = 1 + Math.min(0.22, (baseTier - 1) * 0.055);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
     ctx.beginPath(); ctx.ellipse(2, 17, 20 * eScale, 8 * eScale, 0, 0, Math.PI * 2); ctx.fill();
-    IS.Sprites.draw(ctx, wallsLvl >= 3 ? 'eagle_royal' : 'eagle', {
-      scale: eScale, glow: underAtk ? '#ff3b28' : null, tint: hpPct <= 0.35 ? '#ff2a14' : null
+    var hurt = hpPct < IS.EAGLE_RULES.broken ? '_broken' : (hpPct < IS.EAGLE_RULES.cracked ? '_hurt' : '');
+    IS.Sprites.draw(ctx, (wallsLvl >= 3 ? 'eagle_royal' : 'eagle') + hurt, {
+      scale: eScale, glow: underAtk ? '#ff3b28' : null, tint: hurt === '_hurt' ? '#1c100a' : null // soot: the cracks alone are too small
     });
+    if (hurt === '_broken') {
+      for (var sm = 0; sm < 3; sm++) { // smoke over the broken wing
+        var up = (now * 0.45 + sm / 3) % 1;
+        ctx.save();
+        ctx.translate(12 + Math.sin(now * 2 + sm * 2) * 3, -6 - up * 36);
+        this._drawSoft(ctx, 'glow', '#9a8b7e', 8 + up * 14, 0.9 * (1 - up));
+        ctx.restore();
+      }
+    }
     if (wallsLvl >= 4) {
       ctx.strokeStyle = 'rgba(255, 232, 130, 0.55)';
       ctx.lineWidth = 2;
@@ -2181,6 +2202,51 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // Flames on their way from a burning enemy to the next one
+  // What the cards of the tanks put on the ground: a ring of cold, a wave of fire, current, a repair arm
+  Renderer.prototype._drawCards = function (ctx, game, now) {
+    var p = game.player, self = this, i, a;
+    if (p.coldRing > 0 && p.talents.ice_cold) {
+      var reach = p.card('ice_cold', 'reach') * (0.7 + 0.3 * p.coldRing);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      this._drawSoft(ctx, 'ring', '#8ef6ff', reach, 0.5 * p.coldRing);
+      this._drawSoft(ctx, 'glow', '#5fc8ff', reach, 0.28 * p.coldRing);
+      for (i = 0; i < 8; i++) {
+        a = i * Math.PI / 4 + 0.2;
+        ctx.save();
+        ctx.translate(Math.cos(a) * reach * 0.84, Math.sin(a) * reach * 0.84);
+        ctx.rotate(a);
+        ctx.globalAlpha = 0.85 * p.coldRing;
+        IS.Sprites.draw(ctx, 'shot_shard', { fit: 30 });
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    var w = game.fireWave;
+    if (w) {
+      var fade = Math.min(1, (p.card('pyro_wave', 'reach') - w.r) / 160), n = Math.min(44, Math.round(w.r / 9) + 8);
+      ctx.save();
+      ctx.translate(w.x, w.y);
+      ctx.globalCompositeOperation = 'lighter';
+      this._drawSoft(ctx, 'arc', '#ff6a1f', w.r * 1.08, 0.75 * fade);
+      for (i = 0; i < n; i++) {
+        a = i / n * Math.PI * 2 + (i % 3) * 0.05;
+        ctx.save();
+        ctx.rotate(a);
+        ctx.translate(w.r * (0.94 + 0.05 * (i % 3)), 0);
+        ctx.globalAlpha = 0.9 * fade;
+        IS.Sprites.draw(ctx, 'shot_flame', { fit: 40 + 9 * (i % 3) });
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    game.wires.forEach(function (l) {
+      self._drawBeam(ctx, l.x1, l.y1, l.x2, l.y2, '#8f6bff', 3.5, 0.5 + 0.1 * Math.sin(now * 9));
+      self._drawBolt(ctx, l.x1, l.y1, l.x2, l.y2, '#c3a6ff', 3, 0.85, game.ui.isModalOpen());
+    });
+    if (p.armFrom) this._drawBeam(ctx, p.armFrom.x, p.armFrom.y, p.x, p.y, '#6dffb0', 4, 0.6 + 0.15 * Math.sin(now * 7), true);
+  };
+
   Renderer.prototype._drawFireJump = function (ctx, j) {
     var k = 1 - j.life / j.maxLife;
     for (var i = 0; i < 4; i++) {
@@ -3044,6 +3110,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.translate(b.x, b.y);
     ctx.rotate(b.rot);
     var elem = b.kind === 'cryo' ? '#9defff' : (b.kind === 'acid' ? '#9cff5c' : null);
+    if (b.kind === 'holy') {
+      // Light only: the stunned tanks must be seen
+      ctx.globalCompositeOperation = 'lighter';
+      this._drawSoft(ctx, 'glow', '#fff2c4', b.radius * (0.6 + 0.5 * stage(0, 0.3)), 0.95 * (1 - stage(0.05, 0.55)));
+      this._drawSoft(ctx, 'ring', '#ffd84a', b.radius * (0.3 + 0.75 * stage(0, 0.45)), 1 - stage(0.3, 0.7));
+      ctx.restore();
+      return;
+    }
     var show = function (name, fit, alpha, color) {
       if (alpha <= 0) return;
       ctx.globalAlpha = Math.min(1, alpha);
@@ -3705,6 +3779,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var toEagle = goal.target && goal.target.x === ep.x && goal.target.y === ep.y;
     if (goal.target && !(alarm && toEagle)) drawArrow(goal.target.x, goal.target.y, GOAL_COLOR, 'goal');
     if (alarm) drawArrow(ep.x, ep.y, '#ff4747', 'alarm');
+    else if (game.raidWarning) drawArrow(game.raidWarning.x, game.raidWarning.y, '#ff4747', 'alarm');
     var ev = game.activeEvent;
     if (ev) drawArrow(ev.x, ev.y, '#d8c7ae', 'extra', ev.kind === 'convoy' ? 'Конвой' : (ev.kind === 'cursed_chest' ? 'Сундук' : 'Соперник'));
   };
@@ -3804,6 +3879,16 @@ window.IronSanctuary = window.IronSanctuary || {};
         ctx.fillStyle = '#ffffff';
         dot(e.x, e.y, 2.5);
       }
+    }
+
+    // Where the next raid will break through
+    var breach = game.raidWarning;
+    if (breach) {
+      ctx.strokeStyle = '#ff4747';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc((breach.x / TS) * scale, (breach.y / TS) * scale, 5 + 3 * Math.sin(now * 8), 0, Math.PI * 2);
+      ctx.stroke();
     }
 
     // The goal: every place of the step is gold, the nearest has a pulsing ring

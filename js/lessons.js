@@ -39,11 +39,13 @@
     { id: 'kit', floor: 1, text: 'Починить танк: F', el: 'flask-btn',
       when: function (g) { return g.player.hp < g.player.stats.maxHp * 0.55 && g.player.flaskCharges > 0; } },
     { id: 'eagle', floor: 1, text: 'Враг идёт к Орлу. Без Орла рейд окончен',
-      when: function (g) { return g.enemies.some(function (e) { return e.raider; }); } },
+      when: function (g) { return !!g.raidWarning || g.enemies.some(function (e) { return e.raider; }); } },
     { id: 'gear', floor: 1, text: 'Ваши вещи: Tab', el: 'btn-command', when: function (g) { return g.player.inventory.length > 0; } },
 
     { id: 'forge', floor: 2, text: 'За порталом ждёт кузница: там тратят золото', when: function (g) { return g.map.portalOpen && g.player.gold >= 40; } },
     { id: 'tank', floor: 2 },
+    { id: 'raid', floor: 2, text: 'Отряд обходит вас. Вернитесь к Орлу',
+      when: function (g) { return !!g.raidWarning && g.raidWarning.side !== 'front'; } },
     { id: 'kamikaze', floor: 2, enemy: true, text: 'Брандер взрывается. Стреляйте издали', when: type('kamikaze') },
     { id: 'forges', floor: 2, mode: true },
 

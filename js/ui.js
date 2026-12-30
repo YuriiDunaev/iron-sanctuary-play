@@ -826,6 +826,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // ==================== SETTINGS: ONE WINDOW FOR THE MENU AND THE PAUSE ====================
   var SPEAKER = 'M3 9v6h4l5 5V4L7 9z';
   var SPEAKER_ON = SPEAKER + 'M14 8a5 5 0 0 1 0 8M16.5 5a9 9 0 0 1 0 14', SPEAKER_OFF = SPEAKER + 'M15.5 9l6 6M21.5 9l-6 6';
+  var FULL_ON = 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', FULL_OFF = 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5';
   UIManager.prototype._bindSettings = function () {
     var self = this, g = this.game;
     var byId = function (id) { return document.getElementById(id); };
@@ -847,16 +848,21 @@ window.IronSanctuary = window.IronSanctuary || {};
     [['set-equip', 'manualEquip'], ['set-shake', 'noShake']].forEach(function (s) {
       byId(s[0]).addEventListener('click', function () { g.meta[s[1]] = !g.meta[s[1]]; g.saveMeta(); self.syncSettings(); });
     });
-    byId('set-fullscreen').addEventListener('click', function () {
+    var turnFull = function () {
       var change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
       if (change && change.catch) change.catch(function () {}); // the browser may refuse; the switch then stays as it was
-    });
+    };
+    ['set-fullscreen', 'btn-full', 'btn-pause-full'].forEach(function (id) { byId(id).addEventListener('click', turnFull); });
+    byId('set-home-screen').addEventListener('click', function () { self.showHomeWay(true); });
+    byId('btn-home-way-close').addEventListener('click', function () { self.showHomeWay(false); });
     document.addEventListener('fullscreenchange', function () { self.syncSettings(); });
+    this._syncFull();
     // The window lies over the pause: while it is open, the keys do not reach the game
     window.addEventListener('keydown', function (ev) {
       if (byId('settings-screen').classList.contains('hidden')) return;
       ev.stopPropagation();
-      if (ev.code === 'Escape') { self.closeSettings(); IS.Update.moment(); }
+      if (ev.code === 'Escape' && !byId('home-way').classList.contains('hidden')) self.showHomeWay(false);
+      else if (ev.code === 'Escape') { self.closeSettings(); IS.Update.moment(); }
       else if (ev.code === 'KeyM') IS.Sound.toggleMute();
       else if (ev.code === 'KeyN') IS.Sound.toggleMusicMute();
       else if (ev.code === 'KeyT') g.setAutoFire(!g.autoFire);
@@ -877,6 +883,17 @@ window.IronSanctuary = window.IronSanctuary || {};
   UIManager.prototype.closeSettings = function () {
     document.getElementById('settings-screen').classList.add('hidden');
     this.settingsFrom.focus({ preventScroll: true });
+  };
+
+  // The steps to the full screen on an iPhone take the place of the settings
+  UIManager.prototype.showHomeWay = function (on) {
+    var way = document.getElementById('home-way');
+    way.classList.toggle('hidden', !on);
+    if (on) IS.HomeScreen.leave(this.game).then(function (moved) {
+      document.getElementById('home-way-progress').textContent = moved ? 'Прогресс перейдёт туда' : 'Прогресс там начнётся заново';
+    });
+    way.previousElementSibling.classList.toggle('hidden', on);
+    document.getElementById(on ? 'btn-home-way-close' : 'set-home-screen').focus({ preventScroll: true });
   };
 
   UIManager.prototype.syncSettings = function () {
@@ -904,8 +921,21 @@ window.IronSanctuary = window.IronSanctuary || {};
     flip('set-shake', !this.game.meta.noShake);
     flip('set-fullscreen', !!document.fullscreenElement);
     document.getElementById('set-fullscreen').classList.toggle('hidden', !document.fullscreenEnabled);
-    // An iPhone gives the full screen only to videos. From its home screen the game opens without the bars
+    // An iPhone gives the full screen only to videos: the row opens the way over the home screen
     document.getElementById('set-home-screen').classList.toggle('hidden', !!document.fullscreenEnabled || navigator.standalone !== false);
+    this._syncFull();
+  };
+
+  // The same switch as a button in the corner of the menu and of the pause. An iPhone cannot do it: no button there
+  UIManager.prototype._syncFull = function () {
+    var full = !!document.fullscreenElement;
+    ['btn-full', 'btn-pause-full'].forEach(function (id) {
+      var el = document.getElementById(id);
+      el.classList.toggle('hidden', !document.fullscreenEnabled);
+      el.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28"><path d="' + (full ? FULL_OFF : FULL_ON) + '"/></svg>';
+      el.title = full ? 'Выйти из полного экрана' : 'Полный экран';
+      el.setAttribute('aria-label', el.title);
+    });
   };
 
   UIManager.prototype.showGameHud = function () {
@@ -1460,7 +1490,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.closeModals();
       this.paused = true;
       this._askRestart(false);
-      document.getElementById('pause-run').textContent = 'Этаж ' + this.game.map.floor + ' · ' + this._runRules();
+      document.getElementById('pause-run').textContent = ('Этаж ' + this.game.map.floor + ' · ' + this._runRules()).replace(/ (?=\d)/g, '\u00a0'); // a number stays with its word
       this.els.pauseModal.classList.remove('hidden');
       IS.Update.moment();
     }
@@ -1498,19 +1528,25 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!p || p.pendingLevelUps <= 0) return;
 
     this.closeModals();
-    var pool = IS.LEVEL_TALENTS.filter(function (t) {
-      return (p.talents[t.id] || 0) < t.maxStacks;
-    });
-    if (pool.length === 0) pool = IS.LEVEL_TALENTS.slice();
-
     // Cards depend on the seed and on how many talents are taken: equal for everyone in a
     // Daily Run, and a reload does not deal new ones
     var taken = 0;
     for (var tid in p.talents) taken += p.talents[tid] || 0;
     var dealKey = (this.game.runSeed || 'RESUME') + '|talent|' + taken + '|';
-    var choices = pool.map(function (t) {
-      return { t: t, order: IS.RNG.at(dealKey + t.id) };
-    }).sort(function (a, b) { return a.order - b.order; }).slice(0, 3).map(function (c) { return c.t; });
+    var deal = function (list) {
+      return list.filter(function (t) { return (p.talents[t.id] || 0) < t.maxStacks; }).map(function (t) {
+        return { t: t, order: IS.RNG.at(dealKey + t.id) };
+      }).sort(function (a, b) { return a.order - b.order; }).map(function (c) { return c.t; });
+    };
+    // The first card belongs to the tank, the finale before the others. The Паладин has none until he can ram
+    var floor = this.game.getPowerLevel(); // later circles start from floor 1 again
+    var own = p.classId === 'paladin' && !IS.Lessons.open(this.game, 'dash') ? [] : deal(IS.CLASS_TALENTS.filter(function (t) {
+      return t.classId === p.classId && t.from <= floor;
+    }));
+    own = (own.filter(function (t) { return t.maxStacks === 1; }).concat(own)).slice(0, 1);
+    var common = deal(IS.LEVEL_TALENTS);
+    if (common.length < 3) common = IS.LEVEL_TALENTS.slice();
+    var choices = own.concat(common).slice(0, 3);
     this.levelUpChoices = choices;
     this.levelUpOpen = true;
     this.levelUpOpenedAt = performance.now();
@@ -1522,8 +1558,15 @@ window.IronSanctuary = window.IronSanctuary || {};
       (function (choice, cardIdx) {
         var curStacks = p.talents[choice.id] || 0;
         var card = document.createElement('button');
-        card.className = 'pick-card';
+        card.className = 'pick-card' + (choice.classId ? ' own' + (choice.maxStacks === 1 ? ' finale' : '') : '');
+        if (choice.classId) {
+          var look = IS.WAYS[choice.classId];
+          card.style.setProperty('--own', look.color);
+          card.style.setProperty('--own-dark', look.dark);
+          card.style.setProperty('--own-glow', look.color + '66');
+        }
         card.innerHTML =
+          (choice.classId ? IS.Icons.classPortrait(choice.classId, 'pick-tank') : '') +
           IS.Icons.talent(choice.id, 'pick-pic') +
           '<span class="pick-name">' + choice.name + '</span>' +
           '<span class="upg-pips">' + pipsHtml(curStacks, choice.maxStacks) + '</span>' +
@@ -1543,8 +1586,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     p.applyTalent(choice.id, this.game);
     p.pendingLevelUps = Math.max(0, p.pendingLevelUps - 1);
     IS.Sound.playLootDrop('rare');
-    this.game.addFloatingText(p.x, p.y - 26, choice.icon + ' ' + choice.name + '!', '#ffd85e', 15);
-    this.addLog(choice.icon + ' ' + choice.name);
+    this.game.addFloatingText(p.x, p.y - 26, choice.name, '#ffd85e', 15);
+    this.addLog((choice.icon ? choice.icon + ' ' : '') + choice.name);
 
     this.levelUpOpen = false;
     this.els.levelUpModal.classList.add('hidden');

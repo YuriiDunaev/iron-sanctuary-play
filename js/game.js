@@ -88,9 +88,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.pins = []; // enemies on a harpoon
     this.fires = []; // burning places of fire pots
     this.fireJumps = []; // flames on their way from one enemy to another
-    this.suiteTrail = []; // the way of the tank, for the turret that follows
-    this.suiteTimer = 0; // until a broken one is built again
+    this.suiteTrail = [[], []]; // the way of the tank, for each turret that follows
+    this.suiteTimer = this.mateTimer = 0; // until a broken one is built again: the first and the second
+    this.wires = []; // current between the tank and its turrets
+    this.wireTimer = 0;
     this.fireSeq = 0;
+    this.fireWave = null; // a ring of fire that goes over the field
+    this.waveCd = 0;
+    this.scorchAt = 0;
     this.mortars = [];
     this.mines = [];
     this.turrets = [];
@@ -858,7 +863,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     'siegeTriggered', 'bossBonusUniques', 'siegeWave', 'siegePrepTimer', 'escortProgress', 'escortAmbushStep',
     'huntTargetsTotal', 'huntTargetsKilled', 'huntEnrageTimer', 'eventSpawnTimer', 'cataclysmTimer', 'patrolTimer',
     'freezeTimer', 'bossEclipseTimer', 'crewOrderCd', 'driverSurgeTimer', 'entitySeq',
-    'fireSeq', 'suiteTimer', 'rewardWait', 'findDebt', 'promises', 'emptyTimer', 'emptyGroups', 'altarsTotal', 'smugglerBuys'
+    'fireSeq', 'suiteTimer', 'mateTimer', 'waveCd', 'rewardWait', 'findDebt', 'promises', 'emptyTimer', 'emptyGroups', 'altarsTotal', 'smugglerBuys',
+    'raid', 'raidWarning', 'raidNo', 'breaches', 'eagleLost', 'eagleMended'
   ];
   var FLOOR_LISTS = ['altars', 'chests', 'props', 'forgeZones', 'mines', 'lootDrops', 'hotWarnings', 'hotTiles', 'shopItems'];
   var FLOOR_PLAYER_KEYS = [
@@ -888,6 +894,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       player: {},
       turrets: this.turrets.filter(function (t) { return !t.body; }), // converted elites live 8 s
       coilWalls: this.coilWalls,
+      fires: this.fires,
       bossUid: this.activeBoss ? this.activeBoss.uid : null,
       bossPylonUid: (this.activeBoss && this.activeBoss.linkedPylon) ? this.activeBoss.linkedPylon.uid : null
     };
@@ -959,6 +966,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.chests = fs.chests.map(function (o) { return reviveEntity(IS.TreasureChest, o); });
     this.lootDrops = fs.lootDrops.map(function (o) { return reviveEntity(IS.LootDrop, o); });
     this.coilWalls = Array.isArray(fs.coilWalls) ? fs.coilWalls : [];
+    this.fires = Array.isArray(fs.fires) ? fs.fires : [];
     this.turrets = fs.turrets.map(function (o) { return reviveEntity(IS.SentryTurret, o); });
     // Floor already cleared: keep the open Portal peaceful, but do not let a player
     // shake off the enemies of a running cursed chest trial by leaving and coming back
@@ -1281,6 +1289,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.setBuildMode(false);
     this.lessonHint = null;
     this.ui.showLessonHint('');
+    var forgeWas = IS.Lessons.open(this, 'forge'); // before the lessons of this floor: could he be repaired for gold
     IS.Lessons.reach(this, floorNum);
     if (this.player) {
       var power = IS.powerLevel(floorNum, this.circle);
@@ -1301,7 +1310,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.player.turretAngle = this.player.hullAngle;
 
     // Scale Sanctuary fortification with deeper floors + permanent Base Walls upgrades (never re-grant on resume!)
-    var eagle = this._eagleOnFloor(floorNum);
+    var eagle = this._eagleOnFloor(floorNum, !forgeWas);
     this.eagleMaxHp = eagle.max;
     this.eagleHp = isResume ? Math.min(eagle.max, Math.max(1, this.eagleHp)) : eagle.hp;
     var wallsLvl = this.getBaseUpgradeLevel('walls');
@@ -1327,12 +1336,18 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.pins = []; // enemies on a harpoon
     this.fires = []; // burning places of fire pots
     this.fireJumps = []; // flames on their way from one enemy to another
-    this.suiteTrail = []; // the way of the tank, for the turret that follows
-    this.suiteTimer = 0; // until a broken one is built again
+    this.suiteTrail = [[], []]; // the way of the tank, for each turret that follows
+    this.suiteTimer = this.mateTimer = 0; // until a broken one is built again: the first and the second
+    this.wires = []; // current between the tank and its turrets
+    this.wireTimer = 0;
     this.fireSeq = 0;
+    this.fireWave = null; // a ring of fire that goes over the field
+    this.waveCd = 0;
+    this.scorchAt = 0;
     if (this.player) {
       this.player.cover = null;
-      this.player.charge = 0;
+      this.player.charge = this.player.driveTime = 0;
+      this.player.armFrom = null;
       this.player.beam = null;
     }
     this.wayWorked = false; // the hint about the tank comes when its own way is at work
@@ -1384,7 +1399,12 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.freezeTimer = 0;
     this.flowTimer = 0;
     this.eagleFlowTimer = 0;
-    this.patrolTimer = Math.max(24, 34 - floorNum * 2);
+    this.patrolTimer = IS.EAGLE_RULES.first;
+    this.raid = this.raidWarning = null;
+    this.raidNo = 0;
+    this.breaches = [];
+    this.eagleMended = 0; // what auras gave him on this floor, a share of his HP
+    this.eagleLost = 0; // what he lost on this floor, a share of his HP
     this._eagleDmgWindow = [];
 
     var restoreFloor = isResume && this._isFloorStateValid(loadOpts.floorState, floorNum);
@@ -1423,15 +1443,18 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!isResume && this.player) IS.Contracts.note(this, 'floor', { tank: this.player.classId, floor: floorNum });
   };
 
-  // The Eagle at the start of a new floor: it grows stronger and is repaired a little for free
-  Game.prototype._eagleOnFloor = function (floorNum) {
+  // The Eagle at the start of a new floor: he grows stronger and keeps his wounds.
+  // Only before the first forge he is repaired a little for free
+  Game.prototype._eagleOnFloor = function (floorNum, free) {
     var classId = this.player && this.player.classId;
     var cls = IS.TANK_CLASSES.find(function (c) { return c.id === classId; }) || IS.TANK_CLASSES[0];
-    var least = 800 + ((cls.bonuses && cls.bonuses.eagleMaxHp) || 0) + this.getBaseUpgradeLevel('walls') * 150 +
+    var whole = 800 + ((cls.bonuses && cls.bonuses.eagleMaxHp) || 0) + this.getBaseUpgradeLevel('walls') * 150 +
       Math.max(0, (IS.powerLevel(floorNum, this.circle) - 1) * 100);
-    if (this.activeAscension >= 6) least = Math.round(least * 0.80);
-    var max = Math.max(this.eagleMaxHp, least);
-    return { max: max, hp: Math.min(max, this.eagleHp + max - this.eagleMaxHp + 260) };
+    if (this.activeAscension >= 6) whole = Math.round(whole * 0.80);
+    var max = Math.max(this.eagleMaxHp, whole);
+    // The wounds grow with him: the same share of his HP is missing
+    var share = Math.max(IS.EAGLE_RULES.least, this.eagleHp / this.eagleMaxHp);
+    return { max: max, hp: Math.min(max, Math.round(max * share) + (free ? 260 : 0)) };
   };
 
   Game.prototype._resetEagle = function (cls) {
@@ -2316,7 +2339,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var beaconLvl = this.getBaseUpgradeLevel('beacon');
     var totalEagleAura = (s.eagleAura || 0) + beaconLvl * 3;
     if (totalEagleAura > 0 && this.eagleHp < this.eagleMaxHp) {
-      this.eagleHp = Math.min(this.eagleMaxHp, this.eagleHp + totalEagleAura * dt);
+      this._mendEagle(totalEagleAura * dt);
     }
     if (beaconLvl > 0 && !p.dead && p.hp < s.maxHp) {
       var epB = this.map.getEagleWorldPos();
@@ -2354,6 +2377,12 @@ window.IronSanctuary = window.IronSanctuary || {};
             if (en.tier === 'boss') en.stunImmunity = 2.8;
           }
           en.takeDamage(ramDmg, true, this);
+          if (en.hp <= 0 && p.card('pal_through', 'ready')) {
+            p.cooldowns.dash = 0;
+            p.energy = Math.min(s.maxEnergy, p.energy + (p.dashCost || 0) * p.card('pal_through', 'energy'));
+            p.dashCost = 0;
+            this.spawnShockRing(p.x, p.y, 40, '#ffd85e');
+          }
           if (en.hp <= 0) IS.Contracts.note(this, 'ram', { elite: en.tier === 'champion' || en.tier === 'unique' });
           p.gainCrewXp(14, this, 'driver');
           if (s.dashHealPct > 0 && !p.dead) {
@@ -2366,6 +2395,8 @@ window.IronSanctuary = window.IronSanctuary || {};
           this.spawnParticles(en.x, en.y, '#ff9d2e', 14, 150);
         }
       }
+
+      if (p.talents.pal_plow) this._plowAside(dt);
 
       // Unique Phantom Tracks: drop explosive mines while dashing
       if (s.phantomDashMines) {
@@ -2380,7 +2411,10 @@ window.IronSanctuary = window.IronSanctuary || {};
         }
       }
       if (p.dashTimer <= 0 && p.hasTrophy('saw') && p.hasTrophy('sapper')) this._dropRamMine();
-      if (p.dashTimer <= 0 && p.classId === 'paladin') this._raiseCover();
+      if (p.dashTimer <= 0 && p.classId === 'paladin') {
+        this._raiseCover();
+        if (p.talents.pal_sky) this._ramFlash();
+      }
     } else {
       var go = this._moveInput(), ix = go.x, iy = go.y;
 
@@ -2555,7 +2589,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!this.buildMode && (this.autoFire || this.mouse.down || (IS.Touch.on && IS.Touch.byHand)) && p.dashTimer <= 0) {
       if (IS.Touch.on && IS.Touch.target) this.touchAim = true;
       if (p.fireTimer <= 0) this._firePlayerPrimary();
-      if (p.classId === 'cryo_sniper' && p.charge >= 1) this._fireCharged();
+      if (p.classId === 'cryo_sniper' && p.charge >= 1 && !(p.chargeGap > 0)) this._fireCharged();
     }
 
     // Open Rift Portal Choice modal when driving onto open Hellgate Portal (after 2.2s boss loot grace!)
@@ -2631,13 +2665,23 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (p.cover) {
       var ep = this.map.getEagleWorldPos();
       p.cover.left -= dt;
-      p.cover.near = U.dist(p.x, p.y, ep.x, ep.y) < IS.WAYS.paladin.reach;
+      p.cover.near = !!p.talents.pal_far || U.dist(p.x, p.y, ep.x, ep.y) < IS.WAYS.paladin.reach;
       if (p.cover.left <= 0 || p.cover.hp <= 0) p.cover = null;
     }
-    if (p.classId === 'techno') this._updateSuite(dt);
+    if (p.classId === 'techno') {
+      this._updateSuite(dt, 0);
+      if (p.talents.eng_pair) this._updateSuite(dt, 1);
+      this._updateWires(dt);
+    }
+    if (p.classId === 'pyro') this._updateFireWave(dt);
     if (p.classId !== 'cryo_sniper') return;
+    if (p.talents.ice_cold) this._chillAround(dt);
     var was = p.charge || 0;
-    p.charge = p.isMoving ? 0 : Math.min(1, was + dt / rule.time);
+    p.chargeGap = Math.max(0, (p.chargeGap || 0) - dt);
+    p.driveTime = p.isMoving ? (p.driveTime || 0) + dt : Math.max(0, (p.driveTime || 0) - dt);
+    if (!p.isMoving) p.charge = Math.min(1, was + dt / rule.time);
+    else if (p.driveTime > p.card('ice_head', 'time')) p.charge = 0;
+    if (!p.charge) p.chargePower = 1;
     if (p.charge > 0.4 && this._findNearestEnemy(p.x, p.y, 600)) this.wayWorked = true;
     if (p.charge >= 1 && was < 1) IS.Sound.playCharged();
   };
@@ -2646,10 +2690,191 @@ window.IronSanctuary = window.IronSanctuary || {};
     var p = this.player, rule = IS.WAYS.paladin;
     var ep = this.map.getEagleWorldPos();
     p.cover = {
-      left: rule.time, time: rule.time, hp: Math.round(p.stats.maxHp * rule.share), eagleHp: Math.round(this.eagleMaxHp * rule.eagle),
-      near: U.dist(p.x, p.y, ep.x, ep.y) < rule.reach
+      left: rule.time, time: rule.time, hp: Math.round(p.stats.maxHp * rule.share), eagleHp: Math.round(this.eagleMaxHp * rule.eagle * (p.card('pal_far', 'eagle') || 1)),
+      near: !!p.talents.pal_far || U.dist(p.x, p.y, ep.x, ep.y) < rule.reach
     };
     this.wayWorked = true;
+  };
+
+  // Широкий отвал: those beside the way of the ram are pushed off it
+  Game.prototype._plowAside = function (dt) {
+    var p = this.player, reach = p.card('pal_plow', 'reach'), step = p.card('pal_plow', 'speed') * dt, stun = p.card('pal_plow', 'stun');
+    this.enemies.forEach(function (e) {
+      if (e.hp <= 0 || e.tier === 'boss') return;
+      var side = p.plowed[e.uid]; // once touched, it flies aside until the ram is over
+      if (!side) {
+        if (U.dist(p.x, p.y, e.x, e.y) > p.radius + e.radius + reach) return;
+        side = p.plowed[e.uid] = (e.y - p.y) * p.dashDirX - (e.x - p.x) * p.dashDirY >= 0 ? 1 : -1;
+      }
+      this._moveTank(e, -p.dashDirY * side * step, p.dashDirX * side * step, false);
+      e.stunTimer = Math.max(e.stunTimer, stun);
+      if (Math.random() < 0.3) this.spawnParticles(e.x, e.y, '#c9b28a', 2, 80);
+    }, this);
+  };
+
+  // Небесный таран: a flash at the end of the ram
+  Game.prototype._ramFlash = function () {
+    var p = this.player, reach = p.card('pal_sky', 'reach'), stun = p.card('pal_sky', 'stun');
+    this.spawnShockRing(p.x, p.y, reach, '#ffe9a0');
+    this.spawnShockRing(p.x, p.y, reach * 0.6, '#ffffff');
+    this.spawnBlast(p.x, p.y, reach, 'holy');
+    this.shakeScreen(0.35);
+    IS.Sound.playSkill('nova');
+    this.enemies.forEach(function (e) {
+      if (e.hp <= 0 || U.dist(p.x, p.y, e.x, e.y) > reach + e.radius) return;
+      if (e.tier === 'boss') {
+        if (e.stunImmunity > 0) return;
+        e.stunImmunity = 2.8;
+      }
+      e.stunTimer = Math.max(e.stunTimer, e.tier === 'boss' ? 0.35 : stun);
+    });
+  };
+
+  // Отражение: a shell flies back from the shield to the one who fired it. Returns false when it goes on
+  Game.prototype._mirror = function (pr, x, y, part) {
+    var p = this.player, cover = p.cover;
+    if (!cover || !(cover[part] > 0) || !p.talents.pal_mirror) return false;
+    cover[part] -= Math.max(1, Math.round(pr.damage * p.card('pal_mirror', 'wear')));
+    var from = pr.owner && pr.owner.hp > 0 ? Math.atan2(pr.owner.y - y, pr.owner.x - x) : pr.angle + Math.PI;
+    pr.fromPlayer = true;
+    pr.hitIds = {};
+    this._aimShell(pr, from);
+    pr.damage *= p.card('pal_mirror', 'power');
+    pr.procCoeff = 0.3;
+    pr.life = Math.max(pr.life, 1.6);
+    pr.color = '#ffd84a';
+    IS.Sound.playSteelHit();
+    this.spawnParticles(pr.x, pr.y, '#ffe680', 6, 120);
+    return true;
+  };
+
+  // Стужа: enemies near the standing tank grow cold and freeze. A boss is only slowed down
+  Game.prototype._chillAround = function (dt) {
+    var p = this.player, reach = p.card('ice_cold', 'reach'), time = p.card('ice_cold', 'time'), on = !p.isMoving && p.stillTime > 0.4;
+    p.coldRing = U.clamp((p.coldRing || 0) + (on ? dt * 2.5 : -dt * 4), 0, 1);
+    this.enemies.forEach(function (e) {
+      e.cold = Math.max(0, (e.cold || 0) - dt * 0.5);
+      if (!on || e.hp <= 0 || U.dist(p.x, p.y, e.x, e.y) > reach + e.radius) return;
+      e.slowTimer = Math.max(e.slowTimer, 0.4);
+      if (e.tier === 'boss' || e.stunImmunity > 0 || (e.cold += dt * 1.5) < time) return;
+      e.cold = 0;
+      e.stunTimer = Math.max(e.stunTimer, p.card('ice_cold', 'stun'));
+      e.stunImmunity = e.stunTimer + 2;
+      this.spawnParticles(e.x, e.y, '#9cf8ff', 10, 110);
+      this.spawnShockRing(e.x, e.y, 34, '#80f4ff');
+    }, this);
+  };
+
+  // Горячая земля: the place of a hit burns
+  Game.prototype._scorch = function (x, y) {
+    var p = this.player, radius = p.card('pyro_ground', 'radius'), time = p.card('pyro_ground', 'time');
+    if (!radius || this.time < this.scorchAt) return;
+    this.scorchAt = this.time + 0.25;
+    var near = this.fires.find(function (f) { return f.ground && U.dist(f.x, f.y, x, y) < radius * 0.8; });
+    if (near) near.life = Math.max(near.life, near.maxLife * 0.8);
+    else this._burnGround(x, y, radius, time, p.card('pyro_ground', 'share')).ground = true;
+  };
+
+  // share: of the burning that a shell of the tank gives
+  Game.prototype._burnGround = function (x, y, radius, time, share, fireId) {
+    var f = { x: x, y: y, radius: radius, life: time, maxLife: time, dps: Math.max(1, Math.round(this._gunStrength() * IS.WAYS.pyro.fire * 0.45 * share)) };
+    if (fireId) f.id = fireId;
+    this.fires.push(f);
+    if (this.fires.length > 14) this.fires.shift();
+    return f;
+  };
+
+  // Огненный вал: a crowd on fire sends a wave of fire from the tank over the field
+  Game.prototype._updateFireWave = function (dt) {
+    var p = this.player, w = this.fireWave, self = this;
+    this.waveCd = Math.max(0, this.waveCd - dt);
+    if (!w) {
+      if (!p.talents.pyro_wave || this.waveCd > 0) return;
+      if (this.enemies.filter(function (e) { return e.hp > 0 && e.burnTimer > 0; }).length < p.card('pyro_wave', 'crowd')) return;
+      this.waveCd = p.card('pyro_wave', 'again');
+      this.fireWave = { x: p.x, y: p.y, r: 24, hit: {} };
+      this.shakeScreen(0.4);
+      IS.Sound.playExplosion(true);
+      return;
+    }
+    w.r += p.card('pyro_wave', 'speed') * dt;
+    var burn = Math.max(1, Math.round(this._gunStrength() * IS.WAYS.pyro.fire * 0.45 * p.card('pyro_wave', 'share')));
+    this.enemies.forEach(function (e) {
+      if (e.hp <= 0 || w.hit[e.uid] || U.dist(w.x, w.y, e.x, e.y) > w.r + e.radius) return;
+      w.hit[e.uid] = true;
+      e.burnTimer = Math.max(e.burnTimer, IS.WAYS.pyro.time);
+      e.burnDps = Math.max(e.burnDps, burn);
+      if (!w.id) {
+        self._light(e);
+        w.id = e.fireId;
+      } else self._light(e, w.id);
+      self.spawnParticles(e.x, e.y, '#ff8533', 5, 90);
+    });
+    if (w.r >= p.card('pyro_wave', 'reach')) this.fireWave = null;
+  };
+
+  // Проводка hits those who cross the current, Ремонтный рукав repairs the tank beside a turret that has dug in
+  Game.prototype._updateWires = function (dt) {
+    var p = this.player, self = this, reach = p.card('eng_wire', 'reach');
+    var arm = p.hp > 0 && p.hp < p.stats.maxHp && p.talents.eng_arm && this.turrets.find(function (t) {
+      return t.suite && t.hp > 0 && t.dug >= 1 && U.dist(t.x, t.y, p.x, p.y) < p.card('eng_arm', 'reach');
+    });
+    p.armFrom = arm || null;
+    if (arm) p.hp = Math.min(p.stats.maxHp, p.hp + p.stats.maxHp * p.card('eng_arm', 'heal') * dt);
+    this.wires = reach ? this.turrets.filter(function (t) {
+      return !t.body && t.hp > 0 && U.dist(t.x, t.y, p.x, p.y) < reach && self.map.hasLineOfSight(p.x, p.y, t.x, t.y);
+    }).map(function (t) { return { x1: p.x, y1: p.y, x2: t.x, y2: t.y }; }) : [];
+    if (!this.wires.length || (this.wireTimer -= dt) > 0) return;
+    this.wireTimer = 0.25;
+    var dmg = Math.max(1, Math.round(this._gunStrength() * p.card('eng_wire', 'share') * 0.25));
+    this.enemies.slice().forEach(function (e) {
+      if (e.hp <= 0 || !self.wires.some(function (w) { return U.segDist(e.x, e.y, w.x1, w.y1, w.x2, w.y2) < e.radius + 6; })) return;
+      self.spawnParticles(e.x, e.y, '#c3a6ff', 5, 110);
+      e.takeDamage(dmg * (e.tier === 'boss' ? p.stats.bossAltarDmgMult || 1 : 1), false, self, true);
+    });
+  };
+
+  // Приманка: the turret that an enemy aims at instead of the tank
+  Game.prototype._baitFor = function (e, dPlayer) {
+    var best = null, bestD = Math.min(dPlayer, this.player.card('eng_bait', 'reach'));
+    for (var i = 0; i < this.turrets.length; i++) {
+      var t = this.turrets[i], d = U.dist(e.x, e.y, t.x, t.y);
+      if (t.body || t.hp <= 0 || d >= bestD || !this.map.hasLineOfSight(e.x, e.y, t.x, t.y)) continue;
+      best = t;
+      bestD = d;
+    }
+    return best;
+  };
+
+  // Общий залп: turrets of the suite repeat the shells that the tank has just fired, each at its own target
+  Game.prototype._salvo = function (from) {
+    var p = this.player, self = this, shells = this.projectiles.slice(from), way = IS.GUN_WAYS.beam;
+    this.turrets.forEach(function (t) {
+      if (!t.suite || t.hp <= 0) return;
+      t.salvoAt = self.time;
+      var foe = self._findNearestEnemy(t.x, t.y, t.range);
+      if (!foe) return;
+      var aim = Math.atan2(foe.y - t.y, foe.x - t.x), far = U.dist(t.x, t.y, foe.x, foe.y);
+      var share = p.card('eng_salvo', 'share') * (t.nth ? p.card('eng_pair', 'share') : 1) * (t.dug >= 1 ? 1 : 0.6);
+      t.angle = aim;
+      t.muzzleFlash = 0.06;
+      if (p.stats.cannonStyle === 'beam') {
+        var ray = self._castBeam(t.x, t.y, aim, way.reach), x = t.x + Math.cos(aim) * ray.len, y = t.y + Math.sin(aim) * ray.len;
+        self.beamFlashes.push({ x1: t.x, y1: t.y, x2: x, y2: y, life: 0.12, maxLife: 0.12, color: way.color, width: 3.5 });
+      }
+      shells.forEach(function (pr) {
+        var copy = Object.assign(Object.create(IS.Projectile.prototype), pr, { hitIds: {}, missed: false, damage: pr.damage * share, procCoeff: pr.procCoeff * 0.4, vampiric: false });
+        copy.x = ray ? x : t.x + Math.cos(aim) * 14;
+        copy.y = ray ? y : t.y + Math.sin(aim) * 14;
+        self._aimShell(copy, aim + U.angleDiff(p.turretAngle, pr.angle));
+        if (pr.reach) copy.reach = far;
+        if (pr.lob) {
+          copy.lob = { x0: copy.x, y0: copy.y, x: foe.x, y: foe.y };
+          copy.life = copy.maxLife = 0.28 + far / 650;
+        }
+        self.projectiles.push(copy);
+      });
+    });
   };
 
   // The enemy burns with a new fire, or with the one that jumped over. The same fire never lights
@@ -2658,18 +2883,22 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (this.player.classId !== 'pyro') return;
     if (!fireId) this.fireSeq = (this.fireSeq || 0) + 1;
     en.fireId = fireId || this.fireSeq;
+    if (this.player.talents.pyro_panic && en.tier !== 'boss' && !(en.calmTimer > 0)) {
+      en.panicTimer = this.player.card('pyro_panic', 'time');
+      en.calmTimer = 5; // not again before that, or a fire would silence them for good
+    }
   };
 
   // Fire jumps to those who stand close, not through walls
   Game.prototype._spreadFire = function (en, dt) {
-    var rule = IS.WAYS.pyro;
+    var rule = IS.WAYS.pyro, reach = rule.reach + this.player.card('pyro_sparks', 'reach'), over = !!this.player.talents.pyro_sparks;
     en.fireAge = (en.fireAge || 0) + dt;
     if (en.fireAge < rule.every) return;
     en.fireAge = 0;
     for (var i = 0; i < this.enemies.length; i++) {
       var o = this.enemies[i];
       if (o === en || o.hp <= 0 || (o.fireId || 0) >= en.fireId) continue;
-      if (U.dist(o.x, o.y, en.x, en.y) > rule.reach + o.radius + en.radius || !this.map.hasLineOfSight(en.x, en.y, o.x, o.y)) continue;
+      if (U.dist(o.x, o.y, en.x, en.y) > reach + o.radius + en.radius || (!over && !this.map.hasLineOfSight(en.x, en.y, o.x, o.y))) continue;
       if (o.burnTimer <= 0) {
         this.fireJumps.push({ x1: en.x, y1: en.y, x2: o.x, y2: o.y, life: 0.3, maxLife: 0.3 });
         this.spawnParticles(o.x, o.y, '#ff8533', 6, 90);
@@ -2683,13 +2912,14 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // The turret on tracks goes the way the tank went, so it never gets stuck and never blocks anybody
-  Game.prototype._updateSuite = function (dt) {
-    var p = this.player, rule = IS.WAYS.techno, s = p.stats, trail = this.suiteTrail, self = this;
+  Game.prototype._updateSuite = function (dt, nth) {
+    var p = this.player, rule = IS.WAYS.techno, s = p.stats, trail = this.suiteTrail[nth], self = this, timer = nth ? 'mateTimer' : 'suiteTimer';
+    var gap = rule.gap * (1 + nth);
     if (p.dead) return;
-    var t = this.turrets.find(function (q) { return q.suite; });
+    var t = this.turrets.find(function (q) { return q.suite && (q.nth || 0) === nth; });
     var maxHp = Math.round(rule.hp + s.maxHp * rule.hpShare);
     if (!t) {
-      if (this.suiteTimer > 0 && (this.suiteTimer -= dt) > 0) return;
+      if (this[timer] > 0 && (this[timer] -= dt) > 0) return;
       t = new IS.SentryTurret(p.x, p.y, 1, 1);
       // Beside the tank, where there is room
       [Math.PI, 2.4, -2.4, Math.PI / 2, -Math.PI / 2, 0].some(function (side) {
@@ -2699,7 +2929,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         t.y = y;
         return true;
       });
-      Object.assign(t, { suite: true, radius: 11, dug: 0, hull: p.hullAngle, angle: p.turretAngle, hp: maxHp, maxHp: maxHp });
+      Object.assign(t, { suite: true, nth: nth, radius: 11, dug: 0, hull: p.hullAngle, angle: p.turretAngle, hp: maxHp, maxHp: maxHp });
       this.turrets.push(t);
       trail.length = 0;
       this.spawnParticles(t.x, t.y, '#b69cff', 12, 90);
@@ -2708,11 +2938,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       t.hp = Math.max(1, Math.round(t.hp * maxHp / t.maxHp));
       t.maxHp = maxHp;
     }
-    t.damage = Math.max(1, Math.round(this._gunStrength() * rule.damage * rule.dug * (1 + (s.turretDmgBonus || 0))));
+    t.damage = Math.max(1, Math.round(this._gunStrength() * rule.damage * rule.dug * (1 + (s.turretDmgBonus || 0)) * (nth ? p.card('eng_pair', 'share') : 1)));
 
     var last = trail[trail.length - 1];
     if (!last || U.dist(last.x, last.y, p.x, p.y) >= 8) trail.push({ x: p.x, y: p.y });
-    var way = U.dist(t.x, t.y, trail[0].x, trail[0].y) + (trail.length - 1) * 8, going = way > rule.gap;
+    var way = U.dist(t.x, t.y, trail[0].x, trail[0].y) + (trail.length - 1) * 8, going = way > gap;
     var step = Math.max(s.moveSpeed * 1.15, way * 1.6) * dt;
     while (going && step > 0 && trail.length) {
       var to = trail[0], d = U.dist(t.x, t.y, to.x, to.y);
@@ -2743,22 +2973,32 @@ window.IronSanctuary = window.IronSanctuary || {};
   // The charged shot of the sniper: through everybody on its line, up to a wall. It breaks no walls.
   // It waits in the barrel until somebody is on the line, so it is never shot into nothing.
   Game.prototype._fireCharged = function () {
-    var p = this.player, a = p.turretAngle, cos = Math.cos(a), sin = Math.sin(a), reach = 0;
+    var p = this.player, over = p.card('ice_wall', 'reach'), a = p.turretAngle, cos = Math.cos(a), sin = Math.sin(a), reach = 0;
     var x = p.x + cos * 20, y = p.y + sin * 20, mult = ((this.activeRift && this.activeRift.mods) || {}).playerDmgMult || 1;
-    while (reach < 1000 && !this.map.isSolidForBullet(Math.floor((x + cos * reach) / TS), Math.floor((y + sin * reach) / TS))) reach += 12;
-    var onLine = this.enemies.concat(this.altars).some(function (e) {
+    if (over) reach = over; // through walls, but not at those who are off the screen
+    else while (reach < 1000 && !this.map.isSolidForBullet(Math.floor((x + cos * reach) / TS), Math.floor((y + sin * reach) / TS))) reach += 12;
+    var last = 0, lastUid = null;
+    var onLine = this.enemies.concat(this.altars).filter(function (e) {
       var along = (e.x - x) * cos + (e.y - y) * sin;
-      return e.hp > 0 && along > -10 && along < reach && Math.abs((e.y - y) * cos - (e.x - x) * sin) < e.radius + 5;
+      var hit = e.hp > 0 && along > -10 && along < reach && Math.abs((e.y - y) * cos - (e.x - x) * sin) < e.radius + 5;
+      if (hit && e.tier && along >= last) {
+        last = along;
+        lastUid = e.uid;
+      }
+      return hit;
     });
-    if (!onLine) return;
+    if (!onLine.length) return;
     p.charge = 0;
     this.beamFlashes.push({ x1: x, y1: y, x2: x + cos * reach, y2: y + sin * reach, life: 0.32, maxLife: 0.32, color: '#8ef6ff', width: 9 });
     this.projectiles.push(new IS.Projectile({
       x: x, y: y, vx: cos * 1500, vy: sin * 1500, radius: 7, fromPlayer: true, owner: p,
-      damage: this._gunStrength() * IS.WAYS.cryo_sniper.power * mult,
-      pierce: 999, chill: true, procCoeff: 0.5, style: 'frost', life: 0.7, color: '#8ef6ff'
+      damage: this._gunStrength() * IS.WAYS.cryo_sniper.power * mult * (p.chargePower || 1),
+      pierce: 999, chill: true, procCoeff: 0.5, style: 'frost', life: over ? over / 1500 : 0.7, ghost: !!over, color: '#8ef6ff'
     }));
-    this.projectiles[this.projectiles.length - 1].charged = true;
+    var shot = this.projectiles[this.projectiles.length - 1];
+    shot.charged = true;
+    shot.lastUid = lastUid; // Осколки: it breaks at the last one on the line
+    p.chargePower = 1;
     p.recoil = 11;
     this.spawnShockRing(x, y, 34, '#8ef6ff');
     IS.Sound.playShot('rail');
@@ -2805,7 +3045,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (sc.citadel >= 2) {
       if (p.nearEagleBuff) pDmgMult *= 1.22;
       if (p.setShotCounter % 3 === 0 && this.eagleHp < this.eagleMaxHp) {
-        this.eagleHp = Math.min(this.eagleMaxHp, this.eagleHp + 12);
+        this._mendEagle(12);
         var ewp = this.map.getEagleWorldPos();
         this.spawnParticles(ewp.x, ewp.y, '#ffd85e', 4, 65);
       }
@@ -2865,6 +3105,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       // Warmed by what the barrel looks at, however many beams there are
       this._warmBeam(p.beam, this._castBeam(muzzleX, muzzleY, p.turretAngle, way.reach).en, shotInterval);
     }
+    var firstShell = this.projectiles.length;
     for (var i = 0; i < fireCount; i++) {
       var lane = i - (fireCount - 1) / 2;
       var offAngle = fireCount === 1 ? 0 : (isFan ? (lane / (fireCount - 1)) * fireSpread * 2 : lane * 0.006);
@@ -2887,6 +3128,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var pSpd = style === 'flame' ? s.projSpeed * U.rand(0.92, 1.16) : s.projSpeed;
       var pRad = (style === 'heavy' || style === 'drill' ? 7.8 : (style === 'flame' ? 6.5 : (style === 'gatling' || style === 'shotgun' ? 3.8 : 4.8))) + (s.projSizeBonus || 0);
       if (way) pRad = way.radius + (s.projSizeBonus || 0);
+      var missed = false;
       var life = style === 'flame' ? 0.56 : (style === 'shotgun' ? 0.95 : (style === 'gatling' ? 1.35 : 2.1)), lob = null;
       if (way) life = way.life;
       var aim = U.dist(p.x, p.y, this.mouse.worldX, this.mouse.worldY);
@@ -2898,7 +3140,8 @@ window.IronSanctuary = window.IronSanctuary || {};
         var ray = this._castBeam(sx, sy, ang, way.reach);
         dmg *= way.cold + way.heat * p.beam.heat;
         p.beam.rays.push({ lat: latOff, off: offAngle, len: ray.len, hit: ray.hit });
-        if (!ray.hit) continue;
+        missed = !ray.hit; // turrets of a common salvo repeat it at their own targets
+        if (missed && !p.talents.eng_salvo) continue;
         // The shell of a beam is born at its end, so it hits as any other
         sx += Math.cos(ang) * ray.len;
         sy += Math.sin(ang) * ray.len;
@@ -2941,6 +3184,11 @@ window.IronSanctuary = window.IronSanctuary || {};
         reach: style === 'shard' ? Math.max(90, aim) : 0,
         color: color
       }));
+      if (missed) this.projectiles[this.projectiles.length - 1].missed = true;
+    }
+    if (p.talents.eng_salvo) {
+      this._salvo(firstShell);
+      this.projectiles = this.projectiles.filter(function (pr) { return !pr.missed; });
     }
 
     // Abyss 4/4: Эхо Пустоты — every 4th shot launches a phantom triple volley passing through walls & enemies!
@@ -3140,9 +3388,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     var p = this.player;
     var sk = IS.SKILLS.dash;
     var rBonus = p.getSkillRank('dash') - 1;
+    var energyWas = p.energy;
     if (this.floorWaits() || !IS.Lessons.open(this, 'dash')) return;
     if (p.cooldowns.dash > 0 || p.dashTimer > 0 || !this._spendSkillCost('dash')) return;
     IS.Lessons.used(this, 'dash');
+    p.dashCost = energyWas - p.energy;
     p.surge = p.hasTrophy('surge');
     var totalDashCdr = Math.min(0.65, (p.stats.dashCdReduction || 0) + (p.stats.cooldownReduction || 0));
     var baseCd = Math.max(2.2, sk.cooldown - rBonus * 0.35);
@@ -3154,6 +3404,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (this.enemies[hk].trick === 'harpoon' && this.enemies[hk].trickOn) this._breakTrick(this.enemies[hk]);
     }
     p.dashHitSet = {};
+    p.plowed = {};
     p.dashMineTimer = 0;
 
     // Dash toward movement input, or toward turret aim if standing still
@@ -3516,7 +3767,12 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (t.life <= 0 || t.hp <= 0) {
         this.spawnParticles(t.x, t.y, '#ffd85e', 10, 90);
         this.turrets.splice(i, 1);
-        if (t.suite) this.suiteTimer = IS.WAYS.techno.again;
+        if (t.suite) this[t.nth ? 'mateTimer' : 'suiteTimer'] = IS.WAYS.techno.again;
+        if (!t.body && t.hp <= 0 && this.player.talents.eng_bait) {
+          this.spawnShockRing(t.x, t.y, this.player.card('eng_bait', 'radius'), '#c3a6ff');
+          this.spawnBlast(t.x, t.y, this.player.card('eng_bait', 'radius'), 'fire');
+          this._doSplash(t.x, t.y, this.player.card('eng_bait', 'radius'), this._gunStrength() * this.player.card('eng_bait', 'share'), true, null);
+        }
         if (t.body && this.player.hasTrophy('powder')) this._powderBlast(t.x, t.y, 95, this.player.stats.finalDmg * 1.2);
         continue;
       }
@@ -3527,7 +3783,8 @@ window.IronSanctuary = window.IronSanctuary || {};
         var ang = Math.atan2(target.y - t.y, target.x - t.x);
         t.angle = U.lerpAngle(t.angle, ang, Math.min(1, dt * 12));
         t.fireTimer -= dt * ((this.player && this.player.stats.turretRofMult) || 1);
-        if (t.fireTimer <= 0) {
+        // In a common salvo its own gun is silent
+        if (t.fireTimer <= 0 && !(Math.abs(this.time - t.salvoAt) < 0.6)) {
           t.fireTimer = t.suite ? IS.WAYS.techno[t.dug >= 1 ? 'dug' : 'moving'] : t.body ? 0.5 : 0.34;
           t.muzzleFlash = 0.06;
           this.projectiles.push(new IS.Projectile({
@@ -3696,7 +3953,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     return p.hp < p.stats.maxHp || p.flaskCharges < p.maxFlaskCharges;
   };
 
-  // What the next floor repairs by itself is not sold
   Game.prototype.eagleNeedsRepair = function () {
     var next = this._eagleOnFloor(this.map.floor + 1);
     return next.hp < next.max;
@@ -4653,46 +4909,106 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
   };
 
+  // Raids on the Eagle (specs/eagle-matters/): a warning, a breach in the side wall, a squad.
+  // The next one is counted from the end of the last.
   Game.prototype._updatePatrols = function (dt) {
-    if (this.map.portalOpen) return;
-    this.patrolTimer -= dt;
-    if (this.patrolTimer <= 0 && this.enemies.length < IS.ENEMY_DENSITY.patrolLimit) {
-      // Do not stack raider waves if 3+ Eagle raiders are already active!
-      var activeRaiders = 0;
-      for (var ri = 0; ri < this.enemies.length; ri++) {
-        if (this.enemies[ri].targetEagle && this.enemies[ri].tier !== 'boss') activeRaiders++;
-      }
-      var doubleRaid = (this.activeAscension >= 10) || !!(this.abyssMutations && this.abyssMutations.double_patrol);
-      var raidCap = IS.ENEMY_DENSITY.raidCap + (doubleRaid ? 3 : 0);
-      if (activeRaiders >= raidCap) {
-        this.patrolTimer = 10;
-        return;
-      }
-      this.patrolTimer = Math.round(Math.max(20, 38 - this.map.floor * 2) * (doubleRaid ? 0.72 : 1.0));
-      // Spawn a small raider squad marching toward the Eagle (doubled on Ascension X or Double Patrol!)
-      var pPos = this.map.getPortalWorldPos();
-      var count = Math.min(3, 1 + Math.floor(this.map.floor / 2)) * (doubleRaid ? 2 : 1) + IS.ENEMY_DENSITY.raidExtra;
-      var rmP = (this.activeRift && this.activeRift.mods) || {};
-      for (var i = 0; i < count; i++) {
-        var spP = this._findFreeSpotNear(pPos.x + (i - 1) * 42, pPos.y + TS * 2, 24);
-        var rType = this._pickEnemyType(this.map.floor);
-        if (rType === 'mortar' || rType === 'kamikaze') rType = 'soldier';
-        var en = new IS.EnemyTank(
-          spP.x,
-          spP.y,
-          rType,
-          this.map.floor,
-          IS.Lessons.tierOf(this, i === 0 && Math.random() < (0.30 + this.map.floor * 0.08) ? 'champion' : 'normal'),
-          rmP
-        );
-        en.uid = this.entitySeq++;
-        en.targetEagle = true;
-        en.raider = true;
-        en.aggro = true;
-        this.enemies.push(en);
-      }
-      if (!IS.Lessons.saysNext(this, 'eagle')) this.ui.showBanner('Отряд врага идёт к Орлу', 'danger');
+    var R = IS.EAGLE_RULES, next = this.raidWarning;
+    // Waves and ambushes are the attack on the floors where the Eagle is the task
+    if (this.map.portalOpen || this.siegeTriggered || this.floorMode === 'siege' || this.floorMode === 'escort') {
+      this.raidWarning = null;
+      return;
     }
+    if (next) {
+      next.left -= dt;
+      if (next.left <= 0) {
+        this.raidWarning = null;
+        this._startRaid(next);
+      }
+      return;
+    }
+    if (this.enemies.some(function (e) { return e.raider; })) return;
+    if (this.raidNo && this.getPowerLevel() === 1) return; // floor 1 only shows what a raid is
+    this.patrolTimer -= dt;
+    if (this.patrolTimer > 0 || this.enemies.length >= IS.ENEMY_DENSITY.patrolLimit) return;
+    this.patrolTimer = Math.round(R.pause * (this._doubleRaid() ? 0.72 : 1));
+    this.raidNo++;
+    this.raidWarning = Object.assign(this._raidDoor(), { left: R.warn });
+    IS.Sound.playBossHorn();
+    if (!IS.Lessons.saysNext(this, 'eagle') && !IS.Lessons.saysNext(this, 'raid')) {
+      this.ui.showBanner({ left: 'Отряд прорывается к Орлу слева', right: 'Отряд прорывается к Орлу справа', front: 'Отряд врага идёт к Орлу' }[this.raidWarning.side], 'danger');
+    }
+  };
+
+  Game.prototype._doubleRaid = function () {
+    return this.activeAscension >= 10 || !!(this.abyssMutations && this.abyssMutations.double_patrol);
+  };
+
+  // Where the raid enters: the left or the right wall, the one farther from the player, out of sight, with a way to the Eagle.
+  // On floor 1 and where both sides are closed: the portal.
+  Game.prototype._raidDoor = function () {
+    var self = this, m = this.map, at = this.map.getPortalWorldPos(), eagle = m.getEagleWorldPos(), p = this.player;
+    var front = { side: 'front', x: at.x, y: at.y + TS * 2 };
+    if (this.getPowerLevel() === 1) return front;
+    var roll = function (what) { return IS.RNG.at((self.runSeed || 'RAID') + '|' + m.floor + '|' + self.raidNo + '|' + what); };
+    var flow = m.buildFlowField(eagle.x, eagle.y, true), sides = p.x > eagle.x ? ['left', 'right'] : ['right', 'left'];
+    for (var i = 0; i < 2; i++) {
+      var c = sides[i] === 'left' ? 1 : m.cols - 2, step = sides[i] === 'left' ? 1 : -1, found = [];
+      for (var r = 6; r < m.rows - 3; r++) {
+        var x = c * TS + TS / 2, y = r * TS + TS / 2;
+        if (U.dist(x, y, eagle.x, eagle.y) < IS.EAGLE_RULES.far) continue;
+        if (Math.abs(x - p.x) < this.viewW / 2 + 60 && Math.abs(y - p.y) < this.viewH / 2 + 60) continue;
+        // Behind the wall: at most five tiles of brick up to the first open one
+        for (var k = 0; k < 6; k++) {
+          var t = m.getTile(c + step * k, r);
+          if (t === T.STEEL || t === T.LAVA) break;
+          if (t === T.BRICK) continue;
+          if (U.dist(x + step * k * TS, y, eagle.x, eagle.y) >= IS.EAGLE_RULES.far && flow[r * m.cols + c + step * k] < 32000) found.push({ side: sides[i], c: c, r: r, dig: k, step: step, x: x, y: y, way: flow[r * m.cols + c + step * k] });
+          break;
+        }
+      }
+      if (!found.length) continue;
+      found.sort(function (a, b) { return a.way - b.way || a.r - b.r; });
+      return found[Math.floor(roll('door') * Math.ceil(found.length / 2))]; // one of the nearer half
+    }
+    return front;
+  };
+
+  Game.prototype._startRaid = function (door) {
+    var floor = this.map.floor, R = IS.EAGLE_RULES, rm = (this.activeRift && this.activeRift.mods) || {};
+    var count = Math.min(3, 1 + Math.floor(floor / 2)) * (this._doubleRaid() ? 2 : 1) + IS.ENEMY_DENSITY.raidExtra;
+    this.raid = { no: this.raidNo, took: 0, share: this.getPowerLevel() === 1 ? R.lesson : R.raid[IS.difficultyRules(this.runDifficulty).id] };
+    if (door.side !== 'front') {
+      for (var k = 0; k <= door.dig; k++) {
+        if (this.map.getTile(door.c + door.step * k, door.r) === T.BRICK) this.map.setTile(door.c + door.step * k, door.r, T.FLOOR);
+      }
+      this.breaches.push({ side: door.side, x: door.x, y: door.y });
+      this.spawnParticles(door.x, door.y, '#8a7a68', 26, 190);
+      IS.Sound.playExplosion(true);
+      this.eagleFlowTimer = 0;
+    }
+    for (var i = 0; i < count; i++) {
+      var at = door.side === 'front' ? this._findFreeSpotNear(door.x + (i - 1) * 42, door.y, 24)
+        : this._findFreeSpotNear(door.x + door.step * TS * Math.min(i, door.dig + 1), door.y, 26);
+      var type = this._pickEnemyType(floor);
+      if (type === 'mortar' || type === 'kamikaze') type = 'soldier';
+      var en = new IS.EnemyTank(at.x, at.y, type, floor,
+        IS.Lessons.tierOf(this, i === 0 && IS.RNG.at((this.runSeed || 'RAID') + '|' + floor + '|' + this.raidNo + '|lead') < (0.30 + floor * 0.08) ? 'champion' : 'normal'), rm);
+      en.uid = this.entitySeq++;
+      en.targetEagle = true;
+      en.raider = true;
+      en.raidNo = this.raidNo;
+      en.aggro = true;
+      this.enemies.push(en);
+    }
+  };
+
+  // The raid has taken its share: from now on it hunts the player
+  Game.prototype._endRaid = function () {
+    this.enemies.forEach(function (e) {
+      if (!e.raider) return;
+      e.raider = e.targetEagle = e.atEagle = false;
+      e.aggro = true;
+    });
   };
 
   Game.prototype.triggerSiegeEarly = function () {
@@ -4832,13 +5148,15 @@ window.IronSanctuary = window.IronSanctuary || {};
           e.takeDamage(Math.max(2, e.acidDps), false, this, true);
           if (p.stats.evolutions && p.stats.evolutions.indexOf('plague_harvest') !== -1 && !p.dead) {
             p.hp = Math.min(p.stats.maxHp, p.hp + 5);
-            this.eagleHp = Math.min(this.eagleMaxHp, this.eagleHp + 4);
+            this._mendEagle(4);
           }
           if (e.hp <= 0) continue;
         }
         if (e.acidTimer <= 0) e.acidDps = 0;
       }
 
+      if (e.panicTimer > 0) e.panicTimer = Math.max(0, e.panicTimer - dt);
+      if (e.calmTimer > 0) e.calmTimer = Math.max(0, e.calmTimer - dt);
       if (e.slowTimer > 0) e.slowTimer = Math.max(0, e.slowTimer - dt);
       if (e.abyssCurseTimer > 0) e.abyssCurseTimer = Math.max(0, e.abyssCurseTimer - dt);
 
@@ -4930,8 +5248,9 @@ window.IronSanctuary = window.IronSanctuary || {};
         targetY = eaglePos.y;
         targetIsEagle = true;
       } else if (e.aggro || e.tier === 'boss' || e.targetEagle) {
-        targetX = p.x;
-        targetY = p.y;
+        var bait = p.talents.eng_bait && e.tier !== 'boss' ? this._baitFor(e, dPlayer) : null;
+        targetX = (bait || p).x;
+        targetY = (bait || p).y;
       } else {
         // Active Room/Corridor Patrolling (never frozen, and never wanders south into Eagle's Sanctuary!)
         var sanctuaryGuardY = (this.map.eagleTile.r - 9) * TS;
@@ -4953,10 +5272,11 @@ window.IronSanctuary = window.IronSanctuary || {};
         continue;
       }
 
+      e.atEagle = targetIsEagle;
       var distToTarget = U.dist(e.x, e.y, targetX, targetY);
       var angToTarget = Math.atan2(targetY - e.y, targetX - e.x);
       var hasLOS = this.map.hasLineOfSight(e.x, e.y, targetX, targetY);
-      e.turretAngle = U.lerpAngle(e.turretAngle, angToTarget, Math.min(1, dt * 7));
+      e.turretAngle = U.lerpAngle(e.turretAngle, e.panicTimer > 0 ? angToTarget + Math.sin(this.time * 9 + e.uid) * 1.5 : angToTarget, Math.min(1, dt * 7));
 
       // Special Role 1: Kamikaze Bomb-Runner detonates on contact with Player or Eagle!
       if (e.isKamikaze) {
@@ -5160,7 +5480,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // ---- Attacks with a warning: IS.STRIKES (specs/readable-fights/, scenario 4) ----
   Game.prototype._canStrike = function (e) {
     var rule = IS.STRIKES[e.typeId];
-    return !!rule && !e.trick && !this.player.dead && (!rule.lesson || IS.Lessons.open(this, rule.lesson));
+    return !!rule && !e.trick && !(e.panicTimer > 0) && !this.player.dead && (!rule.lesson || IS.Lessons.open(this, rule.lesson));
   };
 
   Game.prototype._startStrike = function (e, angle) {
@@ -5375,11 +5695,12 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     var ep = this.map.getEagleWorldPos();
     if (U.dist(e.x, e.y, ep.x, ep.y) <= rad + 22) {
-      this._damageEagle(e.damage);
+      this._damageEagle(e.damage, e);
     }
   };
 
   Game.prototype._fireEnemyWeapon = function (e, tx, ty) {
+    if (e.panicTimer > 0) return;
     e.fireTimer = e.fireRate * U.rand(0.88, 1.15);
     e.recoil = e.isFlamer ? 2 : 5;
 
@@ -5391,6 +5712,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         delay: 1.25,
         damage: e.damage,
         fromPlayer: false,
+        atEagle: e.atEagle ? e : null,
         brickPower: 2
       }));
       this._enemyShotSound(e);
@@ -5490,6 +5812,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           delay: 1.15 + i * 0.15,
           damage: Math.round(boss.damage * 1.15),
           fromPlayer: false,
+          atEagle: boss.atEagle ? boss : null,
           brickPower: 3
         }));
       }
@@ -5531,6 +5854,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           delay: 1.2 + i * 0.15,
           damage: Math.round(boss.damage * 1.1),
           fromPlayer: false,
+          atEagle: boss.atEagle ? boss : null,
           brickPower: 3
         }));
       }
@@ -5580,7 +5904,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         this.mortars.push(new IS.MortarStrike({
           x: tx + U.rand(-110, 110), y: ty + U.rand(-110, 110),
           radius: 68, delay: 1.05 + i * 0.18,
-          damage: Math.round(boss.damage * 1.05), fromPlayer: false, brickPower: 3
+          damage: Math.round(boss.damage * 1.05), fromPlayer: false, atEagle: boss.atEagle ? boss : null, brickPower: 3
         }));
       }
       IS.Sound.playSkill('mortar');
@@ -5711,7 +6035,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           this.mortars.push(new IS.MortarStrike({
             x: U.clamp(boss.x + Math.cos(la) * 165, TS * 2, this.map.width - TS * 2),
             y: U.clamp(boss.y + Math.sin(la) * 165, TS * 2, this.map.height - TS * 2),
-            radius: 66, delay: 1.35, damage: Math.round(boss.damage * 1.15), fromPlayer: false, brickPower: 2
+            radius: 66, delay: 1.35, damage: Math.round(boss.damage * 1.15), fromPlayer: false, atEagle: boss.atEagle ? boss : null, brickPower: 2
           }));
         }
         this.ui.addLog('⚡ Молнии бьют вокруг босса');
@@ -5884,6 +6208,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     en.takeDamage(hitDmg, pr.isCrit, this, false, hitFromAng);
     if (en.hp <= 0) {
       pr.kills = (pr.kills || 0) + 1;
+      if (pr.charged && p.talents.ice_ready) {
+        p.charge = 1;
+        p.chargePower = p.card('ice_ready', 'power');
+        p.chargeGap = 0.45;
+      }
       IS.Contracts.note(this, 'shot', { style: pr.style, kills: pr.kills });
     }
     p.gainCrewXp(pr.isCrit ? 6 : 2, this, 'gunner');
@@ -5897,6 +6226,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       p.hp = Math.min(p.stats.maxHp, p.hp + ls);
     }
     // Every cannon of the pyromancer sets on fire
+    if (p.classId === 'pyro' && pr.style !== 'mortar') this._scorch(pr.x, pr.y);
     if (p.classId === 'pyro' && en.hp > 0 && IS.isNativeWeapon('pyro', pr.style)) {
       var fire = this._gunStrength() * IS.WAYS.pyro.fire * 0.45; // a tick comes every 0.45 s
       en.burnTimer = Math.max(en.burnTimer, IS.WAYS.pyro.time);
@@ -6026,8 +6356,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // Pieces fly on in a fan behind the enemy that was hit
-  Game.prototype._burstShard = function (pr, en) {
-    var w = pr.way, x = en ? en.x : pr.x, y = en ? en.y : pr.y;
+  Game.prototype._burstShard = function (pr, en, how) {
+    var w = how || pr.way, x = en ? en.x : pr.x, y = en ? en.y : pr.y;
     for (var i = 0; i < w.bits; i++) {
       var a = pr.angle + (i / (w.bits - 1) * 2 - 1) * w.fan, speed = Math.hypot(pr.vx, pr.vy);
       var bit = new IS.Projectile({
@@ -6196,7 +6526,8 @@ window.IronSanctuary = window.IronSanctuary || {};
           IS.Sound.playBrickHit(tileRes.destroyed);
           this.spawnParticles(nx, ny, '#b85037', tileRes.destroyed ? 12 : 5, 110);
         }
-        if (pr.splash > 0) this._doSplash(pr.x, pr.y, pr.splash, pr.damage * 0.65, pr.fromPlayer, null, !!(pr.owner && pr.owner.raider));
+        if (pr.fromPlayer && p.talents.pyro_ground) this._scorch(pr.x, pr.y);
+        if (pr.splash > 0) this._doSplash(pr.x, pr.y, pr.splash, pr.damage * 0.65, pr.fromPlayer, null, pr.sparesEagle ? null : pr.owner);
         this.projectiles.splice(i, 1);
         continue;
       }
@@ -6276,6 +6607,9 @@ window.IronSanctuary = window.IronSanctuary || {};
               break;
             }
             var hitDmg = this._strikeEnemy(pr, en);
+            if (pr.charged && pr.lastUid === en.uid && p.talents.ice_shards) {
+              this._burstShard(pr, en, Object.assign({}, IS.GUN_WAYS.shard, { bits: p.card('ice_shards', 'bits'), share: p.card('ice_shards', 'share') }));
+            }
             if (pr.way && pr.style === 'shard' && !pr.bit) {
               this._burstShard(pr, en);
               consumed = true;
@@ -6323,6 +6657,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             continue;
           }
 
+          if (!(p.invulnTimer > 0) && this._mirror(pr, p.x, p.y, 'hp')) continue;
           var dealt = p.takeDamage(pr.damage, pr.owner, this);
           if (pr.enemyChill && !p.dead && !p.treeNodes.b_key) {
             p.slowTimer = Math.max(p.slowTimer, 2.2);
@@ -6353,7 +6688,8 @@ window.IronSanctuary = window.IronSanctuary || {};
 
         // Enemy projectile hits Sacred Eagle!
         if (U.dist(pr.x, pr.y, eaglePos.x, eaglePos.y) < 22 + pr.radius) {
-          if (!pr.sparesEagle) this._damageEagle(pr.damage, !!(pr.owner && pr.owner.raider));
+          if (p.cover && p.cover.near && !pr.sparesEagle && this._mirror(pr, eaglePos.x, eaglePos.y, 'eagleHp')) continue;
+          if (!pr.sparesEagle) this._damageEagle(pr.damage, pr.owner);
           this.spawnParticles(pr.x, pr.y, '#ffd54f', 10, 120);
           this.projectiles.splice(i, 1);
           continue;
@@ -6410,7 +6746,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
   };
 
-  Game.prototype._doSplash = function (x, y, radius, dmg, fromPlayer, skipUid, fromRaid) {
+  Game.prototype._doSplash = function (x, y, radius, dmg, fromPlayer, skipUid, atEagle) {
     this.spawnParticles(x, y, '#ff8533', 10, 130);
     if (fromPlayer) {
       var bMult = this.player.stats.bossAltarDmgMult || 1;
@@ -6446,8 +6782,8 @@ window.IronSanctuary = window.IronSanctuary || {};
         p.takeDamage(Math.round(dmg * 0.7), null, this);
       }
       var eaglePos = this.map.getEagleWorldPos();
-      if (U.dist(x, y, eaglePos.x, eaglePos.y) <= radius + 20) {
-        this._damageEagle(Math.round(dmg * 0.4), fromRaid);
+      if (atEagle && U.dist(x, y, eaglePos.x, eaglePos.y) <= radius + 20) {
+        this._damageEagle(Math.round(dmg * 0.4), atEagle);
       }
     }
   };
@@ -6532,8 +6868,8 @@ window.IronSanctuary = window.IronSanctuary || {};
         if (U.dist(m.x, m.y, p.x, p.y) <= m.radius + p.radius) {
           p.takeDamage(m.damage, null, this);
         }
-        if (U.dist(m.x, m.y, eaglePos.x, eaglePos.y) <= m.radius + 20) {
-          this._damageEagle(Math.round(m.damage * 0.55));
+        if (m.atEagle && U.dist(m.x, m.y, eaglePos.x, eaglePos.y) <= m.radius + 20) {
+          this._damageEagle(Math.round(m.damage * 0.55), m.atEagle);
         }
       }
 
@@ -6577,34 +6913,44 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // ==================== KILLS, EAGLE DAMAGE, LOOT ====================
-  Game.prototype._damageEagle = function (amount, fromRaid) {
+  // Auras and sets. Without a limit they healed every wound within a floor
+  Game.prototype._mendEagle = function (hp) {
+    var left = (IS.EAGLE_RULES.self - this.eagleMended) * this.eagleMaxHp;
+    var add = Math.max(0, Math.min(hp, left, this.eagleMaxHp - this.eagleHp));
+    this.eagleHp += add;
+    this.eagleMended += add / this.eagleMaxHp;
+  };
+
+  // from: the enemy who did it
+  Game.prototype._damageEagle = function (amount, from) {
     if (this.slowMo > 0) return; // the boss is already dead
-    var mult = (this.player && this.player.stats.eagleDmgMult) || 1;
+    var R = IS.EAGLE_RULES, mult = (this.player && this.player.stats.eagleDmgMult) || 1;
+    var raid = from && from.raidNo ? this.raid : null;
+    if (from && from.raidNo && (!raid || raid.no !== from.raidNo || raid.took >= raid.share)) return; // shells of a raid that is over
     // Sanctuary Ward: 45% armor + 10% per-hit cap + 18% max HP per-second rolling DPS cap (prevents late-floor 1s volley melts!)
-    var raw = Math.round(amount * 0.55 * mult);
-    var hitCap = Math.max(15, Math.round(this.eagleMaxHp * 0.10));
-    var dmg = Math.max(1, Math.min(hitCap, raw));
+    var dmg = Math.max(1, Math.min(Math.max(15, Math.round(this.eagleMaxHp * 0.10)), Math.round(amount * 0.55 * mult)));
+    // Ordinary enemies together and the boss have lower limits. A Брандер bursts once and has only the common one
+    var kind = !from || from.isKamikaze ? 'any' : (from.tier === 'boss' ? 'boss' : 'team');
 
     if (!this._eagleDmgWindow) this._eagleDmgWindow = [];
-    var nowT = this.time;
-    var recentSum = 0, raidSum = 0;
-    for (var wi = this._eagleDmgWindow.length - 1; wi >= 0; wi--) {
-      if (nowT - this._eagleDmgWindow[wi].t > 1.0) {
-        this._eagleDmgWindow.splice(wi, 1);
-      } else {
-        recentSum += this._eagleDmgWindow[wi].d;
-        if (this._eagleDmgWindow[wi].raid) raidSum += this._eagleDmgWindow[wi].d;
-      }
+    var nowT = this.time, all = 0, same = 0;
+    this._eagleDmgWindow = this._eagleDmgWindow.filter(function (w) { return nowT - w.t <= 1; });
+    this._eagleDmgWindow.forEach(function (w) {
+      all += w.d;
+      if (w.kind === kind) same += w.d;
+    });
+    var left = Math.max(30, Math.round(this.eagleMaxHp * 0.18)) - all;
+    if (kind !== 'any') {
+      left = Math.min(left, Math.round(this.eagleMaxHp * R.perSecond[IS.difficultyRules(this.runDifficulty).id] * (kind === 'boss' ? R.boss : 1)) - same);
     }
-    var secCap = Math.max(30, Math.round(this.eagleMaxHp * 0.18));
-    var avail = Math.max(0, secCap - recentSum);
-    if (fromRaid) {
-      var raidCap = this.eagleMaxHp * IS.RAID_EAGLE_DPS[IS.difficultyRules(this.runDifficulty).id];
-      avail = Math.min(avail, Math.max(0, Math.round(raidCap) - raidSum));
+    if (raid) left = Math.min(left, Math.ceil((raid.share - raid.took) * this.eagleMaxHp));
+    if (left <= 0) return;
+    dmg = Math.min(dmg, left);
+    this._eagleDmgWindow.push({ t: nowT, d: dmg, kind: kind });
+    if (raid) {
+      raid.took += dmg / this.eagleMaxHp;
+      if (raid.took >= raid.share) this._endRaid();
     }
-    if (avail <= 0) return;
-    dmg = Math.min(dmg, avail);
-    this._eagleDmgWindow.push({ t: nowT, d: dmg, raid: !!fromRaid });
 
     // The shield after a ram takes what would have reached him: the limits above stay
     var cover = this.player && this.player.cover;
@@ -6616,6 +6962,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
 
     this.eagleHp = Math.max(0, this.eagleHp - dmg);
+    this.eagleLost += dmg / this.eagleMaxHp;
     IS.Contracts.fact(this, 'eagleHit', true);
     this.eagleAlertTimer = 2.6;
     var pos = this.map.getEagleWorldPos();
@@ -6658,6 +7005,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     var self = this;
     var idx = this.enemies.indexOf(en);
     if (idx !== -1) this.enemies.splice(idx, 1);
+
+    if (en.burnTimer > 0 && this.player.talents.pyro_embers) {
+      this._burnGround(en.x, en.y, this.player.card('pyro_embers', 'radius'), this.player.card('pyro_embers', 'time'), this.player.card('pyro_embers', 'share'), en.fireId);
+    }
 
     if (!en.unpaid) {
       this.kills++;
@@ -6824,8 +7175,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._openPortal(en.x, en.y);
       this.portalGraceTimer = 2.6;
       p.treePoints += 1;
-      var totalDrops = 2 + (this.bossBonusUniques || 0);
       var guaranteedUniques = 1 + (this.bossBonusUniques || 0);
+      var eagleWhole = this.eagleLost <= IS.EAGLE_RULES.whole;
+      var totalDrops = guaranteedUniques + (eagleWhole ? 1 : 0); // the last find is for the Eagle
       for (var b = 0; b < totalDrops; b++) {
         this._fairFind('BOSS-' + en.typeId + '-' + b, function () {
           var bRar = b < guaranteedUniques ? 'unique' : IS.Loot.rollRarity(this.getPowerLevel(), 45 + mf);
@@ -6835,6 +7187,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
       var bonusTxt = this.bossBonusUniques > 0 ? (' · уникальных предметов за риск: ' + this.bossBonusUniques) : '';
       this.ui.showBanner('Босс уничтожен, портал открыт' + bonusTxt, 'unique');
+      if (eagleWhole) this.ui.showBanner('Орёл цел, за это ещё одна находка');
 
       // Grand Campaign Final Boss Victory (Floor 10) + Ascension Unlock + Choice to Enter Endless Abyss!
       var finalFloor = IS.CAMPAIGN_FLOORS || 10;
@@ -6894,6 +7247,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   Game.prototype.dropLoot = function (x, y, kind, data) {
+    if (kind === 'gold' && this.getPowerLevel() >= IS.GROWTH.lateFloor) data = Math.round(data * IS.GROWTH.lateGold);
     var drop = new IS.LootDrop(x, y, kind, data);
     this.lootDrops.push(drop);
     if (kind === 'item') {
@@ -7054,7 +7408,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     return {
       mult: mult,
       repairTank: Math.max(10, Math.round((20 + fl * 10) * mult)),
-      healEagle: Math.max(20, Math.round((75 + fl * 20) * mult)),
+      healEagle: Math.max(20, Math.round((70 * fl + 12 * fl * fl) * mult)), // about a sixth of what a floor brings
       gamble: Math.max(25, Math.round((85 + fl * 30) * mult)),
       refresh: Math.round(40 * mult)
     };
@@ -7093,7 +7447,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     var price = this.getForgePrices().healEagle;
     if (!this.eagleNeedsRepair() || this.player.gold < price) return false;
     this.player.gold -= price;
-    this.eagleHp = Math.min(this.eagleMaxHp, this.eagleHp + IS.EAGLE_REPAIR);
+    // From what he will have on the next floor, so that a repair always moves the bar by a whole share
+    var share = Math.max(IS.EAGLE_RULES.least, this.eagleHp / this.eagleMaxHp) + IS.EAGLE_RULES.repair;
+    this.eagleHp = Math.min(this.eagleMaxHp, Math.round(this.eagleMaxHp * share));
     IS.Sound.playLevelUp();
     this.saveRun();
     return true;
@@ -7467,6 +7823,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // Boot game when DOM is ready
   window.addEventListener('DOMContentLoaded', function () {
-    IS.game = new Game();
+    var start = function () { IS.game = new Game(); };
+    if (!IS.HomeScreen.take(start)) start();
   });
 })(window.IronSanctuary);

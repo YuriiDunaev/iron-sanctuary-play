@@ -19,7 +19,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     // RPG Progression
     this.level = 1;
     this.xp = 0;
-    this.xpToNext = 185;
+    this.xpToNext = IS.xpForLevel(1);
     this.gold = 25;
     this.statPoints = 0;
     this.alloc = {
@@ -143,7 +143,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var def = IS.TANK_UPGRADES.find(function (u) { return u.id === upgId; });
     if (!def) return 9999;
     var lvl = this.upgrades[upgId] || 0;
-    return Math.round(def.baseCost * 1.45 * Math.pow(1.52, lvl));
+    return Math.round(def.baseCost * IS.GROWTH.price + def.costStep * IS.GROWTH.step * lvl);
   };
 
   PlayerTank.prototype.isCrewMemberUnlocked = function (crewId) {
@@ -349,7 +349,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (cb.pierce) s.pierce += cb.pierce;
       if (cb.moveSpeed) s.moveSpeed += cb.moveSpeed;
     }
-    s.baseDmg *= IS.GUN_POWER * ((clsDef && clsDef.bonuses.gun) || 1);
+    // Every step of a card of the tank makes the cannon stronger too, so that it does not fall far behind a common card
+    var self = this, steps = IS.CLASS_TALENTS.reduce(function (n, t) { return n + (t.classId === self.classId && self.talents[t.id] || 0); }, 0);
+    s.baseDmg *= IS.GUN_POWER * ((clsDef && clsDef.bonuses.gun) || 1) * (1 + steps * ((IS.WAYS[this.classId] || {}).step || 0));
 
     // Apply Socketed Weapon Rune!
     var wRune = eq.cannon && eq.cannon.rune;
@@ -538,8 +540,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     while (this.xp >= this.xpToNext) {
       this.xp -= this.xpToNext;
       this.level += 1;
-      // Smooth, paced ARPG leveling curve (~Lvl 3 Floor 1, ~Lvl 5-6 Floor 2, ~Lvl 8 Floor 3, ~Lvl 12-13 Floor 5!)
-      this.xpToNext = Math.round(190 * Math.pow(1.44, this.level - 1));
+      this.xpToNext = IS.xpForLevel(this.level);
       // Steady +1 point for the branches per level + 3-Card Combat Talent on every EVEN level (2, 4, 6, 8...)
       this.treePoints += 1;
       if (this.level % 2 === 0) {
@@ -662,6 +663,12 @@ window.IronSanctuary = window.IronSanctuary || {};
         }
       }
     }
+  };
+
+  // What a card of this tank gives at the step it has, 0 without it (IS.CLASS_CARDS)
+  PlayerTank.prototype.card = function (id, key) {
+    var n = this.talents[id] || 0, steps = IS.CLASS_CARDS[id][key];
+    return n ? steps[Math.min(n, steps.length) - 1] : 0;
   };
 
   PlayerTank.prototype.applyTalent = function (talentId, game) {
@@ -1205,7 +1212,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.chainLightning = opts.chainLightning || 0;
     this.vampiric = !!opts.vampiric;
     this.enemyChill = !!opts.enemyChill;
-    this.sparesEagle = !!opts.sparesEagle;
+    // A shell meant for the player does not hurt the Eagle: to come back to him must never make it worse
+    this.sparesEagle = !!opts.sparesEagle || !!(this.owner && !this.fromPlayer && !this.owner.atEagle);
     this.ghost = !!opts.ghost;
     this.style = opts.style || (this.fromPlayer ? 'standard' : 'enemy');
     this.isMythic = !!opts.isMythic;
@@ -1227,6 +1235,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.maxDelay = this.delay;
     this.damage = opts.damage || 45;
     this.fromPlayer = !!opts.fromPlayer;
+    this.atEagle = opts.atEagle || null; // the enemy who aimed at the Eagle
     this.canBreakSteel = !!opts.canBreakSteel;
     this.brickPower = opts.brickPower || 3;
   }

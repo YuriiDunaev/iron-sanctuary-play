@@ -1006,9 +1006,9 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // The Eagle and the raids on him (specs/eagle-matters/). Shares are of his whole HP.
   IS.EAGLE_RULES = {
-    perSecond: { easy: 0.015, normal: 0.02, hard: 0.03 }, // all ordinary enemies together: there is time to come back
+    perSecond: { easy: 0.017, normal: 0.02, hard: 0.03 }, // all ordinary enemies together: there is time to come back
     boss: 3,          // a boss takes this many times more
-    raid: { easy: 0.25, normal: 0.3, hard: 0.4 }, // one raid takes no more, then it hunts the player
+    raid: { easy: 0.29, normal: 0.3, hard: 0.4 }, // one raid takes no more, then it hunts the player
     lesson: 0.1,      // the only raid of floor 1
     first: 18,        // seconds before the first raid of a floor
     pause: 22,        // and between the end of one and the next
@@ -1413,18 +1413,35 @@ window.IronSanctuary = window.IronSanctuary || {};
   // goal: what to do, the same words in the line, on the card and on a route. why: one line for the card.
   IS.FLOOR_MODES = {
     altars: { id: 'altars', goal: 'Разбейте алтари', why: 'Когда падут все, выйдет босс' },
-    siege: { id: 'siege', goal: 'Защитите Орла', why: 'Враги идут волнами, за последней выйдет босс' },
+    siege: { id: 'siege', goal: 'Защитите Орла', why: 'Босс придёт с последней волной' },
     escort: { id: 'escort', goal: 'Проводите Орла к порталу', why: 'Он едет, пока вы рядом' },
-    forges: { id: 'forges', goal: 'Захватите горны', why: 'Постойте в круге, и горн станет вашим' },
-    hunt: { id: 'hunt', goal: 'Уничтожьте титанов', why: 'Когда падут все, выйдет босс' }
+    forges: { id: 'forges', goal: 'Захватите горны', why: 'Встаньте в круг, и горн начнёт бить врагов' },
+    hunt: { id: 'hunt', goal: 'Уничтожьте титанов', why: 'Они охотятся по одному, босс последний' }
+  };
+
+  // How each task plays (specs/living-floors/, scenario 2).
+  // crowd: share of the usual pack in a room, guard: the same in the rooms of the task, or beside a chest.
+  // pay: what an enemy of this floor pays, so that a whole floor gives as much as one with altars.
+  // gold: for a wave, a barricade, a forge or a titan, times the strength of the floor. boss: the line when he comes.
+  IS.TASKS = {
+    altars: { crowd: 1, guard: 1, pay: 1.05, boss: 'Босс идёт к Орлу' },
+    siege: { crowd: 0, guard: 0.2, pay: 1.33, gold: 26, boss: 'Босс идёт к Орлу' },
+    escort: { crowd: 0.2, guard: 0.2, pay: 1.05, gold: 48, boss: 'Босс перекрыл дорогу к порталу',
+      groups: [0.68, 0.8, 0.92], // the crowd stands along the road, shares of the way, all far from the start of the Eagle
+      ambush: [0.3, 0.6],              // here the road is closed and an ambush waits
+      bossAt: 0.84, block: 62, wall: 12 },
+    forges: { crowd: 0.35, guard: 1.8, pay: 1.26, gold: 36, boss: 'Босс идёт отбирать горны',
+      damage: 0.3, range: 300, hp: 420, hpPower: 130 },
+    hunt: { crowd: 0.35, guard: 0.35, pay: 1.8, gold: 50, boss: 'Проснулся босс, последний из титанов',
+      first: 3, next: 40, soon: 3 }
   };
 
   // desc: what the altar does now; bossDesc: what the boss gets if it is still standing
   IS.ALTAR_ROLES = {
-    shield: { id: 'shield', name: 'Алтарь Щита', icon: '🛡️', color: '#63b8ff', desc: 'прикрывает остальные алтари', bossDesc: 'у босса будет щит' },
-    blood:  { id: 'blood',  name: 'Алтарь Крови', icon: '🩸', color: '#ff4268', desc: 'лечит врагов рядом', bossDesc: 'босс будет лечиться попаданиями' },
-    wrath:  { id: 'wrath',  name: 'Алтарь Гнева', icon: '🔥', color: '#ff852b', desc: 'чаще шлёт отряды к Орлу', bossDesc: 'босс будет быстрее' },
-    abyss:  { id: 'abyss',  name: 'Алтарь Бездны', icon: '🌑', color: '#b56eff', desc: 'на этаже темно', bossDesc: 'босс будет бить кольцами Бездны' }
+    shield: { id: 'shield', name: 'Алтарь Щита', icon: '🛡️', color: '#63b8ff', desc: 'прикрывает остальные алтари', fell: 'Остальные остались без щита', bossDesc: 'у босса будет щит' },
+    blood:  { id: 'blood',  name: 'Алтарь Крови', icon: '🩸', color: '#ff4268', desc: 'лечит врагов рядом', fell: 'Враги больше не лечатся', bossDesc: 'босс будет лечиться попаданиями' },
+    wrath:  { id: 'wrath',  name: 'Алтарь Гнева', icon: '🔥', color: '#ff852b', desc: 'чаще шлёт отряды к Орлу', fell: 'Орла оставили в покое', bossDesc: 'босс будет быстрее' },
+    abyss:  { id: 'abyss',  name: 'Алтарь Бездны', icon: '🌑', color: '#b56eff', desc: 'на этаже темно', fell: 'На этаже снова светло', bossDesc: 'босс будет бить кольцами Бездны' }
   };
 
   IS.BUILD_EVOLUTIONS = [

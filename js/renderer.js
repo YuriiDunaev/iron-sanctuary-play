@@ -760,6 +760,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           ctx.restore();
         }
 
+        if (tile === T.BRICK && game.barricades.some(function (b) { return b.r === r && Math.abs(b.c - c) <= 1; })) continue; // has its own picture
         if (tile === T.BRICK || tile === T.STEEL) {
           wallTiles.push({ c: c, r: r, x: tx, y: ty, tile: tile });
         } else if (tile === T.LAVA) {
@@ -916,6 +917,18 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawChest(ctx, game.chests[i], now);
     }
     var hasSiegeLock = game.player && game.player.hasPerk && game.player.hasPerk('commander', 'siege_tactician');
+    for (i = 0; i < game.barricades.length; i++) {
+      ctx.save();
+      ctx.translate(game.barricades[i].x, game.barricades[i].y);
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      ctx.fillRect(-60, -4, 126, 28);
+      IS.Sprites.draw(ctx, 'prop_barricade', {});
+      ctx.globalCompositeOperation = 'lighter'; // as bright as the walls around
+      ctx.globalAlpha = 0.45;
+      IS.Sprites.draw(ctx, 'prop_barricade', {});
+      ctx.restore();
+    }
+    this._drawAltarWork(ctx, game, now);
     for (i = 0; i < game.altars.length; i++) {
       this._drawAltar(ctx, game.altars[i], now, game._hasAltarRole && game._hasAltarRole('shield'));
       if (hasSiegeLock) this._drawSiegeTargetReticle(ctx, game.altars[i].x, game.altars[i].y, 29, now);
@@ -944,12 +957,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       var colF = fz.captured ? '#6eff80' : '#ff9c38';
       ctx.save();
       ctx.translate(fz.x, fz.y);
-      this._drawRuneCircle(ctx, fz.radius, colF, now, 1, fz.captured ? 0 : fz.progress / 100);
+      var lit = fz.captured && game.turrets.some(function (t) { return t.forge && t.x === fz.x && t.y === fz.y; });
+      if (!fz.captured) this._drawRuneCircle(ctx, fz.radius, colF, now, 1, fz.progress / 100);
+      IS.Sprites.draw(ctx, lit ? 'prop_forge_lit' : 'prop_forge', {});
+      if (lit) {
+        ctx.globalCompositeOperation = 'lighter';
+        this._drawSoft(ctx, 'glow', '#ff7a1c', 62 + 4 * Math.sin(now * 5), 0.6);
+      }
       ctx.restore();
-      ctx.font = '800 12px "Fira Sans", "Trebuchet MS", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = colF;
-      ctx.fillText((fz.captured ? '✓ ' : '') + fz.label, fz.x, fz.y - fz.radius - 8);
       ctx.restore();
     }
 
@@ -1823,6 +1838,28 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.restore();
   };
 
+  // What each altar does now, as a beam from it to those it works on
+  Renderer.prototype._drawAltarWork = function (ctx, game, now) {
+    var self = this;
+    game.altars.forEach(function (al) {
+      var col = (IS.ALTAR_ROLES[al.role] || {}).color, to = [], top = al.y - 15, breath = 0.75 + 0.25 * Math.sin(now * 3 + al.pulse);
+      if (al.role === 'shield') to = game.altars.filter(function (o) { return o !== al; });
+      if (al.role === 'blood') to = game.enemies.filter(function (e) { return e.hp > 0 && e.hp < e.maxHp && IS.UTILS.dist(al.x, al.y, e.x, e.y) < 260; });
+      if (al.role === 'wrath') to = game.raidWarning ? [game.raidWarning] : game.enemies.filter(function (e) { return e.raider; }).slice(0, 4);
+      to.forEach(function (o) { self._drawBeam(ctx, al.x, top, o.x, o.y - (o.role ? 15 : 0), col, 5, 0.55 * breath, true); });
+      if (al.role === 'abyss') { // the darkness goes up and spreads over the floor
+        for (var k = 0; k < 3; k++) {
+          var way = (now * 0.35 + k / 3) % 1;
+          ctx.save();
+          ctx.translate(al.x, top);
+          self._drawSoft(ctx, 'ring', col, 30 + way * 190, 0.5 * (1 - way));
+          ctx.restore();
+        }
+        self._drawBeam(ctx, al.x, top, al.x, top - 260, col, 12, 0.5 * breath, true);
+      }
+    });
+  };
+
   Renderer.prototype._drawAltar = function (ctx, al, now, shieldActive) {
     ctx.save();
     ctx.translate(al.x, al.y);
@@ -2547,6 +2584,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       return;
     }
     if (t.suite) this._drawSuite(ctx, t);
+    else if (t.forge) this._drawForgeGun(ctx, t);
     else this._drawTower(ctx, t);
 
     // Live Defense Turret HP Bar (shown when damaged!)
@@ -2560,6 +2598,19 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.fillRect(t.x - bw / 2, t.y - 24, bw * pct, 4);
       ctx.restore();
     }
+  };
+
+  // The gun over the fire of a captured forge
+  Renderer.prototype._drawForgeGun = function (ctx, t) {
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.rotate(t.angle);
+    IS.Sprites.draw(ctx, 'tower_gun', { scale: 0.85 });
+    if (t.muzzleFlash > 0) {
+      ctx.translate(20, 0);
+      this._drawSoft(ctx, 'glow', '#ffd27a', 12, 0.9);
+    }
+    ctx.restore();
   };
 
   Renderer.prototype._drawTower = function (ctx, t) {
@@ -3791,7 +3842,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var toEagle = goal.target && goal.target.x === ep.x && goal.target.y === ep.y;
     if (goal.target && !(alarm && toEagle)) drawArrow(goal.target.x, goal.target.y, GOAL_COLOR, 'goal');
     if (alarm) drawArrow(ep.x, ep.y, '#ff4747', 'alarm');
-    else if (game.raidWarning) drawArrow(game.raidWarning.x, game.raidWarning.y, '#ff4747', 'alarm');
+    else if (game.dangerAt()) drawArrow(game.dangerAt().x, game.dangerAt().y, '#ff4747', 'alarm');
     var ev = game.activeEvent;
     if (ev) drawArrow(ev.x, ev.y, '#d8c7ae', 'extra', ev.kind === 'convoy' ? 'Конвой' : (ev.kind === 'cursed_chest' ? 'Сундук' : 'Соперник'));
   };
@@ -3893,8 +3944,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
     }
 
-    // Where the next raid will break through
-    var breach = game.raidWarning;
+    // Where the next raid or wave will come from
+    var breach = game.dangerAt();
     if (breach) {
       ctx.strokeStyle = '#ff4747';
       ctx.lineWidth = 2;

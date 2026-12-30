@@ -1056,6 +1056,10 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   EnemyTank.prototype.takeDamage = function (amount, isCrit, game, silent, hitFromAngle) {
     if (this.hp <= 0) return;
+    if (this.waits) { // the sleeping boss: a hit from near wakes him, a stray spark far from the player does nothing
+      if (IS.UTILS.dist(this.x, this.y, game.player.x, game.player.y) > IS.QUICK.near) return;
+      game._startBossSiege();
+    }
     this.aggro = true; // Always wake up and hunt player when damaged from any distance!
 
     // Boss Phase-Shift Invulnerability Barrier (prevents burst-deleting bosses past their phases!)
@@ -1102,7 +1106,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var abs = Math.min(this.shieldHp, dmg);
       this.shieldHp -= abs;
       dmg -= abs;
-      if (this.raider) this.shieldHit = true; // the shield hides the hit, but a raider still notices it
+      if (this.raider || this.duty) this.shieldHit = true; // the shield hides the hit, but a raider still notices it
       if (abs > 0) game.addFloatingText(this.x, this.y - this.radius - 6, '-' + abs, '#70a8ff', 11);
     }
 
@@ -1278,7 +1282,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (this.hp <= 0) {
         IS.Sound.playExplosion(false);
         game.spawnParticles(this.x, this.y, '#ff6e2e', 16, 150);
-        if (!this.body) game.addFloatingText(this.x, this.y - 16, 'Турель разбита', '#ff6b57', 12);
+        if (!this.body) game.addFloatingText(this.x, this.y - 16, this.forge ? 'Горн погас' : 'Турель разбита', '#ff6b57', 12);
       }
     }
   };

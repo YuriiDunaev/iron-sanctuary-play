@@ -108,7 +108,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (typeof Image === 'undefined' || !document.images) return;
     var self = this, scene = new Image();
     scene.src = IS.Icons.path('menu_scene');
-    var pics = [scene].concat(Array.prototype.filter.call(document.images, function (im) { return im.closest('#menu-main'); }));
+    // The keys and the table are painted by the styles, so they are asked for here
+    var parts = ['btn_up', 'btn_down', 'ui_table'].map(function (name) { var im = new Image(); im.src = 'assets/icons/' + name + '.webp'; return im; });
+    var pics = [scene].concat(parts, Array.prototype.filter.call(document.images, function (im) { return im.closest('#menu-main'); }));
     var come = function () { return pics.filter(function (im) { return im.complete; }).length; };
     this._cover(function () { return come() === pics.length; }, function () { return come() / pics.length; }, function () { self.menuCame = true; IS.Update.menuHere(); });
   };
@@ -465,7 +467,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     document.getElementById('menu-more').classList.toggle('hidden', !started);
     document.getElementById('menu-goal').classList.toggle('hidden', started || resumable);
     var bar = document.getElementById('menu-bar');
-    bar.setAttribute('data-blocks', (started ? 1 : 0) + (resumable ? 2 : 1)); // the row is always full
     bar.classList.toggle('with-tiles', started);
     var home = started && IS.Lessons.homeOpen(meta);
     bar.classList.toggle('with-home', home);

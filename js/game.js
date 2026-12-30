@@ -864,7 +864,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     'huntTargetsTotal', 'huntTargetsKilled', 'huntEnrageTimer', 'eventSpawnTimer', 'cataclysmTimer', 'patrolTimer',
     'freezeTimer', 'bossEclipseTimer', 'crewOrderCd', 'driverSurgeTimer', 'entitySeq',
     'fireSeq', 'suiteTimer', 'mateTimer', 'waveCd', 'rewardWait', 'findDebt', 'promises', 'emptyTimer', 'emptyGroups', 'altarsTotal', 'smugglerBuys',
-    'raid', 'raidWarning', 'raidNo', 'breaches', 'eagleLost', 'eagleMended'
+    'raid', 'raidWarning', 'raidNo', 'breaches', 'eagleLost', 'eagleMended', 'siegeDoor', 'barricades', 'huntNext'
   ];
   var FLOOR_LISTS = ['altars', 'chests', 'props', 'forgeZones', 'mines', 'lootDrops', 'hotWarnings', 'hotTiles', 'shopItems'];
   var FLOOR_PLAYER_KEYS = [
@@ -1403,6 +1403,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.raid = this.raidWarning = null;
     this.raidNo = 0;
     this.breaches = [];
+    this.siegeDoor = null; // where the next wave comes from
+    this.barricades = []; // on the road of the convoy
+    this.huntNext = IS.TASKS.hunt.first; // seconds until the next titan goes hunting
     this.eagleMended = 0; // what auras gave him on this floor, a share of his HP
     this.eagleLost = 0; // what he lost on this floor, a share of his HP
     this._eagleDmgWindow = [];
@@ -1719,6 +1722,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     return { score: score, prevScore: prevScore, delta: delta, isNewBest: score > prevScore };
   };
 
+  var FORGE_ROOMS = [0, 2, 4];
+
   Game.prototype._populateDungeon = function (floorNum) {
     var rooms = this.map.rooms.slice();
     var isAltarMode = this.floorMode === 'altars';
@@ -1727,6 +1732,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var altarCount = firstFloor ? 2 : (floorNum >= 3 ? 4 : 3);
     var altarRoomIdx = isAltarMode ? [0, 2, 1, 3].slice(0, altarCount) : [];
     var rolesPool = firstFloor ? ['blood', 'wrath'] : ['shield', 'blood', 'wrath', 'abyss'];
+    var task = IS.TASKS[this.floorMode] || IS.TASKS.altars;
 
     for (var i = 0; i < rooms.length; i++) {
       var rmRoom = rooms[i];
@@ -1734,7 +1740,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       var ry = rmRoom.cy * TS + TS / 2;
       var rm = (this.activeRift && this.activeRift.mods) || {};
 
-      var aPosIdx = altarRoomIdx.indexOf(i);
+      var aPosIdx = altarRoomIdx.indexOf(i), share = task.crowd;
+      if (this.floorMode === 'forges' && FORGE_ROOMS.indexOf(i) !== -1) share = task.guard;
       if (aPosIdx !== -1) {
         this.map.setTile(rmRoom.cx, rmRoom.cy, T.FLOOR);
         var roleId = rolesPool[aPosIdx % rolesPool.length];
@@ -1742,6 +1749,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       } else if (IS.RNG.next() < 0.40) {
         this.map.setTile(rmRoom.cx, rmRoom.cy, T.FLOOR);
         this.chests.push(new IS.TreasureChest(rx, ry, IS.RNG.next() < 0.25 ? 'golden' : 'normal'));
+        share = Math.max(share, task.guard); // a chest is never left alone
       }
 
       // Keep the Southern Courtyard room right in front of the Eagle 100% enemy-free at floor start!
@@ -1749,14 +1757,12 @@ window.IronSanctuary = window.IronSanctuary || {};
       var rmDistToEagle = U.dist(rx, ry, epStart.x, epStart.y);
       if (!rm.breakout && rmDistToEagle < 430) continue;
 
-      // Fewer initial room mobs in Siege mode; Ascension V adds +35% elite density!
+      // Ascension V adds +35% elite density!
       var diff = IS.difficultyRules(this.runDifficulty);
       var eliteMult = (rm.eliteMult || 1.0) * (this.activeAscension >= 5 ? 1.35 : 1.0);
-      var packSize = this.floorMode === 'siege'
-        ? U.randInt(1, 2)
-        : U.randInt(2 + Math.min(2, Math.floor(floorNum / 2)) + (i < 3 ? 1 : 0), 3 + Math.min(3, floorNum) + (i < 3 ? 1 : 0));
-      packSize = Math.round(packSize * IS.ENEMY_DENSITY.packMult * diff.pack + (floorNum - 1) * IS.ENEMY_DENSITY.packPerFloor);
-      if (lesson) packSize = Math.max(1, Math.round(packSize * lesson.pack));
+      var packSize = U.randInt(2 + Math.min(2, Math.floor(floorNum / 2)) + (i < 3 ? 1 : 0), 3 + Math.min(3, floorNum) + (i < 3 ? 1 : 0));
+      packSize = Math.round((packSize * IS.ENEMY_DENSITY.packMult * diff.pack + (floorNum - 1) * IS.ENEMY_DENSITY.packPerFloor) * share);
+      if (lesson && packSize) packSize = Math.max(1, Math.round(packSize * lesson.pack));
       var hasElite = (i <= 2) || IS.RNG.next() < Math.min(0.95, (0.45 + floorNum * 0.1) * eliteMult);
       for (var k = 0; k < packSize; k++) {
         var safeDist = rm.breakout ? 200 : 420;
@@ -1805,6 +1811,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (this.floorMode === 'siege') {
       this.siegeWave = 0;
       this.siegePrepTimer = this.wavePause();
+      this.siegeDoor = this._waveDoor();
     } else if (this.floorMode === 'escort') {
       // Clear a convoy highway straight from Eagle to Portal and mount Eagle onto Armored Rail-Cart!
       var ec = this.map.eagleTile.c;
@@ -1819,10 +1826,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.escortProgress = 0;
       this.escortAmbushStep = 0;
       this.map.eagleOverridePos = { x: ec * TS + TS / 2, y: er * TS + TS / 2 };
+      this._blockRoad();
+      this._guardRoad(floorNum, rm);
     } else if (this.floorMode === 'forges') {
-      var fIdx = [0, 2, 4];
-      for (var fi = 0; fi < fIdx.length && fi < rooms.length; fi++) {
-        var rObj = rooms[fIdx[fi] % rooms.length];
+      for (var fi = 0; fi < FORGE_ROOMS.length && fi < rooms.length; fi++) {
+        var rObj = rooms[FORGE_ROOMS[fi] % rooms.length];
         var fx = rObj.cx * TS + TS / 2;
         var fy = rObj.cy * TS + TS / 2;
         this.map.setTile(rObj.cx, rObj.cy, T.FLOOR);
@@ -1837,10 +1845,13 @@ window.IronSanctuary = window.IronSanctuary || {};
         return rObj.cy <= 17;
       });
       if (northRooms.length === 0) northRooms = rooms.slice(0, 3);
+      // Three different kinds, so that each hunts in its own way
+      var kinds = ['heavy', 'tesla', 'sniper', 'flamer', 'cryo'].filter(function (id) { return IS.Lessons.open(self, id); });
+      var from = U.randInt(0, kinds.length - 1);
       for (var hi = 0; hi < 3; hi++) {
         var hRoom = northRooms[hi % northRooms.length];
         var hSpot = this._findFreeSpotInRoom(hRoom, 420) || { x: hRoom.cx * TS + TS / 2, y: hRoom.cy * TS + TS / 2 };
-        var hType = U.pick(['heavy', 'tesla', 'sniper', 'flamer', 'cryo'].filter(function (id) { return IS.Lessons.open(self, id); }));
+        var hType = kinds[(from + hi) % kinds.length];
         var titan = new IS.EnemyTank(hSpot.x, hSpot.y, hType, floorNum, 'unique', rm, this.abyssMutations);
         titan.uid = this.entitySeq++;
         titan.name = '🎯 ' + names[hi];
@@ -1849,7 +1860,90 @@ window.IronSanctuary = window.IronSanctuary || {};
         titan.hp = titan.maxHp;
         this.enemies.push(titan);
       }
+      // The last of the titans sleeps at the portal until his turn, or until he is hit
+      var boss = this._makeBoss(this.map.getPortalWorldPos().x, this.map.getPortalWorldPos().y + TS * 2);
+      boss.waits = true;
+      this.enemies.push(boss);
     }
+  };
+
+  // Two barricades close the road of the convoy: they must be shot
+  Game.prototype._blockRoad = function () {
+    var m = this.map, rule = IS.TASKS.escort, c = m.eagleTile.c;
+    var start = m.eagleTile.r * TS + TS / 2, way = start - ((m.portalTile.r + 3) * TS + TS / 2);
+    this.barricades = rule.ambush.map(function (share) {
+      var r = Math.floor((start - way * share) / TS) - 2;
+      for (var k = -1; k <= 1; k++) {
+        m.setTile(c + k, r, T.BRICK);
+        m.tileHp[r][c + k] = m.tileMaxHp[r][c + k] = rule.wall;
+      }
+      return { c: c, r: r, x: c * TS + TS / 2, y: r * TS + TS / 2 };
+    });
+    m.minimapDirty = true;
+  };
+
+  // The barricade right before the convoy
+  Game.prototype.roadBlock = function () {
+    var at = this.map.getEagleWorldPos(), near = IS.TASKS.escort.block + 6;
+    return this.barricades.find(function (b) { return at.y > b.y && at.y - b.y < near; }) || null;
+  };
+
+  // One hole, and the whole barricade falls apart
+  Game.prototype._updateBarricades = function () {
+    var m = this.map, self = this;
+    this.barricades = this.barricades.filter(function (b) {
+      if ([-1, 0, 1].every(function (k) { return m.getTile(b.c + k, b.r) === T.BRICK; })) return true;
+      [-1, 0, 1].forEach(function (k) { if (m.getTile(b.c + k, b.r) === T.BRICK) m.setTile(b.c + k, b.r, T.FLOOR); });
+      m.minimapDirty = true;
+      self.flowTimer = self.eagleFlowTimer = 0;
+      self.spawnParticles(b.x, b.y, '#8a7a68', 28, 190);
+      self.spawnBlast(b.x, b.y, 70, 'fire');
+      self.dropLoot(b.x, b.y, 'gold', IS.TASKS.escort.gold * self.getPowerLevel());
+      IS.Sound.playExplosion(true);
+      return false;
+    });
+  };
+
+  // The crowd of the convoy stands along its road, not in the far rooms
+  Game.prototype._guardRoad = function (floorNum, rm) {
+    var m = this.map, rule = IS.TASKS.escort, lesson = IS.Lessons.floorRules(this), self = this;
+    var x = m.eagleTile.c * TS + TS / 2, start = m.eagleTile.r * TS + TS / 2, way = start - ((m.portalTile.r + 3) * TS + TS / 2);
+    var size = Math.round((4 + Math.min(3, floorNum)) * IS.difficultyRules(this.runDifficulty).pack + (floorNum - 1) * IS.ENEMY_DENSITY.packPerFloor);
+    if (lesson) size = Math.max(2, Math.round(size * lesson.pack));
+    rule.groups.forEach(function (share, group) {
+      for (var i = 0; i < size; i++) {
+        var at = null;
+        for (var tries = 0; tries < 30 && !at; tries++) {
+          var ex = x + U.rand(-190, 190), ey = start - way * share + U.rand(-75, 75);
+          if (self._collidesMap(ex, ey, 16, false, false) || U.dist(ex, ey, x, start) < 530 || U.dist(ex, ey, self.player.x, self.player.y) < 420) continue;
+          if (!self.enemies.some(function (e) { return U.dist(e.x, e.y, ex, ey) < 42; })) at = { x: ex, y: ey };
+        }
+        if (!at) continue;
+        var tier = IS.Lessons.tierOf(self, i === 0 ? (group % 2 ? 'champion' : 'unique') : 'normal');
+        var en = new IS.EnemyTank(at.x, at.y, self._pickEnemyType(floorNum), floorNum, tier, rm, self.abyssMutations);
+        en.uid = self.entitySeq++;
+        if (lesson && tier === 'normal') en.lessonPay = lesson.pay / lesson.pack;
+        self.enemies.push(en);
+      }
+    });
+  };
+
+  // From which side the next wave comes: known before it, and never the same twice in a row
+  Game.prototype._waveDoor = function () {
+    var key = (this.runSeed || 'RESUME') + '|' + this.map.floor + '|wave|', sides = ['left', 'right', 'front'], last = null;
+    for (var w = 0; w <= this.siegeWave; w++) {
+      var free = sides.filter(function (s) { return s !== last; });
+      last = free[Math.floor(IS.RNG.at(key + w) * free.length)];
+    }
+    var door = last !== 'front' && this._doorAt([last], key + this.siegeWave);
+    if (door) return door;
+    var at = this._pointOnWay(this.map.getEagleWorldPos(), this.map.getPortalWorldPos(), IS.QUICK.waveFrom);
+    return { side: 'front', x: at.x, y: at.y };
+  };
+
+  // Where danger comes from next: the arrow and the minimap show it
+  Game.prototype.dangerAt = function () {
+    return this.raidWarning || (this.siegePrepTimer > 0 && !this.siegeTriggered ? this.siegeDoor : null);
   };
 
   Game.prototype._spawnInteractiveProps = function (floorNum) {
@@ -1925,20 +2019,29 @@ window.IronSanctuary = window.IronSanctuary || {};
         out.targets = [eagle];
         out.total = 4;
         out.done = Math.max(0, this.siegePrepTimer > 0 ? this.siegeWave : this.siegeWave - 1);
-        if (this.siegePrepTimer > 0) out.note = 'Скоро волна' + (IS.Lessons.open(this, 'build') ? '. Стройка: B' : '');
+        if (this.siegePrepTimer > 0) {
+          out.note = { left: 'Волна придёт слева', right: 'Волна придёт справа' }[(this.siegeDoor || {}).side] || 'Волна придёт от портала';
+          if (IS.Lessons.open(this, 'build')) out.note += '. Стройка: B';
+        }
       } else if (this.floorMode === 'escort') {
-        out.targets = [eagle];
-        out.lights = [eagle, this.map.getPortalWorldPos()]; // who is driven and where to
-        out.share = this.escortProgress;
-        if (U.dist(p.x, p.y, eagle.x, eagle.y) >= 240) out.note = 'Вернитесь к Орлу, без вас он стоит';
+        var block = this.roadBlock();
+        out.targets = [block || eagle];
+        out.lights = [block || eagle, this.map.getPortalWorldPos()]; // who is driven and where to
+        out.share = Math.min(1, this.escortProgress / IS.TASKS.escort.bossAt);
+        if (block) out.note = 'Дорогу закрыла баррикада. Расстреляйте её';
+        else if (U.dist(p.x, p.y, eagle.x, eagle.y) >= 240) out.note = 'Вернитесь к Орлу, без вас он стоит';
         else if (this._enemyWithin(eagle.x, eagle.y, 62)) out.note = 'Враг не даёт Орлу проехать';
       } else if (this.floorMode === 'forges') {
         out.targets = this.forgeZones.filter(function (z) { return !z.captured; });
         out.total = this.forgeZones.length;
         out.done = out.total - out.targets.length;
       } else if (this.floorMode === 'hunt') {
-        out.targets = this.enemies.filter(function (e) { return e.isHuntTarget && e.hp > 0; });
-        out.total = this.huntTargetsTotal;
+        var titans = this.enemies.filter(function (e) { return e.isHuntTarget && e.hp > 0; });
+        var sleeper = this.enemies.filter(function (e) { return e.waits; });
+        out.targets = titans.concat(sleeper);
+        out.arrow = titans.length ? titans : sleeper; // the boss is the last one
+        out.total = this.huntTargetsTotal + sleeper.length;
+        if (sleeper.length) out.note = 'Последним проснётся босс';
         out.done = this.huntTargetsKilled;
         out.top = 78;
       } else {
@@ -1948,7 +2051,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
     }
     var best = Infinity;
-    out.targets.forEach(function (t) {
+    (out.arrow || out.targets).forEach(function (t) {
       var d = U.dist(t.x, t.y, p.x, p.y);
       if (d < best) { best = d; out.target = t; }
     });
@@ -3741,7 +3844,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         life: 999
       });
     } else if (bp.id === 'turret') {
-      var permCount = this.turrets.filter(function (t) { return t.permanent && !t.isBaseTower; }).length;
+      var permCount = this.turrets.filter(function (t) { return t.permanent && !t.isBaseTower && !t.forge; }).length;
       if (permCount >= 4) {
         this.ui.addLog('На этаже уже 4 турели, больше нельзя');
         return false;
@@ -4124,9 +4227,9 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype._findFreeSpotNear = function (wx, wy, rad) {
     var p = this.player;
-    for (var tries = 0; tries < 20; tries++) {
+    for (var tries = 0; tries < 100; tries++) {
       var ang = Math.random() * Math.PI * 2;
-      var d = U.rand(22, rad || 48);
+      var d = tries < 20 ? U.rand(22, rad || 48) : 24 + (tries - 20) * 2; // crowded: the nearest free place
       var cx = U.clamp(wx + Math.cos(ang) * d, TS * 1.5, this.map.width - TS * 1.5);
       var cy = U.clamp(wy + Math.sin(ang) * d, TS * 1.5, this.map.height - TS * 1.5);
       if (this._collidesMap(cx, cy, 16, false, false)) continue;
@@ -4182,6 +4285,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           var en = new IS.EnemyTank(spot.x, spot.y, this._pickEnemyType(this.map.floor), this.map.floor, 'normal', rm, this.abyssMutations);
           en.uid = this.entitySeq++;
           en.aggro = true;
+          en.unpaid = true; // it never ends, so it is no way to earn
           this.enemies.push(en);
           this.spawnParticles(al.x, al.y, al.roleMeta ? al.roleMeta.color : '#ff3870', 12, 90);
         }
@@ -4325,8 +4429,9 @@ window.IronSanctuary = window.IronSanctuary || {};
   // Chance that an enemy leaves an item, and the bonus to its rarity
   Game.prototype._findOdds = function (en, pay) {
     if (en.tier === 'boss' || en.unpaid) return { chance: 0, rarity: 0 };
-    if (en.tier === 'unique') return { chance: 0.45, rarity: 48 };
-    if (en.tier === 'champion') return { chance: 0.20, rarity: 32 };
+    var task = (IS.TASKS[this.floorMode] || IS.TASKS.altars).pay;
+    if (en.tier === 'unique') return { chance: Math.min(0.9, 0.45 * task), rarity: 48 };
+    if (en.tier === 'champion') return { chance: Math.min(0.6, 0.20 * task), rarity: 32 };
     return { chance: (0.022 + this._findBonus() * 0.0006) * pay, rarity: 12 };
   };
 
@@ -4337,7 +4442,8 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype._killPay = function (en) {
     // More ordinary enemies per floor, so each one pays less (see IS.ENEMY_DENSITY)
-    return (en.tier === 'normal' ? IS.ENEMY_DENSITY.normalReward / IS.difficultyRules(this.runDifficulty).pack : 1) * (en.lessonPay || 1);
+    var task = en.tier === 'boss' ? 1 : (IS.TASKS[this.floorMode] || IS.TASKS.altars).pay;
+    return task * (en.tier === 'normal' ? IS.ENEMY_DENSITY.normalReward / IS.difficultyRules(this.runDifficulty).pack : 1) * (en.lessonPay || 1);
   };
 
   // After a long fight without a reward the next kill gives one. An item only if the living enemies
@@ -4361,6 +4467,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   Game.prototype._updateFloorMode = function (dt) {
+    this._updateBarricades(); // the boss may be called before the road is free
     if (this.siegeTriggered || this.map.portalOpen) return;
     var p = this.player;
     var rm = (this.activeRift && this.activeRift.mods) || {};
@@ -4375,9 +4482,10 @@ window.IronSanctuary = window.IronSanctuary || {};
           if (this.abyssMutations.double_patrol) wCount = Math.round(wCount * 1.35);
           var lesson = IS.Lessons.floorRules(this);
           if (lesson) wCount = Math.max(2, Math.round(wCount * lesson.pack));
-          var pPos = this._pointOnWay(this.map.getEagleWorldPos(), this.map.getPortalWorldPos(), IS.QUICK.waveFrom);
+          var door = this.siegeDoor || this._waveDoor(); // an older save knows no side
+          this._breach(door);
           for (var wi = 0; wi < wCount; wi++) {
-            var sp = this._findFreeSpotNear(pPos.x + U.rand(-150, 150), pPos.y - TS, 32);
+            var sp = door.side === 'front' ? this._findFreeSpotNear(door.x + U.rand(-150, 150), door.y - TS, 32) : this._byDoor(door, wi);
             var tier = IS.Lessons.tierOf(this, (wi === 0 && this.siegeWave >= 3) ? 'unique' : (wi < 2 && this.siegeWave >= 2 ? 'champion' : 'normal'));
             var en = new IS.EnemyTank(sp.x, sp.y, this._pickEnemyType(this.map.floor), this.map.floor, tier, rm, this.abyssMutations);
             en.uid = this.entitySeq++;
@@ -4388,15 +4496,18 @@ window.IronSanctuary = window.IronSanctuary || {};
             this.spawnShockRing(en.x, en.y, 44, '#ff5938');
           }
           IS.Sound.playAlarm();
-          this.ui.showBanner('🛡️ Волна ' + this.siegeWave + ' из 4', 'danger');
+          if (this.siegeWave >= 4) this._startBossSiege(); // he comes with the last wave
+          else this.ui.showBanner('🛡️ Волна ' + this.siegeWave + ' из 4', 'danger');
         }
       } else if (this.siegeWave > 0 && this.enemies.length <= 1) {
-        if (this.siegeWave >= 4) {
+        if (this.siegeWave >= 4) { // a save from before: the last wave came without him
           this._startBossSiege();
         } else {
           this.siegePrepTimer = this.wavePause();
-          p.gold += 35 * this.getPowerLevel();
-          this.ui.showBanner('Волна отбита, +' + (35 * this.getPowerLevel()) + '●', '');
+          this.siegeDoor = this._waveDoor();
+          var waveGold = IS.TASKS.siege.gold * this.getPowerLevel();
+          p.gold += waveGold;
+          this.ui.showBanner('Волна отбита, +' + waveGold + '●', '');
         }
       }
     } else if (this.floorMode === 'escort') {
@@ -4409,6 +4520,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       for (var ei = 0; ei < this.enemies.length; ei++) {
         if (U.dist(this.enemies[ei].x, this.enemies[ei].y, curPos.x, curPos.y) < 62) { blocked = true; break; }
       }
+      var block = this.roadBlock();
+      if (block && curPos.y - block.y < IS.TASKS.escort.block) blocked = true;
       if (dPlayer < 240 && !blocked) {
         var calm = !this._enemyWithin(p.x, p.y, IS.QUICK.near) && !this._enemyWithin(curPos.x, curPos.y, IS.QUICK.near);
         var step = (30 * (calm ? IS.QUICK.calmCart : 1) * dt) / Math.max(1, startY - endY);
@@ -4419,8 +4532,8 @@ window.IronSanctuary = window.IronSanctuary || {};
         var rc = Math.floor(curPos.x / TS), rr = Math.floor((ny - 20) / TS);
         if (this.map.getTile(rc, rr) === T.BRICK) this.map.damageTile(rc, rr, 10, false);
 
-        // Ambush waves at 30%, 60%, 85%!
-        var ambThresholds = [0.30, 0.60, 0.85];
+        // At each barricade an ambush waits
+        var ambThresholds = IS.TASKS.escort.ambush;
         if (this.escortAmbushStep < ambThresholds.length && this.escortProgress >= ambThresholds[this.escortAmbushStep]) {
           this.escortAmbushStep++;
           var ambCount = Math.round(3 * IS.ENEMY_DENSITY.waveMult);
@@ -4434,10 +4547,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           }
           this.ui.showBanner('🚂 Засада', 'danger');
         }
-        if (this.escortProgress >= 1) {
-          this.ui.showBanner('🚂 Орёл у портала. Выходит босс', 'unique');
-          this._startBossSiege();
-        }
+        if (this.escortProgress >= IS.TASKS.escort.bossAt) this._startBossSiege(); // on the road, between the Eagle and the portal
       }
     } else if (this.floorMode === 'forges') {
       // King-of-the-Hill: stand inside each Forge Circle to charge 0 -> 100%!
@@ -4456,17 +4566,20 @@ window.IronSanctuary = window.IronSanctuary || {};
             var fEn = new IS.EnemyTank(fsp.x, fsp.y, this._pickEnemyType(this.map.floor), this.map.floor, IS.Lessons.tierOf(this, Math.random() < 0.35 ? 'champion' : 'normal'), rm, this.abyssMutations);
             fEn.uid = this.entitySeq++;
             fEn.aggro = true;
+            fEn.unpaid = true; // it never ends, so it is no way to earn
             this.enemies.push(fEn);
           }
           if (fz.progress >= 100) {
             fz.captured = true;
+            this._lightForge(fz);
             IS.Sound.playLevelUp();
             this.spawnShockRing(fz.x, fz.y, 120, '#ffd85e');
-            p.gold += 45 * this.getPowerLevel();
+            var forgeGold = IS.TASKS.forges.gold * this.getPowerLevel();
+            p.gold += forgeGold;
             if (Math.random() < 0.45) {
               this.dropLoot(fz.x, fz.y, 'item', this.genLootItem(this.getLootLevel(), null, IS.Loot.rollRarity(this.getPowerLevel(), 38)));
             }
-            this.ui.showBanner('🔥 ' + fz.label + ' захвачен, +' + (45 * this.getPowerLevel()) + '●', '');
+            this.ui.showBanner('🔥 Горн стреляет за вас, +' + forgeGold + '●', '');
           }
         } else if (fz.progress > 0) {
           fz.progress = Math.max(0, fz.progress - dt * 3.5);
@@ -4474,14 +4587,15 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
       if (allCaptured) this._startBossSiege();
     } else if (this.floorMode === 'hunt') {
-      // Roaming Titans enrage every 22s while alive!
+      this._sendTitan(dt);
+      // Titans on the hunt enrage every 22s while alive!
       this.huntEnrageTimer -= dt;
       if (this.huntEnrageTimer <= 0) {
         this.huntEnrageTimer = 22;
         var boostedAny = false;
         for (var hi = 0; hi < this.enemies.length; hi++) {
           var ht = this.enemies[hi];
-          if (ht && ht.isHuntTarget && ht.hp > 0) {
+          if (ht && ht.isHuntTarget && ht.aggro && ht.hp > 0) {
             ht.speed = Math.min(180, ht.speed * 1.12);
             ht.damage = Math.round(ht.damage * 1.12);
             this.spawnShockRing(ht.x, ht.y, 70, '#ff4d4d');
@@ -4494,6 +4608,45 @@ window.IronSanctuary = window.IronSanctuary || {};
         this._startBossSiege();
       }
     }
+  };
+
+  // The titans leave their rooms and come for the tank one after another
+  Game.prototype._sendTitan = function (dt) {
+    var rule = IS.TASKS.hunt, titans = this.enemies.filter(function (e) { return e.isHuntTarget && e.hp > 0; });
+    var next = titans.find(function (e) { return !e.aggro; });
+    if (!next) return;
+    this.huntNext -= dt;
+    if (titans.every(function (e) { return !e.aggro; })) this.huntNext = Math.min(this.huntNext, rule.soon); // nobody hunts: no long wait
+    if (this.huntNext > 0) return;
+    this.huntNext = rule.next;
+    next.aggro = true;
+    this.spawnShockRing(next.x, next.y, 90, '#ff4d4d');
+    IS.Sound.playAlarm();
+    this.ui.showBanner('🎯 Титан вышел на охоту за вами', 'danger');
+  };
+
+  // A captured forge shoots at everybody near it until the floor ends or somebody puts it out
+  Game.prototype._lightForge = function (fz) {
+    var rule = IS.TASKS.forges, t = new IS.SentryTurret(fz.x, fz.y, Math.max(4, Math.round(this.player.stats.finalDmg * rule.damage)), 99999, true);
+    t.forge = true;
+    t.range = rule.range;
+    t.maxHp = t.hp = rule.hp + rule.hpPower * this.getPowerLevel();
+    this.turrets.push(t);
+  };
+
+  // The forge that the boss wants back, and the way to it
+  Game.prototype._forgeFor = function (e) {
+    var best = null, bestD = Infinity;
+    this.turrets.forEach(function (t) {
+      var d = t.forge && t.hp > 0 ? U.dist(e.x, e.y, t.x, t.y) : Infinity;
+      if (d < bestD) { best = t; bestD = d; }
+    });
+    if (best && (this._forgeWayTo !== best || this.time > this._forgeWayUntil)) {
+      this._forgeWay = this.map.buildFlowField(best.x, best.y, true);
+      this._forgeWayTo = best;
+      this._forgeWayUntil = this.time + 1;
+    }
+    return best;
   };
 
   Game.prototype._updateProps = function (dt) {
@@ -4946,12 +5099,16 @@ window.IronSanctuary = window.IronSanctuary || {};
   // Where the raid enters: the left or the right wall, the one farther from the player, out of sight, with a way to the Eagle.
   // On floor 1 and where both sides are closed: the portal.
   Game.prototype._raidDoor = function () {
-    var self = this, m = this.map, at = this.map.getPortalWorldPos(), eagle = m.getEagleWorldPos(), p = this.player;
+    var m = this.map, at = m.getPortalWorldPos(), eagle = m.getEagleWorldPos(), p = this.player;
     var front = { side: 'front', x: at.x, y: at.y + TS * 2 };
     if (this.getPowerLevel() === 1) return front;
-    var roll = function (what) { return IS.RNG.at((self.runSeed || 'RAID') + '|' + m.floor + '|' + self.raidNo + '|' + what); };
-    var flow = m.buildFlowField(eagle.x, eagle.y, true), sides = p.x > eagle.x ? ['left', 'right'] : ['right', 'left'];
-    for (var i = 0; i < 2; i++) {
+    return this._doorAt(p.x > eagle.x ? ['left', 'right'] : ['right', 'left'], (this.runSeed || 'RAID') + '|' + m.floor + '|' + this.raidNo) || front;
+  };
+
+  // A place in one of the side walls, out of sight and far from the Eagle, with a way to him
+  Game.prototype._doorAt = function (sides, key) {
+    var m = this.map, eagle = m.getEagleWorldPos(), p = this.player, flow = m.buildFlowField(eagle.x, eagle.y, true);
+    for (var i = 0; i < sides.length; i++) {
       var c = sides[i] === 'left' ? 1 : m.cols - 2, step = sides[i] === 'left' ? 1 : -1, found = [];
       for (var r = 6; r < m.rows - 3; r++) {
         var x = c * TS + TS / 2, y = r * TS + TS / 2;
@@ -4968,27 +5125,35 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
       if (!found.length) continue;
       found.sort(function (a, b) { return a.way - b.way || a.r - b.r; });
-      return found[Math.floor(roll('door') * Math.ceil(found.length / 2))]; // one of the nearer half
+      return found[Math.floor(IS.RNG.at(key + '|door') * Math.ceil(found.length / 2))]; // one of the nearer half
     }
-    return front;
+    return null;
+  };
+
+  // The wall falls in
+  Game.prototype._breach = function (door) {
+    var last = this.breaches[this.breaches.length - 1];
+    if (door.side === 'front' || (last && last.x === door.x && last.y === door.y)) return;
+    for (var k = 0; k <= door.dig; k++) {
+      if (this.map.getTile(door.c + door.step * k, door.r) === T.BRICK) this.map.setTile(door.c + door.step * k, door.r, T.FLOOR);
+    }
+    this.breaches.push({ side: door.side, x: door.x, y: door.y });
+    this.spawnParticles(door.x, door.y, '#8a7a68', 26, 190);
+    IS.Sound.playExplosion(true);
+    this.eagleFlowTimer = 0;
+  };
+
+  Game.prototype._byDoor = function (door, i) {
+    return this._findFreeSpotNear(door.x + door.step * TS * Math.min(i, door.dig + 1), door.y, 26);
   };
 
   Game.prototype._startRaid = function (door) {
     var floor = this.map.floor, R = IS.EAGLE_RULES, rm = (this.activeRift && this.activeRift.mods) || {};
     var count = Math.min(3, 1 + Math.floor(floor / 2)) * (this._doubleRaid() ? 2 : 1) + IS.ENEMY_DENSITY.raidExtra;
     this.raid = { no: this.raidNo, took: 0, share: this.getPowerLevel() === 1 ? R.lesson : R.raid[IS.difficultyRules(this.runDifficulty).id] };
-    if (door.side !== 'front') {
-      for (var k = 0; k <= door.dig; k++) {
-        if (this.map.getTile(door.c + door.step * k, door.r) === T.BRICK) this.map.setTile(door.c + door.step * k, door.r, T.FLOOR);
-      }
-      this.breaches.push({ side: door.side, x: door.x, y: door.y });
-      this.spawnParticles(door.x, door.y, '#8a7a68', 26, 190);
-      IS.Sound.playExplosion(true);
-      this.eagleFlowTimer = 0;
-    }
+    this._breach(door);
     for (var i = 0; i < count; i++) {
-      var at = door.side === 'front' ? this._findFreeSpotNear(door.x + (i - 1) * 42, door.y, 24)
-        : this._findFreeSpotNear(door.x + door.step * TS * Math.min(i, door.dig + 1), door.y, 26);
+      var at = door.side === 'front' ? this._findFreeSpotNear(door.x + (i - 1) * 42, door.y, 24) : this._byDoor(door, i);
       var type = this._pickEnemyType(floor);
       if (type === 'mortar' || type === 'kamikaze') type = 'soldier';
       var en = new IS.EnemyTank(at.x, at.y, type, floor,
@@ -5032,30 +5197,18 @@ window.IronSanctuary = window.IronSanctuary || {};
     IS.Contracts.fact(this, 'fightAt', this.runElapsedSec);
 
     var pPos = this.map.getPortalWorldPos();
-    var finalFloor = IS.CAMPAIGN_FLOORS || 10;
-    // Floor 10 Grand Finale ALWAYS spawns the true Iron Lord boss (no biome cheesing!)
-    var bossId = (this.map.floor === finalFloor) ? 'iron_lord' : this.map.theme.bossId;
     var rmB = (this.activeRift && this.activeRift.mods) || {};
-    var bossX = pPos.x;
-    var bossY = pPos.y + TS * 2;
-    // In Escort mode the Eagle arrives right below the Portal — spawn Boss safely away (>=250px from Eagle)!
-    if (this.floorMode === 'escort') {
-      var epEsc = this.map.getEagleWorldPos();
-      var escortSp = this._findFreeSpotNear(pPos.x + TS * 7, pPos.y + TS * 6, 80);
-      if (U.dist(escortSp.x, escortSp.y, epEsc.x, epEsc.y) < 220) {
-        escortSp = this._findFreeSpotNear(pPos.x - TS * 7, pPos.y + TS * 6, 80);
-      }
-      bossX = escortSp.x;
-      bossY = escortSp.y;
+    var boss = this.enemies.find(function (e) { return e.waits; }); // the last titan is here since the start
+    if (boss) {
+      boss.waits = false;
+      this.spawnShockRing(boss.x, boss.y, 120, '#ff4d4d');
+    } else {
+      var place = this._bossPlace();
+      boss = this._makeBoss(place.x, place.y);
+      this.enemies.push(boss);
     }
-    var boss = new IS.EnemyTank(bossX, bossY, bossId, this.map.floor, 'boss', rmB, this.abyssMutations);
-    boss.uid = this.entitySeq++;
-
-    // Floor 11+ Abyss Chimera Boss: inherits a second boss's special attack kit!
-    if (this.map.theme.chimeraBossId) {
-      boss.chimeraBossId = this.map.theme.chimeraBossId;
-      boss.name = 'Химера: ' + boss.name;
-    }
+    // Where he goes while nobody draws him off
+    boss.duty = { siege: 'eagle', forges: 'forges' }[this.floorMode] || null;
 
     // Tactical Altars Risk/Reward: surviving altars buff the Boss AND grant +1 GUARANTEED UNIQUE each!
     this.bossBonusUniques = this.altars.length;
@@ -5077,11 +5230,10 @@ window.IronSanctuary = window.IronSanctuary || {};
       boss.hp = boss.maxHp;
     }
 
-    this.enemies.push(boss);
     this.activeBoss = boss;
 
-    // Escort vanguard (scales with floor!)
-    var escCount = Math.min(4, 2 + Math.floor((this.map.floor - 1) / 2));
+    // Escort vanguard (scales with floor!). The last wave is a guard already, and the titan hunts alone
+    var escCount = this.floorMode === 'siege' || this.floorMode === 'hunt' ? 0 : Math.min(4, 2 + Math.floor((this.map.floor - 1) / 2));
     for (var i = 0; i < escCount; i++) {
       var escSpot = this._findFreeSpotNear(pPos.x + (i - (escCount - 1) / 2) * 52, pPos.y + TS * 2.5, 22);
       var esc = new IS.EnemyTank(
@@ -5107,7 +5259,37 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._calloutCd = 14;
       this.ui.showCrewCallout(callCid, 'Босс здесь. Жду приказа [V]');
     }
-    this.ui.showBossArrival(boss, 'Босс идёт к Орлу' + uHint);
+    this.ui.showBossArrival(boss, (IS.TASKS[this.floorMode] || IS.TASKS.altars).boss + uHint);
+  };
+
+  Game.prototype._makeBoss = function (x, y) {
+    var rm = (this.activeRift && this.activeRift.mods) || {};
+    // Floor 10 Grand Finale ALWAYS spawns the true Iron Lord boss (no biome cheesing!)
+    var id = this.map.floor === (IS.CAMPAIGN_FLOORS || 10) ? 'iron_lord' : this.map.theme.bossId;
+    var boss = new IS.EnemyTank(x, y, id, this.map.floor, 'boss', rm, this.abyssMutations);
+    boss.uid = this.entitySeq++;
+    // Floor 11+ Abyss Chimera Boss: inherits a second boss's special attack kit!
+    if (this.map.theme.chimeraBossId) {
+      boss.chimeraBossId = this.map.theme.chimeraBossId;
+      boss.name = 'Химера: ' + boss.name;
+    }
+    return boss;
+  };
+
+  // The siege: with the last wave. The convoy: on the road before the portal. Otherwise at the portal
+  Game.prototype._bossPlace = function () {
+    var at = this.map.getPortalWorldPos(), eagle = this.map.getEagleWorldPos(), door = this.siegeDoor;
+    if (this.floorMode === 'siege' && door) {
+      if (door.side === 'front') return { x: door.x, y: door.y };
+      this._breach(door);
+      return this._byDoor(door, door.dig + 1);
+    }
+    if (this.floorMode === 'escort') {
+      if (U.dist(eagle.x, at.y + TS, eagle.x, eagle.y) >= 220) return { x: eagle.x, y: at.y + TS };
+      var spot = this._findFreeSpotNear(at.x + TS * 7, at.y + TS * 6, 80);
+      return U.dist(spot.x, spot.y, eagle.x, eagle.y) >= 220 ? spot : this._findFreeSpotNear(at.x - TS * 7, at.y + TS * 6, 80);
+    }
+    return { x: at.x, y: at.y + TS * 2 };
   };
 
   // ==================== ENEMIES & BOSS AI ====================
@@ -5120,6 +5302,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (i < 0) break;
       var e = this.enemies[i];
       if (!e || e.hp <= 0) continue;
+      if (e.waits) continue; // sleeps until his turn or a hit
 
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.recoil > 0) e.recoil = Math.max(0, e.recoil - dt * 22);
@@ -5238,12 +5421,16 @@ window.IronSanctuary = window.IronSanctuary || {};
       var targetX, targetY, targetIsEagle = false;
       // Others with Eagle duty prefer the player when the player is nearer
       // Raiders go for the Eagle wherever the player is; coming close or shooting them draws them off
-      if (e.raider) {
+      if (e.raider || e.duty) {
         if (dPlayer <= 220 || ((e.hitFlash > 0 || e.shieldHit) && dPlayer < 520)) e.provokedTimer = 3;
         else if (e.provokedTimer > 0) e.provokedTimer -= dt;
         e.shieldHit = false;
       }
-      if (e.raider ? !(e.provokedTimer > 0) : (e.targetEagle && dPlayer > 220 && e.hitFlash <= 0 && dEagle < dPlayer * 1.05)) {
+      var forge = e.duty === 'forges' && !(e.provokedTimer > 0) ? this._forgeFor(e) : null;
+      if (forge) {
+        targetX = forge.x;
+        targetY = forge.y;
+      } else if (e.raider || e.duty === 'eagle' ? !(e.provokedTimer > 0) : (e.targetEagle && dPlayer > 220 && e.hitFlash <= 0 && dEagle < dPlayer * 1.05)) {
         targetX = eaglePos.x;
         targetY = eaglePos.y;
         targetIsEagle = true;
@@ -5325,7 +5512,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         if (Math.random() < 0.45) e.strafeDir = -e.strafeDir;
       }
 
-      var flow = targetIsEagle ? this.eagleFlow : this.playerFlow;
+      var flow = targetIsEagle ? this.eagleFlow : (forge ? this._forgeWay : this.playerFlow);
       var flowAng = this.map.getFlowAngle(flow, e.x, e.y);
       // Only drive directly toward target if the corridor is wide enough for THIS tank's full radius!
       var clearDirect = hasLOS && this._hasClearTankPath(e.x, e.y, targetX, targetY, e.radius * 0.9);
@@ -6140,7 +6327,12 @@ window.IronSanctuary = window.IronSanctuary || {};
         var dy = b.y - a.y;
         var d = Math.sqrt(dx * dx + dy * dy);
         var minD = (a.radius + b.radius) * 0.92;
-        if (d > 0.01 && d < minD) {
+        if (d <= 0.01) { // one exactly on the other: any way out will do
+          dx = Math.cos(i * 2.4);
+          dy = Math.sin(i * 2.4);
+          d = 1;
+        }
+        if (d < minD) {
           var push = (minD - d) * Math.min(1, dt * 9);
           var nx = dx / d;
           var ny = dy / d;
@@ -6201,6 +6393,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype._strikeEnemy = function (pr, en) {
     var p = this.player;
     pr.hitIds[en.uid] = true;
+    if (en.waits) this._startBossSiege(); // a shell of the player wakes the boss from any distance
     var hitDmg = en.tier === 'boss' ? pr.damage * (p.stats.bossAltarDmgMult || 1) : pr.damage;
     var hitFromAng = pr.lob ? undefined : Math.atan2(pr.y - en.y, pr.x - en.x); // a pot falls from above, over a shield
     if (p.hasTrophy('sting') && !en.stung && en.hp >= en.maxHp) hitDmg *= 2;
@@ -6994,10 +7187,16 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.dropLoot(al.x + 14, al.y + 8, 'item', item);
     }
 
+    // What it did ends in the same moment
+    if (al.role === 'wrath') {
+      this.raidWarning = null;
+      this._endRaid();
+    }
     if (this.altars.length === 0 && !this.siegeTriggered) {
       this._startBossSiege();
     } else {
-      this.ui.showBanner('Алтарь разрушен', '');
+      var fell = (IS.ALTAR_ROLES[al.role] || {}).fell;
+      this.ui.showBanner('Алтарь разрушен' + (fell ? '. ' + fell : ''), '');
     }
   };
 
@@ -7062,7 +7261,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     // Floor Mode: Hunt Target progress
     if (en.isHuntTarget) {
       this.huntTargetsKilled++;
-      this.ui.showBanner('🎯 Титан уничтожен', 'unique');
+      var titanGold = IS.TASKS.hunt.gold * this.getPowerLevel();
+      p.gold += titanGold;
+      this.ui.showBanner('🎯 Титан уничтожен, +' + titanGold + '●', 'unique');
     }
 
     // Special Events: Golden Convoy & Rival rewards!

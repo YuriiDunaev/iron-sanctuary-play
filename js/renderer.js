@@ -989,12 +989,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.save();
       ctx.translate(m.x, m.y);
       IS.Sprites.draw(ctx, 'mine', { glow: m.fromPlayer ? '#ff9d2e' : '#ff3636' });
-      ctx.translate(-m.x, -m.y);
-      ctx.strokeStyle = 'rgba(255,80,40,' + (0.55 + 0.2 * Math.sin(now * 4)) + ')';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, 12 + Math.sin(now * 4) * 1.5, 0, Math.PI * 2);
-      ctx.stroke();
+      this._drawSoft(ctx, 'glow', m.fromPlayer ? '#ff9d2e' : '#ff3a24', 21, 0.4 + 0.25 * Math.sin(now * 4));
       ctx.restore();
     }
 
@@ -1158,30 +1153,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       var ms = game.mortars[i];
       var prog = 1 - ms.delay / ms.maxDelay;
       ctx.save();
-      var mc = ms.fromPlayer ? '#ffc346' : '#ff4137';
       ctx.translate(ms.x, ms.y);
-      // Exactly the dangerous circle: the bright line of the ring lies on its edge
-      ctx.fillStyle = ms.fromPlayer ? 'rgba(255, 150, 30, 0.12)' : 'rgba(255, 35, 35, 0.16)';
-      ctx.beginPath();
-      ctx.arc(0, 0, ms.radius, 0, Math.PI * 2);
-      ctx.fill();
-      this._drawSoft(ctx, 'ring', mc, ms.radius / 0.93, 1);
-      // The light fills the circle: full means impact
-      this._drawSoft(ctx, 'bubble', mc, Math.max(4, ms.radius * prog), 0.75);
-      // Four wedges close in on the middle
-      ctx.fillStyle = mc;
-      ctx.globalAlpha = 0.9;
-      for (var wd = 0; wd < 4; wd++) {
-        ctx.save();
-        ctx.rotate(wd * Math.PI / 2 + Math.PI / 4 + prog * 0.8);
-        ctx.translate(ms.radius * (1 - 0.35 * prog), 0);
-        ctx.beginPath();
-        ctx.moveTo(-9, 0); ctx.lineTo(1, -4.5); ctx.lineTo(-1.5, 0); ctx.lineTo(1, 4.5);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-      ctx.globalAlpha = 1;
+      this._drawDisc(ctx, 0, 0, 0, ms.radius, prog, true, ms.fromPlayer ? '255, 176, 50' : null);
       // Shadow of the falling shell
       ctx.fillStyle = 'rgba(0, 0, 0, ' + (0.15 + 0.4 * prog) + ')';
       ctx.beginPath();
@@ -2952,6 +2925,31 @@ window.IronSanctuary = window.IronSanctuary || {};
     return cv;
   };
 
+  // A round place that will be hit, as light on the floor: strong at its edge, gone behind it. r0: a safe middle. k: the
+  // inner light runs out to the edge and comes there with the blow, from: where it starts. A small place only grows
+  // brighter: a light that runs in it looks like one more ring. rgb: another colour
+  Renderer.prototype._drawDisc = function (ctx, x, y, r0, r, k, still, rgb, from) {
+    from = Math.max(r0, from || 0);
+    k = Math.max(0, Math.min(1, k));
+    rgb = 'rgba(' + (rgb || '255, 45, 35') + ', ';
+    var rim = still ? 0.4 : 0.26, light = still ? 0.28 : 0.2;
+    (r - r0 < 90 ? [[r, 0.12 + 0.2 * k, rim + light * k, 0.9]] : [[r, 0.06, rim, 0.93], [from + (r - from) * k, 0, light, 0.6 + 0.32 * k * k]]).forEach(function (part) {
+      var far = part[0], in0 = r0 / far, at = function (q) { return in0 + (1 - in0) * q; };
+      if (far - r0 < 1) return;
+      var g = ctx.createRadialGradient(x, y, 0, x, y, far);
+      g.addColorStop(in0, rgb + (r0 ? 0 : part[1]) + ')');
+      if (r0) g.addColorStop(at(0.1), rgb + part[2] * 0.7 + ')'); // the edge of the safe middle
+      g.addColorStop(at(part[3] * 0.6), rgb + (part[1] + part[2]) / 2.6 + ')');
+      g.addColorStop(at(part[3]), rgb + part[2] + ')');
+      g.addColorStop(1, rgb + '0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, far, 0, Math.PI * 2);
+      if (r0) ctx.arc(x, y, r0, 0, Math.PI * 2, true);
+      ctx.fill();
+    });
+  };
+
   // The warning of an attack (IS.STRIKES): the line of a sniper, the lane of a scout, the circle of a heavy
   Renderer.prototype._drawStrike = function (ctx, game, e) {
     var rule = IS.STRIKES[e.typeId], i;
@@ -2968,19 +2966,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var len = rule.speed * rule.act, sa = e.strikeAngle;
       this._drawLane(ctx, { x: e.x, y: e.y, x2: e.x + Math.cos(sa) * len, y2: e.y + Math.sin(sa) * len, a: sa }, e.radius + 5, k, k > 0.4, 1, e.radius);
     } else if (e.strikeOn === 'warn' && e.typeId === 'heavy') {
-      ctx.translate(e.x, e.y);
-      // Light on the floor, strong at the far edge; the inner light runs out to it and comes with the blow
-      [[rule.radius, 0.05, 0.38, 0.93], [e.radius + (rule.radius - e.radius) * k, 0, 0.26, 0.6 + 0.32 * k * k]].forEach(function (part) {
-        var g = ctx.createRadialGradient(0, 0, 0, 0, 0, part[0]);
-        g.addColorStop(0, 'rgba(255, 45, 35, ' + part[1] + ')');
-        g.addColorStop(part[3] * 0.6, 'rgba(255, 45, 35, ' + (part[1] + part[2]) / 2.6 + ')');
-        g.addColorStop(part[3], 'rgba(255, 45, 35, ' + part[2] + ')');
-        g.addColorStop(1, 'rgba(255, 45, 35, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(0, 0, part[0], 0, Math.PI * 2);
-        ctx.fill();
-      });
+      this._drawDisc(ctx, e.x, e.y, 0, rule.radius, k, true, null, e.radius);
     } else if (e.typeId === 'flamer') {
       var lane = game._strip(e, rule);
       if (e.strikeOn === 'warn') this._drawLane(ctx, lane, rule.width, k, true, 1, e.radius);
@@ -3037,26 +3023,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         ctx.fill();
       }
     } else if (e.trick === 'ring') {
-      ctx.translate(e.ringX, e.ringY);
-      ctx.fillStyle = 'rgba(255, 35, 35, ' + (0.07 + 0.13 * k) + ')';
-      ctx.beginPath();
-      ctx.arc(0, 0, rule.outer, 0, Math.PI * 2);
-      ctx.arc(0, 0, rule.inner, 0, Math.PI * 2, true);
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(255, 75, 65, 0.9)';
-      ctx.beginPath();
-      ctx.arc(0, 0, rule.outer, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0, 0, rule.inner, 0, Math.PI * 2);
-      ctx.stroke();
-      // The bright band runs from the safe middle to the edge: there means impact
-      ctx.lineWidth = 7;
-      ctx.strokeStyle = 'rgba(255, 150, 90, 0.55)';
-      ctx.beginPath();
-      ctx.arc(0, 0, rule.inner + (rule.outer - rule.inner) * k, 0, Math.PI * 2);
-      ctx.stroke();
+      this._drawDisc(ctx, e.ringX, e.ringY, rule.inner, rule.outer, k, true);
     } else {
       var dx = p.x - e.x, dy = p.y - e.y, len = Math.sqrt(dx * dx + dy * dy) || 1;
       if (warn) {

@@ -3515,9 +3515,10 @@ window.IronSanctuary = window.IronSanctuary || {};
   // It waits in the barrel until somebody is on the line, so it is never shot into nothing.
   Game.prototype._fireCharged = function () {
     var p = this.player, over = p.card('ice_wall', 'reach'), a = p.turretAngle, cos = Math.cos(a), sin = Math.sin(a), reach = 0;
-    var x = p.x + cos * 20, y = p.y + sin * 20, mult = ((this.activeRift && this.activeRift.mods) || {}).playerDmgMult || 1;
+    var out = over ? 20 : this._barrelOut(a), x = p.x + cos * out, y = p.y + sin * out, mult = ((this.activeRift && this.activeRift.mods) || {}).playerDmgMult || 1;
     if (over) reach = over; // through walls, but not at those who are off the screen
-    else while (reach < 1000 && !this.map.isSolidForBullet(Math.floor((x + cos * reach) / TS), Math.floor((y + sin * reach) / TS))) reach += 12;
+    else while (reach < 1000 && !this.map.isSolidForBullet(Math.floor((x + cos * reach) / TS), Math.floor((y + sin * reach) / TS)) &&
+      !this._wallStops(x + cos * reach, y + sin * reach, x + cos * (reach + 12), y + sin * (reach + 12))) reach += 12; // nor through the wall of a shield bearer
     var last = 0, lastUid = null;
     var onLine = this.enemies.concat(this.altars).filter(function (e) {
       var along = (e.x - x) * cos + (e.y - y) * sin;

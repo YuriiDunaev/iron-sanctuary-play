@@ -433,7 +433,7 @@
     after: function (r, ctx, e, m, rule, t, now) {
       m.marks.forEach(function (s) {
         if (rule.look === 'fire') return r._drawJet(ctx, s, rule.width, now, e.radius * 0.8, 1, t);
-        r._drawBeam(ctx, s.x, s.y, s.x2, s.y2, IS.SIGNS.danger, rule.width * 0.9 * (1 - t), 0.55 * (1 - t));
+        r._drawBeam(ctx, s.x, s.y, s.x2, s.y2, IS.SIGNS.danger, rule.width * 0.9 * (1 - t), 0.55 * (1 - t), true);
         r._drawBolt(ctx, s.x, s.y, s.x2, s.y2, '#c9a6ff', 5 * (1 - t), 1 - t);
       });
     },
@@ -445,7 +445,7 @@
           r._drawTurnArrow(ctx, e, s.a, m.turn, v.k);
         } else if (rule.look === 'fire') r._drawJet(ctx, s, rule.width, v.now, e.radius * 0.8, Math.min(1, (rule.act - m.t) / 0.12));
         else {
-          r._drawBeam(ctx, s.x, s.y, s.x2, s.y2, IS.SIGNS.danger, rule.width * 0.9, 0.55);
+          r._drawBeam(ctx, s.x, s.y, s.x2, s.y2, IS.SIGNS.danger, rule.width * 0.9, 0.55, true);
           r._drawBolt(ctx, s.x, s.y, s.x2, s.y2, '#c9a6ff', 5, 1);
         }
       });
@@ -586,7 +586,7 @@
     draw: function (r, ctx, e, m, rule, v) {
       if (v.warn) r._drawSector(ctx, { x: e.x, y: e.y, a: m.angle }, rule.far, m.half, v.k, v.still ? 1 : 0.7);
       m.spots.forEach(function (s, i) {
-        if (v.warn) r._drawBeam(ctx, s.x, s.y, s.x2, s.y2, IS.SIGNS.danger, 3 + 3 * v.k, 0.35 + 0.4 * v.k);
+        if (v.warn) r._drawBeam(ctx, s.x, s.y, s.x2, s.y2, IS.SIGNS.danger, 3 + 3 * v.k, 0.35 + 0.4 * v.k, true);
         else r._drawBeam(ctx, s.x, s.y, s.x2, s.y2, IS.SIGNS.danger, rule.width * (1.25 + 0.15 * Math.sin(v.now * 40 + i)), 1, true);
         ctx.save();
         ctx.translate(s.x, s.y);
@@ -649,17 +649,8 @@
     },
     draw: function (r, ctx, e, m, rule, v) {
       var c = m.ring, k = v.warn ? 0 : 1 - Math.max(0, m.t / rule.act);
-      ctx.save();
-      ctx.fillStyle = 'rgba(255, 45, 35, ' + (v.warn ? 0.1 : 0.16) + ')';
-      ctx.beginPath();
-      ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255, 60, 50, 0.28)';
-      ctx.beginPath();
-      ctx.arc(c.x, c.y, c.r * k, 0, Math.PI * 2);
-      ctx.fill();
-      edge(ctx, v.warn ? 1.6 : 4, function () { ctx.arc(c.x, c.y, c.r, c.a + rule.gap, c.a - rule.gap + Math.PI * 2); });
-      ctx.restore();
+      r._drawDisc(ctx, c.x, c.y, 0, c.r, k, !v.warn);
+      softEdge(ctx, v.warn ? 1.6 : 3.4, function () { ctx.arc(c.x, c.y, c.r, c.a + rule.gap, c.a - rule.gap + Math.PI * 2); });
       m.spots.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (s) {
         var left = s.down ? 0 : (s.at - m.past) / 0.4;
         if (left > 1) return;
@@ -964,6 +955,22 @@
     });
   }
 
+  // The same as light: no hard line, the red dies out to both sides
+  function softEdge(ctx, wide, path) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = IS.SIGNS.danger;
+    var alpha = ctx.globalAlpha;
+    [[6, 0.1], [4.2, 0.14], [2.6, 0.22], [1.2, 0.4]].forEach(function (line) {
+      ctx.globalAlpha = alpha * line[1];
+      ctx.lineWidth = wide * line[0];
+      ctx.beginPath();
+      path();
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
   Renderer.prototype._drawAt = function (ctx, name, x, y, turn, fit, glow) {
     ctx.save();
     ctx.translate(x, y);
@@ -1018,8 +1025,8 @@
       var arcs = IS.openArcs(s, game.spills);
       if (!arcs.length) return;
       ctx.save();
-      ctx.globalAlpha = Math.min(1, s.life * 1.5) * 0.85;
-      edge(ctx, 1.6, function () {
+      ctx.globalAlpha = Math.min(1, s.life * 1.5) * 0.7;
+      softEdge(ctx, 1.1, function () {
         arcs.forEach(function (a) {
           ctx.moveTo(s.x + Math.cos(a[0]) * s.radius, s.y + Math.sin(a[0]) * s.radius);
           ctx.arc(s.x, s.y, s.radius, a[0], a[1]);
@@ -1030,8 +1037,8 @@
     Object.keys(strips).forEach(function (id) {
       var from = strips[id][0], to = strips[id][strips[id].length - 1], a = Math.atan2(to.y - from.y, to.x - from.x);
       ctx.save();
-      ctx.globalAlpha = Math.min(1, from.life * 1.5) * 0.85;
-      edge(ctx, 1.6, function () {
+      ctx.globalAlpha = Math.min(1, from.life * 1.5) * 0.7;
+      softEdge(ctx, 1.1, function () {
         ctx.arc(from.x, from.y, from.radius, a + Math.PI / 2, a - Math.PI / 2);
         ctx.arc(to.x, to.y, to.radius, a - Math.PI / 2, a + Math.PI / 2);
         ctx.closePath();
@@ -1042,17 +1049,7 @@
 
   // A place that will be hit: a circle or a ring
   Renderer.prototype._drawPlace = function (ctx, s, k, still) {
-    ctx.fillStyle = 'rgba(255, 35, 35, ' + (still ? 0.22 : 0.12) + ')';
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-    if (s.r0) ctx.arc(s.x, s.y, s.r0, 0, Math.PI * 2, true);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 60, 50, 0.26)';
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, s.r0 + (s.r - s.r0) * k, 0, Math.PI * 2);
-    if (s.r0) ctx.arc(s.x, s.y, s.r0, 0, Math.PI * 2, true);
-    ctx.fill();
-    edge(ctx, still ? 3 : 1.6, function () { ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); });
+    this._drawDisc(ctx, s.x, s.y, s.r0 || 0, s.r, k, still);
   };
 
   Renderer.prototype._drawSpikes = function (ctx, s, t) {
@@ -1216,22 +1213,25 @@
     ctx.save();
     if (radius < 40) {
       ctx.globalAlpha = k;
-      ctx.fillStyle = 'rgba(255, 35, 35, ' + 0.14 * k + ')';
+      var g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, rule.far);
+      g.addColorStop(0, 'rgba(255, 45, 35, 0.05)');
+      g.addColorStop(0.9, 'rgba(255, 45, 35, 0.22)');
+      g.addColorStop(1, 'rgba(255, 45, 35, 0)');
+      ctx.fillStyle = g;
       ctx.beginPath();
       ctx.moveTo(s.x, s.y);
       ctx.arc(s.x, s.y, rule.far, from, to);
       ctx.closePath();
       ctx.fill();
-      edge(ctx, 2.4, function () {
-        [from, to].forEach(function (a) {
-          ctx.moveTo(s.x + Math.cos(a) * e.radius * 1.6, s.y + Math.sin(a) * e.radius * 1.6);
-          ctx.lineTo(s.x + Math.cos(a) * rule.far, s.y + Math.sin(a) * rule.far);
-        });
-      });
+      [from, to].forEach(function (a) { // the sides of the gap
+        var x = Math.cos(a), y = Math.sin(a), near = e.radius * 1.6;
+        this._drawBeam(ctx, s.x + x * near, s.y + y * near, s.x + x * rule.far, s.y + y * rule.far, IS.SIGNS.danger, 3, 0.8 * k, true);
+      }, this);
     }
     if (radius) {
       ctx.globalAlpha = Math.min(1, (rule.far - radius) / 60 + 0.25);
-      [[17, 'rgba(255, 60, 60, 0.28)'], [8, IS.SIGNS.danger], [3, '#ffe2b8']].forEach(function (line) {
+      ctx.lineCap = 'round';
+      [[26, 'rgba(255, 60, 50, 0.1)'], [18, 'rgba(255, 60, 50, 0.16)'], [11, 'rgba(255, 60, 50, 0.4)'], [6, 'rgba(255, 80, 60, 0.75)'], [2.4, 'rgba(255, 226, 184, 0.9)']].forEach(function (line) {
         ctx.lineWidth = line[0];
         ctx.strokeStyle = line[1];
         ctx.beginPath();

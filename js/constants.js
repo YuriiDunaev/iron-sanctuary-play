@@ -1564,7 +1564,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: 'Цитадель',
       maxLevel: 4,
       gloryCost: [45, 95, 165, 260],
-      desc: 'Укрепляет Орла и стены'
+      desc: 'Орёл и стены крепче'
     },
     {
       id: 'towers',
@@ -1587,7 +1587,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: 'Кузница',
       maxLevel: 4,
       gloryCost: [45, 95, 165, 260],
-      desc: 'Снижает цены в кузнице',
+      desc: 'Дешевле в кузнице',
       more: 'И редкие вещи там попадаются чаще'
     },
     {
@@ -1595,7 +1595,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: 'Сейф',
       maxLevel: 4,
       gloryCost: [40, 80, 140, 220],
-      desc: 'Добавляет место в сейфе',
+      desc: 'Ещё место в сейфе',
       more: 'И даёт немного золота в начале этажа'
     }
   ];

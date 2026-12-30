@@ -36,6 +36,11 @@ button, input, select { font-family: inherit; }
   user-select: none;
 }
 
+/* A hundredth of the height that is really seen. On an iPhone vh counts the part under the bars of Safari too,
+   so every height is taken from here (verify_balance.js looks after it) */
+:root { --vh: 1vh; }
+@supports (height: 1dvh) { :root { --vh: 1dvh; } }
+
 html, body {
   margin: 0;
   padding: 0;
@@ -50,7 +55,7 @@ html, body {
 #game-root {
   position: relative;
   width: 100vw;
-  height: 100vh;
+  height: calc(100 * var(--vh));
   overflow: hidden;
 }
 
@@ -778,7 +783,7 @@ body:has(#goal-card:not(.hidden)) #banner-container { top: 262px; }
   box-shadow: 0 0 0 2px #090606, 0 16px 50px rgba(0, 0, 0, 0.95);
   color: var(--text-main);
   max-width: 94vw;
-  max-height: 90vh;
+  max-height: calc(90 * var(--vh));
   display: flex;
   flex-direction: column;
 }
@@ -1376,9 +1381,9 @@ body.window-open .crew-recruit-banner {
 /* ==================== LOADING ==================== */
 #loader { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #070506; }
 #loader.hidden { display: flex !important; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.25s, visibility 0s 0.25s; }
-.loader-crest { width: min(42vh, 300px); aspect-ratio: 1; margin-bottom: -2vh; }
+.loader-crest { width: min(calc(42 * var(--vh)), 300px); aspect-ratio: 1; margin-bottom: calc(-2 * var(--vh)); }
 .loader-name { width: min(70vw, 420px); aspect-ratio: 1280 / 221; }
-.loader-bar { width: min(56vw, 320px); height: 4px; margin-top: 4vh; overflow: hidden; background: #2b2119; }
+.loader-bar { width: min(56vw, 320px); height: 4px; margin-top: calc(4 * var(--vh)); overflow: hidden; background: #2b2119; }
 .loader-bar i { display: block; height: 100%; background: var(--gold); transform: scaleX(0.03); transform-origin: 0 50%; transition: transform 0.2s; }
 
 #title-screen { background: #070506; }
@@ -1393,7 +1398,7 @@ body.window-open .crew-recruit-banner {
   position: absolute;
   left: 50%;
   top: 41%; /* higher, so that the row of buttons does not cover the tank */
-  width: max(100vw, 177.78vh); /* covers the screen and keeps the shape of the picture: the fires stay in place */
+  width: max(100vw, calc(177.78 * var(--vh))); /* covers the screen and keeps the shape of the picture: the fires stay in place */
   aspect-ratio: 16 / 9;
   transform: translate(-50%, -50%);
   background: url('assets/icons/menu_scene.jpg') center / 100% 100%;
@@ -1469,9 +1474,9 @@ body.window-open .crew-recruit-banner {
 @keyframes scene-spark {
   0% { transform: translate3d(0, 0, 0); opacity: 0; }
   8% { opacity: 0.9; }
-  50% { transform: translate3d(26px, -48vh, 0); }
+  50% { transform: translate3d(26px, calc(-48 * var(--vh)), 0); }
   85% { opacity: 0.5; }
-  100% { transform: translate3d(-14px, -96vh, 0); opacity: 0; }
+  100% { transform: translate3d(-14px, calc(-96 * var(--vh)), 0); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .scene-light, .menu-scene i { animation: none; }
@@ -1511,11 +1516,11 @@ body:has(#title-screen:not(.hidden)) #event-log { display: none; }
   flex-direction: column;
   align-items: center;
   justify-content: flex-end; /* under the window of the picture, in the dark between the tank and the boss */
-  padding-bottom: 2.4vh;
+  padding-bottom: calc(2.4 * var(--vh));
   pointer-events: none;
 }
-.logo-eagle-bg { width: min(430px, 40vh, 100%); height: min(430px, 40vh); margin-bottom: -2.5vh; object-fit: contain; filter: drop-shadow(0 6px 22px rgba(0, 0, 0, 0.8)); }
-.game-logo-img { width: min(760px, 74vh, 38vw); height: auto; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.92)); }
+.logo-eagle-bg { width: min(430px, calc(40 * var(--vh)), 100%); height: min(430px, calc(40 * var(--vh))); margin-bottom: calc(-2.5 * var(--vh)); object-fit: contain; filter: drop-shadow(0 6px 22px rgba(0, 0, 0, 0.8)); }
+.game-logo-img { width: min(760px, calc(74 * var(--vh)), 38vw); height: auto; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.92)); }
 .menu-goal { margin-bottom: 16px; font-family: var(--head-font); font-size: 22px; color: #f2e7d0; text-shadow: 0 2px 6px #000; text-wrap: balance; }
 
 .menu-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
@@ -1578,13 +1583,13 @@ body:has(#title-screen:not(.hidden)) #event-log { display: none; }
 
 /* The end of a run: the painted scene is open, everything to read and press is under it. The scene moves up
    on a low window, so that the panels do not cover the Eagle and the wreck */
-.end-screen { --scene: url('assets/icons/scene_defeat.jpg'); --x: 16%; --y: min(0px, calc(62vh - 44.4vw)); background: #0c0808; }
-.end-screen.won { --scene: url('assets/icons/scene_victory.jpg'); --x: 69%; --y: max(-5vw, min(0px, calc(62vh - 44.4vw))); }
+.end-screen { --scene: url('assets/icons/scene_defeat.jpg'); --x: 16%; --y: min(0px, calc((62 * var(--vh)) - 44.4vw)); background: #0c0808; }
+.end-screen.won { --scene: url('assets/icons/scene_victory.jpg'); --x: 69%; --y: max(-5vw, min(0px, calc((62 * var(--vh)) - 44.4vw))); }
 .end-screen::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--shade, linear-gradient(180deg, rgba(9, 6, 7, 0.72), transparent 24%), linear-gradient(0deg, #0c0808 14%, transparent 56%)), var(--scene) var(--x) var(--y) / max(100vw, 107vh) auto no-repeat;
+  background: var(--shade, linear-gradient(180deg, rgba(9, 6, 7, 0.72), transparent 24%), linear-gradient(0deg, #0c0808 14%, transparent 56%)), var(--scene) var(--x) var(--y) / max(100vw, calc(107 * var(--vh))) auto no-repeat;
 }
 .end-screen .menu-full { position: relative; width: 100%; gap: var(--gap); }
 .end-head { text-shadow: 0 2px 16px #000, 0 1px 6px #000; }
@@ -1622,7 +1627,7 @@ body:has(#title-screen:not(.hidden)) #event-log { display: none; }
 #title-screen:not(.hidden) ~ #settings-screen { background: linear-gradient(0deg, #0c0808 9%, transparent 34%), rgba(7, 4, 5, 0.78); }
 body:has(#settings-screen:not(.hidden)) :is(#pause-modal, .menu-step, .menu-corner) { visibility: hidden; }
 #settings-screen .menu-full { width: 100%; gap: var(--gap); }
-.set-grid { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 14px var(--gap); height: calc(2 * clamp(84px, 15vh, 170px) + 14px); }
+.set-grid { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 14px var(--gap); height: calc(2 * clamp(84px, calc(15 * var(--vh)), 170px) + 14px); }
 .set-row {
   display: flex;
   align-items: center;
@@ -1810,7 +1815,7 @@ button.home-cell { cursor: pointer; }
 /* Contracts: the rewards as pictures, under them the chosen contract */
 #menu-contracts, #menu-bestiary { gap: var(--gap); }
 .deal-count { font-family: var(--head-font); font-size: 28px; font-weight: 500; color: var(--gold); }
-.deal-grid { flex: none; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); grid-auto-rows: clamp(84px, 15vh, 170px); gap: 14px; }
+.deal-grid { flex: none; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); grid-auto-rows: clamp(84px, calc(15 * var(--vh)), 170px); gap: 14px; }
 .deal-btn {
   position: relative;
   display: flex;
@@ -1880,12 +1885,13 @@ button.home-cell { cursor: pointer; }
 .foe-tab:hover { border-color: #c79a4e; }
 .foe-tab:focus-visible { outline: 2px solid #ffd85e; outline-offset: -6px; }
 .foe-tab.selected { color: #ffe299; background: linear-gradient(180deg, #5a3d1b, #2b1c10); border-color: var(--gold); }
-.foe-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); height: calc(2 * clamp(84px, 15vh, 170px) + 14px); }
+.foe-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); height: calc(2 * clamp(84px, calc(15 * var(--vh)), 170px) + 14px); }
 .foe-grid.bosses { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .foe-btn { min-height: 0; border-color: #7d6039; }
 .foe-btn:disabled { background: #1d1511; border-color: #33281d; cursor: default; }
 .foe-btn:disabled canvas { filter: brightness(0); opacity: 0.6; }
 #foe-card { border-color: #7d6039; }
+#foe-card:not(:has(.deal-pic)) { flex: none; padding: 20px; } /* nobody is met yet: no empty panel */
 #foe-card .deal-text > span { font-size: 21px; color: #e6d6b6; }
 
 /* The third step: four cards on the same columns, the ladder of Ascension under them */
@@ -1919,7 +1925,7 @@ button.home-cell { cursor: pointer; }
 .diff-btn.locked .diff-art { filter: brightness(0.4) saturate(0.4); }
 .diff-btn.locked b { color: #b7a88d; }
 /* The words of all four cards take the same height, so the names stand on one line. The picture takes the rest */
-.diff-art { flex: 0 1 clamp(210px, 32vh, 340px); min-height: 0; max-width: 100%; aspect-ratio: 1; }
+.diff-art { flex: 0 1 clamp(210px, calc(32 * var(--vh)), 340px); min-height: 0; max-width: 100%; aspect-ratio: 1; }
 .diff-art canvas, .diff-art img { display: block; width: 100%; height: 100%; object-fit: contain; border: 0; border-radius: 4px; }
 .diff-art img { -webkit-mask-image: radial-gradient(circle closest-side, #000 72%, transparent 99%); mask-image: radial-gradient(circle closest-side, #000 72%, transparent 99%); }
 .diff-text { flex: none; min-height: 7em; display: flex; flex-direction: column; gap: 6px; font-size: 17px; line-height: 1.35; color: #cbbca4; }
@@ -2029,7 +2035,7 @@ button.home-cell { cursor: pointer; }
   .set-hands span { gap: 1px; font-size: 15px; }
   .set-hands b { font-size: 18px; }
   .deal-count { font-size: 20px; }
-  .deal-grid { grid-auto-rows: 15vh; gap: 8px; }
+  .deal-grid { grid-auto-rows: calc(15 * var(--vh)); gap: 8px; }
   .deal-btn { padding: 3px; }
   .deal-btn .deal-bar { height: 5px; bottom: 3px; }
   .deal-card { gap: 16px; padding: 8px 16px; }
@@ -2039,7 +2045,7 @@ button.home-cell { cursor: pointer; }
   .deal-progress { max-width: 360px; }
   .foe-tabs { grid-auto-columns: minmax(100px, 1fr); }
   .foe-tab { height: 44px; font-size: 17px; }
-  .foe-grid { grid-auto-rows: minmax(0, 1fr); height: calc(26vh + 8px); }
+  .foe-grid { grid-auto-rows: minmax(0, 1fr); height: calc((26 * var(--vh)) + 8px); }
   #foe-card .deal-text > span { font-size: 16px; line-height: 1.2; }
   #menu-tank { gap: 12px; }
   .tank-stage { grid-column: 1; }
@@ -2125,7 +2131,7 @@ button.home-cell { cursor: pointer; }
   .home-item { flex: 1; min-height: 0; width: 100%; height: auto; }
   .home-cell-text em { font-size: 14px; text-align: center; }
   #menu-home, #menu-contracts, #menu-bestiary, #settings-screen .menu-full { gap: 12px; }
-  .set-grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 48px; gap: 8px; height: auto; }
+  .set-grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: clamp(48px, calc(7.2 * var(--vh)), 60px); gap: 8px; height: auto; }
   .end-screen, .end-screen.won { --y: 40px; --shade: linear-gradient(180deg, #0c0808 40px, transparent 24%), linear-gradient(0deg, #0c0808 36%, transparent 60%); }
   .end-next.asks .deal-pic { display: none; }
   .end-screen .menu-full { gap: 12px; }
@@ -2156,12 +2162,15 @@ button.home-cell { cursor: pointer; }
   .set-row i { width: 56px; height: 30px; }
   .set-row i::before { width: 20px; height: 20px; }
   .set-row[aria-checked="true"] i::before { transform: translateX(26px); }
-  .set-drive { padding: 12px; }
+  .set-drive { padding: 12px 14px; }
+  body.touch .set-drive { flex: none; }
   .set-keys { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 14px; }
   .set-keys div { gap: 4px; }
   .set-keys kbd { min-width: 26px; padding: 2px 5px; font-size: 14px; }
-  body.touch .set-drive .set-hands { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 24px; padding: 0 20px; }
-  .set-hands div { gap: 20px; }
+  body.touch .set-drive .set-hands { grid-template-columns: minmax(0, 1fr); gap: 10px; height: auto; }
+  .set-hands svg { width: 40px; height: 40px; }
+  .set-hands span { gap: 0; font-size: 15px; }
+  .set-hands b { font-size: 17px; }
   #menu-home .menu-actions .menu-big, #menu-contracts .menu-actions .menu-big, #menu-bestiary .menu-actions .menu-big, #settings-screen .menu-actions .menu-big, .end-screen .menu-actions .menu-big { height: 64px; }
   .deal-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 54px; gap: 8px; }
   .deal-btn { padding: 3px; }
@@ -2182,7 +2191,8 @@ button.home-cell { cursor: pointer; }
   .menu-bar[data-blocks="1"] { width: 100%; }
   .menu-tiles { order: 1; }
   .menu-big { height: 76px; }
-  .game-logo-img { width: min(62vh, 100%); }
+  .menu-bar .primary-btn:has(small:not(:empty)) { height: 92px; line-height: 1.05; }
+  .game-logo-img { width: min(calc(62 * var(--vh)), 100%); }
   .tank-show { display: flex; flex-direction: column; gap: 8px; }
   .tank-stage { flex: 1; min-height: 0; }
   .tank-about { gap: 8px; }
@@ -2677,7 +2687,7 @@ body.touch .crb-content em { margin: 8px 0 12px; font-size: 17px; }
 .command-panel {
   width: min(100vw, 1440px);
   max-width: none;
-  height: min(100vh, 900px);
+  height: min(calc(100 * var(--vh)), 900px);
   max-height: none;
   box-sizing: border-box;
   position: relative;
@@ -3009,7 +3019,7 @@ button.gear-tile:focus-visible, .equip-slot:focus-visible .gear-tile, .rune-chip
 /* The cube: two places, the outcome, the same grid as the items */
 .cube-stage {
   --tile: 104px;
-  --cube: min(220px, 30vh);
+  --cube: min(220px, calc(30 * var(--vh)));
   --out: 128px;
   position: absolute;
   inset: 0;
@@ -3109,7 +3119,7 @@ body.touch .gear-tile .on-tank { right: 3px; bottom: 0; font-size: 15px; }
 /* A message over the command center lies on the picture, never on the buttons */
 body:has(#command-modal:not(.hidden)) #window-note {
   left: calc(50vw - min(50vw, 720px) * 0.53);
-  bottom: calc(50vh - min(50vh, 450px) + 16px);
+  bottom: calc((50 * var(--vh)) - min(calc(50 * var(--vh)), 450px) + 16px);
   width: max-content;
   max-width: min(40vw, 560px);
   box-sizing: border-box;
@@ -3119,7 +3129,7 @@ body:has(#command-modal:not(.hidden)) #window-note {
   body:has(#command-modal:not(.hidden)) #window-note { left: 19.5vw; max-width: 36vw; padding: 5px 10px; }
 }
 @media (max-width: 560px) {
-  body:has(#command-modal:not(.hidden)) #window-note { left: 50%; bottom: calc((100vh - 76px) * 0.61 + 8px); max-width: 90vw; }
+  body:has(#command-modal:not(.hidden)) #window-note { left: 50%; bottom: calc((calc(100 * var(--vh)) - 76px) * 0.61 + 8px); max-width: 90vw; }
 }
 
 /* ==================== ROUTE (specs/new-look, 4) ==================== */
@@ -3883,13 +3893,13 @@ body.touch .forge-cell > i { top: 4px; right: 5px; font-size: 15px; }
   .forge-stop .gp-picture { width: 60px; height: 60px; }
 }
 /* The same for an upright phone */
-@media (max-height: 680px) and (max-width: 500px) and (orientation: portrait) {
-  .set-drive { padding: 4px 12px; }
-  body.touch .set-drive .set-hands { gap: 6px; }
-  .set-hands div { gap: 14px; }
-  .set-hands svg { width: 38px; height: 38px; }
-  .set-hands span { gap: 0; font-size: 14px; line-height: 1.15; }
-  .set-hands b { font-size: 16px; }
+@media (max-height: 780px) and (max-width: 560px) and (orientation: portrait) {
+  .home-card { gap: 2px 10px; padding: 4px 10px; grid-template-columns: 52px minmax(0, 1fr) 80px; }
+  .home-card .home-pic { width: 52px; height: 52px; }
+  .home-name { font-size: 18px; line-height: 1.1; }
+  .home-desc { line-height: 1.2; }
+  .home-vault { height: 76px; }
+  .forge-stop { grid-template-rows: 168px 172px minmax(0, 1fr) 56px; gap: 9px; padding: 10px 16px 12px; }
 }
 @media (max-height: 620px) and (max-width: 500px) and (orientation: portrait) {
   .set-drive { display: none; }

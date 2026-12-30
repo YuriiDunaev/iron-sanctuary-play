@@ -180,7 +180,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           var sx = o.x - g.camX, sy = o.y - g.camY, d = IS.UTILS.dist(o.x, o.y, p.x, p.y);
           if (d > REACH || sx < EDGE || sy < EDGE || sx > g.viewW - EDGE || sy > g.viewH - EDGE) continue;
           if (g.map.hasLineOfSight(p.x, p.y, o.x, o.y) === wall) continue;
-          var cost = o === kept ? d * KEEP : d;
+          var cost = (o === kept ? d * KEEP : d) + (g._wallStops(p.x, p.y, o.x, o.y) ? REACH : 0); // behind the wall of a shield bearer: last
           if (cost < bestCost) { bestCost = cost; best = o; }
         }
       };

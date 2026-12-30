@@ -931,6 +931,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // Acid puddles and walls under current (boss trophies)
     // The poison and the fire of a boss look the same with a red edge
+    this._drawSpillBeds(ctx, game);
     var pools = game.puddles.concat(game.spills.filter(function (q) { return q.look === 'poison'; }));
     for (i = 0; i < pools.length; i++) {
       var pud = pools[i], fade = Math.min(1, pud.life, (pud.maxLife - pud.life) * 4);
@@ -959,14 +960,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.translate(fire.x, fire.y);
       this._drawSoft(ctx, 'glow', '#5a1a06', fire.radius * 1.15, 0.8 * left);
       ctx.globalCompositeOperation = 'lighter';
-      this._drawSoft(ctx, 'glow', '#ff7a26', fire.radius, (0.42 + 0.06 * Math.sin(now * 5 + fire.x)) * left);
+      this._drawSoft(ctx, 'glow', '#ff7a26', fire.radius * (fire.strip ? 1.5 : 1), (0.42 + 0.06 * Math.sin(now * 5 + fire.x)) * left);
       for (var tongue = 0; tongue < 7; tongue++) {
         var ta = tongue * 2.4 + fire.y, tr = fire.radius * (tongue ? 0.35 + 0.3 * ((tongue * 7) % 3) / 2 : 0), tt = (now * 1.1 + tongue * 0.31) % 1;
         ctx.globalAlpha = Math.sin(tt * Math.PI) * 0.85 * left;
         ctx.save();
         ctx.translate(Math.cos(ta) * tr, Math.sin(ta) * tr - tt * 12);
         ctx.rotate(ta + tt);
-        IS.Sprites.draw(ctx, 'shot_flame', { fit: fire.radius * (0.55 + 0.3 * tt) });
+        IS.Sprites.draw(ctx, 'shot_flame', { fit: fire.radius * (0.55 + 0.3 * tt) * (fire.strip ? 1.5 : 1) });
         ctx.restore();
       }
       ctx.restore();
@@ -2987,6 +2988,14 @@ window.IronSanctuary = window.IronSanctuary || {};
         for (var c = 50; c < len; c += 50) { ctx.moveTo(c - 7, -9); ctx.lineTo(c + 5, 0); ctx.lineTo(c - 7, 9); }
         ctx.stroke();
       });
+    } else if (e.typeId === 'flamer') {
+      var lane = game._strip(e, rule);
+      if (e.strikeOn === 'warn') this._drawLane(ctx, lane, rule.width, k, true, 1, e.radius, true);
+      else if (e.strikeOn === 'act') this._drawJet(ctx, lane, rule.width, game.time, e.radius * 0.8, Math.min(1, (rule.act - e.strikeTimer) / rule.act * 1.3));
+      else if (e.strikeOn === 'rest' && e.strikeTimer > rule.rest - 0.35) this._drawJet(ctx, lane, rule.width, game.time, e.radius * 0.8, 1, (rule.rest - e.strikeTimer) / 0.35);
+    } else if (e.typeId === 'shieldbearer') {
+      ctx.restore(); // its wings are drawn with its hull
+      return;
     } else if (e.strikeOn === 'warn') {
       ctx.translate(e.x, e.y);
       ctx.fillStyle = 'rgba(255, 35, 35, 0.14)';
@@ -3002,6 +3011,25 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.drawImage(this._softArt('trail', '#ff6a4a'), -78, -e.radius, 78, e.radius * 2);
     }
     ctx.restore();
+  };
+
+  // The wings of a shield bearer slide out from under its shield, and back at the end. In the axes of the hull
+  Renderer.prototype._drawWings = function (ctx, e, scale, flash) {
+    var rule = IS.STRIKES.shieldbearer, len = IS.Sprites.MANIFEST.shield_wing[0], edge = 14; // the edge of the shield itself
+    var k = e.strikeOn === 'warn' ? 1 - e.strikeTimer / rule.warn : Math.min(1, e.strikeTimer / 0.25);
+    for (var i = 0; i < 2; i++) {
+      var out = e.wing[i] / scale;
+      if (out <= edge) continue;
+      ctx.save();
+      ctx.scale(1, i ? 1 : -1);
+      ctx.beginPath();
+      ctx.rect(0, 0, 60, 90);
+      ctx.clip(); // each on its own side
+      ctx.translate(19, edge + (out - edge) * Math.max(0, k) - len / 2);
+      ctx.rotate(Math.PI / 2);
+      IS.Sprites.draw(ctx, 'shield_wing', { flash: flash });
+      ctx.restore();
+    }
   };
 
   // What an elite of the second half is doing right now: the shell eater, the ring on the floor, the chain
@@ -3187,6 +3215,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var artId = (e.tier === 'boss' ? 'boss_' : 'foe_') + e.typeId, hullArt = e.fixed ? 'fort_base' : artId + '_hull', gunArt = e.fixed ? 'fort_gun' : artId + '_gun';
     IS.Sprites.shadow(ctx, hullArt, 2 * Math.cos(ha) + 3 * Math.sin(ha), 3 * Math.cos(ha) - 2 * Math.sin(ha));
 
+    if (e.hasFrontShield && e.strikeOn && e.wing) this._drawWings(ctx, e, scale, hit);
     var rankGlow = 0.8 + 0.1 * Math.sin(now * 2 + r);
     if (legs) this._drawWalker(ctx, e, hullArt, { flash: hit }, come);
     else IS.Sprites.draw(ctx, hullArt, { flash: hit, glow: rank.glow, glowAlpha: rankGlow });
@@ -3335,6 +3364,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       g = radialStops(c, W / 2, [[0, 0], [0.6, 0], [0.84, 0.35], [0.92, 1], [1, 0]]);
     } else if (kind === 'bubble') {
       g = radialStops(c, W / 2, [[0, 0.04], [0.55, 0.1], [0.82, 0.32], [0.92, 0.85], [0.97, 0.3], [1, 0]]);
+    } else if (kind === 'pool') { // even up to its edge
+      g = radialStops(c, W / 2, [[0, 0.8], [0.8, 0.8], [1, 0]]);
     } else {
       g = radialStops(c, W / 2, [[0, 0.95], [0.3, 0.42], [0.65, 0.1], [1, 0]]);
     }

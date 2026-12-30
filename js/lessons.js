@@ -64,7 +64,7 @@
     { id: 'crew', floor: 5, text: 'Приказ экипажу: V', el: 'btn-crew-order', when: function (g) { return g.runCrew.length > 0 && near(g, 420, always); } },
     { id: 'elite', floor: 5, text: 'Элита сильнее, но с неё падает больше',
       when: function (g) { return near(g, 430, function (e) { return e.tier === 'champion' || e.tier === 'unique'; }); } },
-    { id: 'flamer', floor: 5, enemy: true, text: 'Огнемётчик бьёт вблизи. Держитесь дальше', when: type('flamer') },
+    { id: 'flamer', floor: 5, enemy: true, text: 'Огнемётчик поджигает пол. Съезжайте с полосы', when: type('flamer') },
     { id: 'hunt', floor: 5, mode: true },
 
     { id: 'route', floor: 6 },

@@ -466,6 +466,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     } else if (kind === 'line' || kind === 'arms') { // the coils load
       this._tone(210, 1700, 0.75, 'triangle', 0.06);
       this._noise(0.7, 4200, 0.03, 'highpass');
+    } else if (kind === 'unfold') { // steel slides on steel, then locks
+      this._noise(0.4, 2600, 0.07, 'bandpass');
+      this._tone(150, 420, 0.42, 'sawtooth', 0.04);
+      this._tone(95, 60, 0.14, 'square', 0.09, 0.42);
     } else if (kind === 'fire') { // the furnace draws air
       this._noise(0.85, 520, 0.13, 'lowpass');
       this._tone(70, 150, 0.85, 'sawtooth', 0.05);

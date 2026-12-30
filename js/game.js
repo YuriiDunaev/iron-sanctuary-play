@@ -92,6 +92,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.pins = []; // enemies on a harpoon
     this.fires = []; // burning places of fire pots
     this.spills = []; // burning ground and poison of a boss
+    this.walls = []; // shield bearers whose wings are out
     this.spillTick = 0;
     this.fireJumps = []; // flames on their way from one enemy to another
     this.suiteTrail = [[], []]; // the way of the tank, for each turret that follows
@@ -1024,6 +1025,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     // shake off the enemies of a running cursed chest trial by leaving and coming back
     var trial = fs.activeEvent && fs.activeEvent.kind === 'cursed_chest' && fs.activeEvent.activated;
     this.enemies = portalOpen && !trial ? [] : fs.enemies.map(function (o) { return reviveEntity(IS.EnemyTank, o); });
+    this.walls = this.enemies.filter(function (e) { return e.typeId === 'shieldbearer' && e.strikeOn && e.wing; });
     if (portalOpen) {
       this.siegeTriggered = true;
       this.portalGraceTimer = 1.5;
@@ -1404,6 +1406,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.pins = []; // enemies on a harpoon
     this.fires = []; // burning places of fire pots
     this.spills = []; // burning ground and poison of a boss
+    this.walls = []; // shield bearers whose wings are out
     this.spillTick = 0;
     this.fireJumps = []; // flames on their way from one enemy to another
     this.suiteTrail = [[], []]; // the way of the tank, for each turret that follows
@@ -3163,7 +3166,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       var e = this.enemies[i];
       if (!e || e.hp <= 0 || this._offGround(e) || (stray && this._sleepsOn(e))) continue;
       var d = U.dist(x, y, e.x, e.y);
-      if (d < bestD) {
+      if (d >= maxDist) continue;
+      if (this._wallStops(x, y, e.x, e.y)) d += maxDist; // behind the wall of a shield bearer: only if there is nobody else
+      if (!best || d < bestD) {
         bestD = d;
         best = e;
       }
@@ -3553,8 +3558,9 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     var count = s.projCount || 1;
     var spread = s.spread || 0;
-    var muzzleX = p.x + Math.cos(p.turretAngle) * 20;
-    var muzzleY = p.y + Math.sin(p.turretAngle) * 20;
+    var out = this._barrelOut(p.turretAngle);
+    var muzzleX = p.x + Math.cos(p.turretAngle) * out;
+    var muzzleY = p.y + Math.sin(p.turretAngle) * out;
 
     var color = '#ffcf5c';
     if (s.cannonStyle === 'lightning') color = '#75dcff';
@@ -3886,8 +3892,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       var isCrit = Math.random() * 100 < p.stats.critChance;
       var dmg = p.stats.finalDmg * 1.15 * mult * (isCrit ? p.stats.critDmg / 100 : 1);
       this.projectiles.push(new IS.Projectile({
-        x: p.x + Math.cos(ang) * 20,
-        y: p.y + Math.sin(ang) * 20,
+        x: p.x + Math.cos(ang) * this._barrelOut(ang),
+        y: p.y + Math.sin(ang) * this._barrelOut(ang),
         vx: Math.cos(ang) * 450,
         vy: Math.sin(ang) * 450,
         radius: 5.5,
@@ -5988,7 +5994,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       // Only drive directly toward target if the corridor is wide enough for THIS tank's full radius!
       var clearDirect = hasLOS && this._hasClearTankPath(e.x, e.y, targetX, targetY, e.radius * 0.9);
       var moveAngle = (!clearDirect && flowAng !== null) ? flowAng : angToTarget;
-      var shouldMove = !e.fixed;
+      // A shield bearer stands behind its open wall, and those it covers fire from there
+      var shouldMove = !e.fixed && !(e.hasFrontShield && e.strikeOn) && !(hasLOS && !targetIsEagle && distToTarget < e.range && this._covered(e));
       var preferredRange = e.isKamikaze ? 0 : (e.isFlamer ? 115 : (e.isMortar ? 300 : (e.typeId === 'sniper' ? 280 : (e.isMedic ? 235 : (e.tier === 'boss' ? (IS.BOSS_GUNS[e.typeId] ? IS.BOSS_GUNS[e.typeId].keep : 175) :
         (e.typeId === 'heavy' && e.strikeCd <= 0 && this._canStrike(e) ? 90 : 145))))));
 
@@ -6141,7 +6148,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     e.strikeOn = 'warn';
     e.strikeTimer = IS.STRIKES[e.typeId].warn;
     e.strikeAngle = angle;
-    IS.Sound.playWarning({ sniper: 'aim', scout: 'rush', heavy: 'slam' }[e.typeId]);
+    IS.Sound.playWarning({ sniper: 'aim', scout: 'rush', heavy: 'slam', flamer: 'fire', shieldbearer: 'unfold' }[e.typeId]);
   };
 
   Game.prototype._endStrike = function (e) {
@@ -6165,12 +6172,26 @@ window.IronSanctuary = window.IronSanctuary || {};
         var rushing = this.enemies.filter(function (o) { return o.typeId === 'scout' && o.strikeOn; }).length;
         if (dist < rule.near || !side || rushing >= 2 || !this._hasClearTankPath(e.x, e.y, p.x, p.y, e.radius * 0.9)) return false;
       }
+      if (e.typeId === 'flamer' && this._stripsBurn(e) >= rule.most) return false;
+      if (e.typeId === 'shieldbearer') {
+        var open = this.enemies.filter(function (o) { return o.typeId === 'shieldbearer' && o.strikeOn; }).length;
+        if (open >= rule.most || Math.abs(U.angleDiff(e.hullAngle, angle)) > 0.6 || !this._hasToCover(e, rule.help, angle)) return false;
+        this._startStrike(e, angle);
+        return false; // it goes on shooting over its shield
+      }
       this._startStrike(e, angle);
       return true;
     }
 
     e.strikeTimer -= dt;
-    if (e.strikeOn === 'act') {
+    if (e.typeId === 'shieldbearer') {
+      this._holdWall(e, rule, dt);
+      return false;
+    }
+    if (e.strikeOn === 'act' && e.typeId === 'flamer') {
+      e.turretAngle = e.strikeAngle;
+      this._layStrip(e, rule, dt);
+    } else if (e.strikeOn === 'act') {
       this._rush(e, rule, dt);
     } else if (e.strikeOn === 'warn') {
       // Always the player, even if the enemy turns to the Eagle in the middle of the aiming
@@ -6187,7 +6208,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._fireEnemyWeapon(e, p.x, p.y);
       e.projSpeed = speed;
       e.fireTimer = Math.max(0.3, e.fireTimer - rule.warn); // aiming is a part of the pause
-    } else if (e.strikeOn === 'warn' && e.typeId === 'scout') {
+    } else if (e.strikeOn === 'warn' && (e.typeId === 'scout' || e.typeId === 'flamer')) {
       e.strikeOn = 'act';
       e.strikeTimer = rule.act;
     } else if (e.strikeOn === 'rest') {
@@ -6214,6 +6235,141 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._endStrike(e);
       e.stunTimer = Math.max(e.stunTimer, 0.8);
     }
+  };
+
+  // Fire runs along the lane: pool after pool, up to the first wall. The timer says how many lie already
+  Game.prototype._layStrip = function (e, rule, dt) {
+    var had = Math.floor((1 - Math.min(1, (e.strikeTimer + dt) / rule.act)) * rule.pools);
+    var now = Math.floor((1 - Math.max(0, e.strikeTimer) / rule.act) * rule.pools + 1e-6);
+    for (var i = had; i < now; i++) {
+      var far = e.radius + rule.width * 0.8 + i * (rule.far - e.radius - rule.width * 1.6) / (rule.pools - 1);
+      var x = e.x + Math.cos(e.strikeAngle) * far, y = e.y + Math.sin(e.strikeAngle) * far;
+      var pool = this.map.hasLineOfSight(e.x, e.y, x, y) && this._spill(e, 'fire', x, y, rule.width, rule.life);
+      if (!pool) return;
+      pool.by = pool.strip = e.uid;
+      pool.hit = Math.max(1, Math.round(e.damage * rule.hit));
+    }
+  };
+
+  // The lane of a flamer: from it to the first wall
+  Game.prototype._strip = function (e, rule) {
+    var end = this._lineEnd(e.x, e.y, e.strikeAngle), k = Math.min(1, rule.far / (U.dist(e.x, e.y, end.x, end.y) || 1));
+    return { x: e.x, y: e.y, x2: e.x + (end.x - e.x) * k, y2: e.y + (end.y - e.y) * k, a: e.strikeAngle };
+  };
+
+  // Strips of the other flamers: those that burn and those that are about to
+  Game.prototype._stripsBurn = function (e) {
+    var seen = {};
+    this.spills.forEach(function (s) { if (s.by) seen[s.by] = 1; });
+    this.enemies.forEach(function (o) { if (o.typeId === 'flamer' && (o.strikeOn === 'warn' || o.strikeOn === 'act')) seen[o.uid] = 1; });
+    delete seen[e.uid];
+    return Object.keys(seen).length;
+  };
+
+  // ---- The wall of a shield bearer: two wings that slide out of its shield (specs/foe-attacks/) ----
+  // Is there anybody to cover: near and, with an angle, not in front. Not another shield bearer: two would stand in turns for ever
+  Game.prototype._hasToCover = function (e, reach, angle) {
+    return this.enemies.some(function (o) {
+      if (o === e || o.hp <= 0 || o.typeId === 'shieldbearer' || o.tier === 'boss' || o.fixed || U.dist(e.x, e.y, o.x, o.y) > reach) return false;
+      return angle === undefined || (o.x - e.x) * Math.cos(angle) + (o.y - e.y) * Math.sin(angle) < 12;
+    });
+  };
+
+  Game.prototype._holdWall = function (e, rule, dt) {
+    var p = this.player, turn = rule.turn * dt;
+    e.hullAngle += U.clamp(U.angleDiff(e.hullAngle, Math.atan2(p.y - e.y, p.x - e.x)), -turn, turn);
+    e.wing = [this._wingReach(e, -1, rule), this._wingReach(e, 1, rule)];
+    this.walls = this.enemies.filter(function (o) { return o.typeId === 'shieldbearer' && o.strikeOn && o.wing; });
+    if (p.dashTimer > 0 && !p.dead) {
+      // The ram folds the wings, wherever it hits them
+      var front = this._beforeWall(e, p.x, p.y), side = this._sideOfWall(e, p.x, p.y);
+      if (Math.abs(front) < p.radius + 8 && side > -e.wing[0] - p.radius && side < e.wing[1] + p.radius) {
+        this._endStrike(e);
+        e.stunTimer = Math.max(e.stunTimer, rule.stun);
+        IS.Sound.playSteelHit();
+        this.spawnParticles(p.x, p.y, '#c9d4e0', 14, 170);
+        return;
+      }
+    }
+    if (e.strikeOn === 'act' && e.strikeTimer > 0.25 && !this._hasToCover(e, rule.help * 1.5)) e.strikeTimer = 0.25; // nobody is left
+    if (e.strikeTimer > 0) return;
+    if (e.strikeOn === 'warn') {
+      e.strikeOn = 'act';
+      e.strikeTimer = rule.act;
+    } else this._endStrike(e);
+  };
+
+  // How far a wing slides out: up to a wall of the map
+  Game.prototype._wingReach = function (e, side, rule) {
+    var c = Math.cos(e.hullAngle), s = Math.sin(e.hullAngle), x = e.x + c * rule.ahead * 0.8, y = e.y + s * rule.ahead * 0.8;
+    for (var far = e.radius; far < rule.half; far += 6) {
+      if (this.map.isSolidForBullet(Math.floor((x - s * side * (far + 6)) / TS), Math.floor((y + c * side * (far + 6)) / TS))) return far;
+    }
+    return rule.half;
+  };
+
+  // Pixels in front of the wall, behind it they are below zero; and along it
+  Game.prototype._beforeWall = function (e, x, y) {
+    return (x - e.x) * Math.cos(e.hullAngle) + (y - e.y) * Math.sin(e.hullAngle) - IS.STRIKES.shieldbearer.ahead;
+  };
+  Game.prototype._sideOfWall = function (e, x, y) {
+    return (y - e.y) * Math.cos(e.hullAngle) - (x - e.x) * Math.sin(e.hullAngle);
+  };
+
+  // Stands behind a wall that is open or opens. A runner with a charge has no use for it
+  Game.prototype._covered = function (e) {
+    return !e.isKamikaze && e.tier !== 'boss' && this.walls.some(function (w) {
+      if (w === e || w.hp <= 0 || !w.strikeOn) return false;
+      var a = this._beforeWall(w, e.x, e.y), side = this._sideOfWall(w, e.x, e.y);
+      return a < -e.radius && a > -IS.STRIKES.shieldbearer.help && side > -w.wing[0] && side < w.wing[1];
+    }, this);
+  };
+
+  // The shield bearer whose wall stands on the way from one place to another, seen from its front
+  Game.prototype._wallStops = function (x0, y0, x1, y1) {
+    for (var i = 0; i < this.walls.length; i++) {
+      var w = this.walls[i];
+      if (w.hp <= 0 || w.strikeOn !== 'act') continue;
+      var a = this._beforeWall(w, x0, y0), b = this._beforeWall(w, x1, y1);
+      if (b >= a || a < -6 || b > 0) continue; // a little behind: the wall turns while a shell flies
+      var k = a > 0 ? a / (a - b) : 0, side = this._sideOfWall(w, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k);
+      if (side > -w.wing[0] - 3 && side < w.wing[1] + 3) return w;
+    }
+    return null;
+  };
+
+  // Where a shell of the player is born, from the middle of the tank. Not beyond the wall it stands against
+  Game.prototype._barrelOut = function (angle) {
+    var p = this.player;
+    return this._wallStops(p.x, p.y, p.x + Math.cos(angle) * 20, p.y + Math.sin(angle) * 20) ? 0 : 20;
+  };
+
+  // A shell meets the wall as it meets steel. True: the shell is gone
+  Game.prototype._hitWall = function (pr, wall) {
+    IS.Sound.playSteelHit();
+    this.spawnParticles(pr.x, pr.y, '#c8d8f0', 6, 110);
+    wall.aggro = true;
+    if (pr.way && pr.style === 'disc') {
+      this._turnDisc(pr);
+      return false;
+    }
+    var ball = pr.way && pr.style === 'ball' && (pr.bounced = (pr.bounced || 0) + 1) <= pr.way.bounces;
+    if (ball || pr.ricochetLeft > 0) {
+      var c = Math.cos(wall.hullAngle), s = Math.sin(wall.hullAngle), into = pr.vx * c + pr.vy * s;
+      pr.vx -= 2 * into * c;
+      pr.vy -= 2 * into * s;
+      pr.angle = Math.atan2(pr.vy, pr.vx);
+      if (ball) {
+        pr.damage *= pr.way.grow;
+        pr.hitIds = {};
+        pr.altarHit = null;
+      } else pr.ricochetLeft--;
+      this.spawnShockRing(pr.x, pr.y, 24, pr.color);
+      return false;
+    }
+    if (this.player.talents.pyro_ground) this._scorch(pr.x, pr.y);
+    if (pr.splash > 0) this._doSplash(pr.x, pr.y, pr.splash, pr.damage * 0.65, true, null, null, wall);
+    return true;
   };
 
   Game.prototype._slam = function (e, rule) {
@@ -6736,7 +6892,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype._castBeam = function (x, y, ang, reach) {
     var self = this, dx = Math.cos(ang), dy = Math.sin(ang), touches = function (o) { return U.dist(x, y, o.x, o.y) < o.radius + 3; };
     for (var len = 0; len < reach; len += 8, x += dx * 8, y += dy * 8) {
-      if (this.map.isSolidForBullet(Math.floor((x + dx * 8) / TS), Math.floor((y + dy * 8) / TS))) return { len: len, hit: true, en: null };
+      if (this.map.isSolidForBullet(Math.floor((x + dx * 8) / TS), Math.floor((y + dy * 8) / TS)) || this._wallStops(x, y, x + dx * 8, y + dy * 8)) return { len: len, hit: true, en: null };
       var en = this.enemies.find(function (e) { return e.hp > 0 && touches(e) && !self._offGround(e); });
       if (en) return { len: len, hit: true, en: en };
       if (this.altars.some(touches) || this.props.some(function (o) { return o && (o.kind === 'barrel' || o.kind === 'tesla_pylon') && touches(o); })) return { len: len, hit: true, en: null };
@@ -6990,6 +7146,13 @@ window.IronSanctuary = window.IronSanctuary || {};
         continue;
       }
 
+      // The wall of a shield bearer: steel for every shell of the player's side that does not break steel
+      var wall = pr.fromPlayer && !pr.ghost && !pr.returning && !pr.canBreakSteel && this._wallStops(pr.x, pr.y, nx, ny);
+      if (wall) {
+        if (this._hitWall(pr, wall)) this.projectiles.splice(i, 1);
+        continue;
+      }
+
       pr.x = nx;
       pr.y = ny;
 
@@ -7205,7 +7368,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
   };
 
-  Game.prototype._doSplash = function (x, y, radius, dmg, fromPlayer, skipUid, atEagle) {
+  Game.prototype._doSplash = function (x, y, radius, dmg, fromPlayer, skipUid, atEagle, wall) {
     this.spawnParticles(x, y, '#ff8533', 10, 130);
     if (fromPlayer) {
       var bMult = this.player.stats.bossAltarDmgMult || 1;
@@ -7213,7 +7376,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         if (i >= this.enemies.length) i = this.enemies.length - 1;
         if (i < 0) break;
         var en = this.enemies[i];
-        if (!en || en.uid === skipUid || en.hp <= 0) continue;
+        if (!en || en.uid === skipUid || en.hp <= 0 || (wall && this._beforeWall(wall, en.x, en.y) < 0)) continue;
         if (U.dist(x, y, en.x, en.y) <= radius + en.radius) {
           en.takeDamage(en.tier === 'boss' ? dmg * bMult : dmg, false, this, true);
         }

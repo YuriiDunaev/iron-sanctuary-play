@@ -200,11 +200,18 @@
     m.marks = spots || m.spots;
   }
 
+  // The barrel is silent, the last of the fire flies on. It hurts nobody
+  function lastFire(r, ctx, e, m, rule, t, now) {
+    m.marks.forEach(function (s) { r._drawJet(ctx, s, rule.width, now, e.radius * 0.8, 1, t); });
+  }
+
   // ---- Burning ground and poison: they hurt only the player ----
   Game.prototype._spill = function (e, look, x, y, radius, life) {
     if (this.map.isSolidForBullet(Math.floor(x / TS), Math.floor(y / TS))) return;
-    this.spills.push({ look: look, x: x, y: y, radius: radius, life: life, maxLife: life, hit: Math.max(1, Math.round(e.damage * IS.BOSS_SPILL.hit)) });
+    var s = { look: look, x: x, y: y, radius: radius, life: life, maxLife: life, hit: Math.max(1, Math.round(e.damage * IS.BOSS_SPILL.hit)) };
+    this.spills.push(s);
     if (this.spills.length > IS.BOSS_SPILL.most) this.spills.shift();
+    return s;
   };
 
   Game.prototype._updateSpills = function (dt) {
@@ -214,7 +221,7 @@
       var s = this.spills[i];
       s.life -= dt;
       if (s.life <= 0) this.spills.splice(i, 1);
-      else if (s.maxLife - s.life > 0.5 && U.dist(p.x, p.y, s.x, s.y) < s.radius) worst = Math.max(worst, s.hit); // half a second to leave
+      else if (s.maxLife - s.life > (s.by ? 0.1 : 0.5) && U.dist(p.x, p.y, s.x, s.y) < s.radius) worst = Math.max(worst, s.hit); // half a second to leave, the strip of a flamer has been seen before
     }
     if (!worst || this.spillTick > 0 || p.dead) return;
     this.spillTick = IS.BOSS_SPILL.gap; // several pools hurt as one
@@ -411,15 +418,18 @@
         m.wait = rule.gap;
         g._bossBlow(e, rule, rule.look ? null : '#c9b8ff');
       }
-      if (m.t <= 0) g._againBossMove(e, m, rule);
+      if (m.t > 0) return;
+      if (rule.look === 'fire') flash(m);
+      g._againBossMove(e, m, rule);
     },
+    after: function (r, ctx, e, m, rule, t, now) { lastFire(r, ctx, e, m, rule, t, now); },
     draw: function (r, ctx, e, m, rule, v) {
       m.spots.forEach(function (s) {
         if (v.warn) {
           if (rule.look === 'fire') r._drawLane(ctx, s, rule.width, v.k, v.still, 0.8, e.radius);
           else r._drawDangerLine(ctx, s, v.still);
           r._drawTurnArrow(ctx, e, s.a, m.turn, v.k);
-        } else if (rule.look === 'fire') r._drawJet(ctx, s, rule.width, v.now, e.radius * 0.8);
+        } else if (rule.look === 'fire') r._drawJet(ctx, s, rule.width, v.now, e.radius * 0.8, Math.min(1, (rule.act - m.t) / 0.12));
         else {
           r._drawBeam(ctx, s.x, s.y, s.x2, s.y2, IS.SIGNS.danger, rule.width * 0.9, 0.55);
           r._drawBolt(ctx, s.x, s.y, s.x2, s.y2, '#c9a6ff', 5, 1);
@@ -441,19 +451,24 @@
       }
       if (m.t > 0) return;
       m.spots.forEach(function (s) {
-        for (var i = 0; i < rule.spill; i++) {
-          var k = 1 - i * 0.27;
-          g._spill(e, 'fire', s.x + (s.x2 - s.x) * k * 0.95, s.y + (s.y2 - s.y) * k * 0.95, rule.width * 1.25, 3.2);
+        // One burning strip, without gaps between the pools
+        var len = U.dist(s.x, s.y, s.x2, s.y2), from = Math.min(len, e.radius + rule.width), n = Math.max(1, Math.round((len - from) / (rule.width * 1.5)));
+        for (var i = 0; i <= n; i++) {
+          var far = from + (len - 6 - from) * i / n;
+          var pool = g._spill(e, 'fire', s.x + Math.cos(s.a) * far, s.y + Math.sin(s.a) * far, rule.width * 1.25, rule.spill);
+          if (pool) pool.strip = e.uid + '-' + Math.round(g.time * 100);
         }
       });
+      flash(m);
       g._againBossMove(e, m, rule);
     },
     draw: function (r, ctx, e, m, rule, v) {
       m.spots.forEach(function (s) {
-        if (v.warn) r._drawLane(ctx, s, rule.width, v.k, v.still, 1, e.radius);
-        else r._drawJet(ctx, s, rule.width, v.now, e.radius * 0.8);
+        if (v.warn) r._drawLane(ctx, s, rule.width, v.k, v.still, 1, e.radius, true);
+        else r._drawJet(ctx, s, rule.width, v.now, e.radius * 0.8, Math.min(1, (rule.act - m.t) / 0.12));
       });
-    }
+    },
+    after: function (r, ctx, e, m, rule, t, now) { lastFire(r, ctx, e, m, rule, t, now); }
   };
 
   // ---- Places on the floor, struck one after another: s.at is the second of the blow ----
@@ -886,7 +901,7 @@
     var shape = SHAPES[rule.shape];
     if (m.flash > 0 && shape.after) {
       ctx.save();
-      shape.after(this, ctx, e, m, rule, 1 - m.flash / 0.35);
+      shape.after(this, ctx, e, m, rule, 1 - m.flash / 0.35, now);
       ctx.restore();
     }
     if (m.on === 'rest') return;
@@ -916,12 +931,69 @@
     ctx.restore();
   };
 
-  // Burning ground and poison of a boss have a red edge, those of the player have none
-  Renderer.prototype._drawSpillEdges = function (ctx, game) {
+  // The parts of the edge of a pool that lie in no other pool of its look: [from, to] in radians
+  IS.openArcs = function (s, all) {
+    var full = Math.PI * 2, shut = [], open = [], at = 0;
+    for (var i = 0; i < all.length; i++) {
+      var o = all[i], d = U.dist(s.x, s.y, o.x, o.y);
+      if (o === s || o.look !== s.look || d >= s.radius + o.radius || d <= s.radius - o.radius) continue;
+      if (d <= o.radius - s.radius) return []; // it lies in the other one
+      var mid = Math.atan2(o.y - s.y, o.x - s.x), half = Math.acos(U.clamp((s.radius * s.radius + d * d - o.radius * o.radius) / (2 * s.radius * d), -1, 1));
+      var from = ((mid - half) % full + full) % full, to = from + half * 2;
+      shut.push([from, Math.min(to, full)]);
+      if (to > full) shut.push([0, to - full]);
+    }
+    shut.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (a) {
+      if (a[0] > at) open.push([at, a[0]]);
+      at = Math.max(at, a[1]);
+    });
+    if (at < full) open.push([at, full]);
+    return open;
+  };
+
+  // The bed of a burning or poisoned place reaches its edge: the edge is not an empty ring. A strip is full without it
+  Renderer.prototype._drawSpillBeds = function (ctx, game) {
     game.spills.forEach(function (s) {
+      if (s.strip) return;
+      var k = Math.min(1, s.life, (s.maxLife - s.life) * 4), poison = s.look === 'poison';
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      this._drawSoft(ctx, 'pool', poison ? '#16300a' : '#240a04', s.radius, 0.75 * k);
+      this._drawSoft(ctx, 'pool', poison ? '#7ed321' : '#ff6a1e', s.radius, (poison ? 0.34 : 0.3) * k);
+      ctx.restore();
+    }, this);
+  };
+
+  // Burning ground and poison of a boss have a red edge, those of the player have none. Pools that meet have one edge,
+  // a strip has a straight one
+  Renderer.prototype._drawSpillEdges = function (ctx, game) {
+    var strips = {};
+    game.spills.forEach(function (s) {
+      if (s.strip) {
+        (strips[s.strip] = strips[s.strip] || []).push(s);
+        return;
+      }
+      var arcs = IS.openArcs(s, game.spills);
+      if (!arcs.length) return;
       ctx.save();
       ctx.globalAlpha = Math.min(1, s.life * 1.5) * 0.85;
-      edge(ctx, 1.6, function () { ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2); });
+      edge(ctx, 1.6, function () {
+        arcs.forEach(function (a) {
+          ctx.moveTo(s.x + Math.cos(a[0]) * s.radius, s.y + Math.sin(a[0]) * s.radius);
+          ctx.arc(s.x, s.y, s.radius, a[0], a[1]);
+        });
+      });
+      ctx.restore();
+    });
+    Object.keys(strips).forEach(function (id) {
+      var from = strips[id][0], to = strips[id][strips[id].length - 1], a = Math.atan2(to.y - from.y, to.x - from.x);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, from.life * 1.5) * 0.85;
+      edge(ctx, 1.6, function () {
+        ctx.arc(from.x, from.y, from.radius, a + Math.PI / 2, a - Math.PI / 2);
+        ctx.arc(to.x, to.y, to.radius, a - Math.PI / 2, a + Math.PI / 2);
+        ctx.closePath();
+      });
       ctx.restore();
     });
   };
@@ -952,20 +1024,36 @@
     ctx.restore();
   };
 
-  // A jet of fire: tongues that run along it
-  Renderer.prototype._drawJet = function (ctx, s, half, now, from) {
-    var len = U.dist(s.x, s.y, s.x2, s.y2) - from, n = Math.max(3, Math.round(len / 13));
+  // A jet of fire: tongues that run along it and part in a cloud at its end.
+  // head: how far it has come out of the barrel, tail: how far the last of it has left the barrel, shares of the way
+  Renderer.prototype._drawJet = function (ctx, s, half, now, from, head, tail) {
+    var all = U.dist(s.x, s.y, s.x2, s.y2) - from, start = all * (tail || 0), len = all * (head === undefined ? 1 : head) - start, i, k;
     if (len <= 0) return;
     ctx.save();
     ctx.translate(s.x, s.y);
     ctx.rotate(s.a);
-    ctx.translate(from, 0);
-    this._drawBeam(ctx, 0, 0, len, 0, '#ff5a1e', half * 0.9, 0.8);
+    ctx.translate(from + start, 0);
     ctx.globalCompositeOperation = 'lighter';
-    for (var i = 0; i < n; i++) {
-      var k = (i / n + now * 1.7) % 1;
+    // The heat: soft spots, for a beam would end with a straight cut
+    var self = this, spot = function (x, color, r, alpha) { ctx.translate(x, 0); self._drawSoft(ctx, 'glow', color, r, alpha); ctx.translate(-x, 0); };
+    var thin = 1 - 0.5 * (tail || 0), n = Math.max(2, Math.round(len / (half * 0.55)));
+    for (i = 0; i <= n; i++) {
+      k = i / n;
+      var wide = half * thin * (0.8 + 0.5 * k), hot = Math.min(1, (1 - k) * 3 + 0.15);
+      spot(k * len, '#ff5a1e', wide * 1.9, 0.5);
+      spot(k * len, '#fff0c8', wide * 0.95, 0.6 * hot);
+    }
+    n = Math.max(3, Math.round(len / 13));
+    for (i = 0; i < n; i++) {
+      k = (i / n + now * 1.7) % 1;
       ctx.globalAlpha = 0.9 * Math.min(1, (1 - k) * 4);
-      this._drawAt(ctx, 'shot_flame', k * len, Math.sin(i * 5 + now * 9) * half * 0.4, i + now * 6, half * (1.1 + 1.1 * k));
+      this._drawAt(ctx, 'shot_flame', k * len, Math.sin(i * 5 + now * 9) * half * 0.4, i + now * 6, half * thin * (1.1 + 1.1 * k));
+    }
+    for (i = 0; i < 9; i++) { // the cloud: tongues fly apart from the end, most of them onwards
+      k = (i * 0.37 + now * 2.3) % 1;
+      var a = ((i * 5) % 9 - 4) * 0.36, far = half * (0.15 + 1.05 * k);
+      ctx.globalAlpha = 0.8 * Math.sin(Math.min(1, k + 0.25) * Math.PI);
+      this._drawAt(ctx, 'shot_flame', len + Math.cos(a) * far - half * 0.35, Math.sin(a) * far, i + now * 4, half * thin * (1.5 - 0.7 * k));
     }
     ctx.restore();
   };
@@ -1116,22 +1204,32 @@
   };
 
   // A lane that will be hit from side to side. from: it begins at the edge of the machine
-  Renderer.prototype._drawLane = function (ctx, s, half, k, still, alpha, from) {
+  Renderer.prototype._drawLane = function (ctx, s, half, k, still, alpha, from, round) {
     var len = U.dist(s.x, s.y, s.x2, s.y2) - from, c;
     if (len <= 0) return;
+    // round: the end of a jet, others run on to a wall
+    var bar = function (to) {
+      var straight = round ? Math.max(0, to - half) : to;
+      ctx.moveTo(0, -half); ctx.lineTo(straight, -half);
+      if (round) ctx.arc(straight, 0, half, -Math.PI / 2, Math.PI / 2);
+      else ctx.moveTo(straight, half);
+      ctx.lineTo(0, half);
+    };
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(s.x, s.y);
     ctx.rotate(s.a);
     ctx.translate(from, 0);
-    ctx.fillStyle = 'rgba(255, 35, 35, ' + (still ? 0.22 : 0.13) + ')';
-    ctx.fillRect(0, -half, len, half * 2);
-    ctx.fillStyle = 'rgba(255, 60, 50, 0.26)';
-    ctx.fillRect(0, -half, len * k, half * 2);
+    [[len, still ? 'rgba(255, 35, 35, 0.22)' : 'rgba(255, 35, 35, 0.13)'], [len * k, 'rgba(255, 60, 50, 0.26)']].forEach(function (part) {
+      ctx.fillStyle = part[1];
+      if (!round) return ctx.fillRect(0, -half, part[0], half * 2);
+      ctx.beginPath();
+      bar(part[0]);
+      ctx.fill();
+    });
     edge(ctx, still ? 3 : 1.6, function () {
-      ctx.moveTo(0, -half); ctx.lineTo(len, -half);
-      ctx.moveTo(0, half); ctx.lineTo(len, half);
-      for (c = 56; c < len; c += 52) { ctx.moveTo(c - 8, -half * 0.45); ctx.lineTo(c + 5, 0); ctx.lineTo(c - 8, half * 0.45); }
+      bar(len);
+      for (c = 56; c < len - (round ? half : 0); c += 52) { ctx.moveTo(c - 8, -half * 0.45); ctx.lineTo(c + 5, 0); ctx.lineTo(c - 8, half * 0.45); }
     });
     ctx.restore();
   };

@@ -109,6 +109,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     foe_scout_gun: [25, 0.281, 0.5],
     foe_scout_hull: [40, 0.5, 0.496],
     foe_shieldbearer_gun: [30, 0.262, 0.5],
+    shield_wing: [36, 0.5, 0.42],
     foe_shieldbearer_hull: [42, 0.404, 0.499],
     foe_sniper_gun: [50, 0.208, 0.5],
     foe_sniper_hull: [42, 0.55, 0.497],

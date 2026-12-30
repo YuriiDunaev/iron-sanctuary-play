@@ -404,7 +404,11 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.STRIKES = {
     sniper: { warn: 0.9, lock: 0.55, speed: 1.6 },
     scout: { warn: 0.6, act: 0.6, rest: 1.1, cd: 6.5, near: 80, reach: 230, speed: 430, hit: 0.8, lesson: 'charge' },
-    heavy: { warn: 1, rest: 1, cd: 9, reach: 120, radius: 135, hit: 1.2 }
+    heavy: { warn: 1, rest: 1, cd: 9, reach: 120, radius: 135, hit: 1.2 },
+    // A strip of burning floor (specs/foe-attacks/). act: the fire runs along it. most: strips at a time
+    flamer: { warn: 0.8, act: 0.35, rest: 1, cd: 6, reach: 205, far: 240, width: 24, pools: 6, life: 2.6, hit: 0.85, most: 2 },
+    // Its shield unfolds into a wall that covers those behind it. half: of the width. help: who is near enough to be covered
+    shieldbearer: { warn: 0.5, act: 2.5, cd: 8, reach: 330, half: 57, ahead: 27, turn: 0.5, help: 130, stun: 1.2, most: 2 }
   };
   // Attacks of the bosses (specs/boss-attacks/): one for each phase. Владыка takes those of two others, his own at the end.
   IS.BOSS_KITS = {
@@ -431,7 +435,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     cogstorm: { shape: 'cogs', warn: 1, count: 8, speed: 250, radius: 15, bounces: 3, life: 4, times: 2, rest: 0.5, hit: 2, open: 2 },
     steam: { shape: 'sector', look: 'steam', half: 0.785, warn: 0.9, far: 235, times: 2, rest: 0.5, hit: 2, open: 2.2 },
     // a jet of fire: width to each side; the ground burns after it
-    flame: { shape: 'jet', look: 'fire', warn: 0.9, lock: 0.5, act: 1.2, far: 260, width: 24, times: 1, rest: 0.4, hit: 1.3, gap: 0.4, spill: 3 },
+    flame: { shape: 'jet', look: 'fire', warn: 0.9, lock: 0.5, act: 1.2, far: 260, width: 24, times: 1, rest: 0.4, hit: 1.3, gap: 0.4, spill: 3.2 },
     grates: { shape: 'arms', look: 'fire', warn: 0.9, act: 3.2, arms: 4, turn: 0.62, far: 215, width: 15, rest: 0.4, hit: 2, gap: 0.5 },
     // places on the floor, one after another: n, step in seconds, radius
     embers: { shape: 'places', look: 'fire', fly: 'shot_boss_moloch', warn: 1, n: 5, step: 0.12, radius: 48, rest: 0.4, hit: 1.7, spill: 3.2 },
@@ -459,7 +463,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     tolls: { shape: 'bell', warn: 0.9, n: 4, step: 0.85, speed: 175, gap: 0.55, far: 320, rest: 0.5, hit: 1.7, drain: 0.5 }
   };
   IS.BOSS_PAUSE = [3.2, 2.6, 2]; // between two attacks, by phase
-  IS.BOSS_SPILL = { hit: 0.32, gap: 0.5, most: 14 }; // burning ground and poison on the floor
+  IS.BOSS_SPILL = { hit: 0.32, gap: 0.5, most: 26 }; // burning ground and poison on the floor
   // Ordinary shots. alt: the barrels fire in turn. keep: the distance he likes, lead: how well he shoots ahead, n shells, side: px between barrels, rate: share of the usual pause
   IS.BOSS_GUNS = {
     crusher: { style: 'boss_crusher', keep: 150, n: 1, radius: 9, speed: 0.85, rate: 0.8, lead: 0.7, share: 1.9, brick: 4, splash: 40, color: '#ff8a47' },

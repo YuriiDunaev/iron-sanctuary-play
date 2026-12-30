@@ -699,7 +699,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       subtitle: 'Король Кирпичей',
       color: '#7a1f1b',
       trim: '#ff8a47',
-      radius: 28,
+      radius: 35,
       hp: 950,
       speed: 74,
       damage: 32,
@@ -712,7 +712,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       subtitle: 'Владыка Осады',
       color: '#5e1424',
       trim: '#ffb638',
-      radius: 30,
+      radius: 38,
       hp: 1450,
       speed: 68,
       damage: 40,
@@ -725,7 +725,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       subtitle: 'Владыка Вечной Мерзлоты',
       color: '#173e61',
       trim: '#80f4ff',
-      radius: 31,
+      radius: 39,
       hp: 1750,
       speed: 74,
       damage: 42,
@@ -738,7 +738,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       subtitle: 'Гниющий Осадный Титан',
       color: '#254a24',
       trim: '#9cff52',
-      radius: 33,
+      radius: 41,
       hp: 2050,
       speed: 64,
       damage: 46,
@@ -751,7 +751,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       subtitle: 'Повелитель Стали и Ужаса',
       color: '#3b0c18',
       trim: '#ff3b3b',
-      radius: 32,
+      radius: 40,
       hp: 2150,
       speed: 80,
       damage: 48,
@@ -764,7 +764,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       subtitle: 'Хозяин Затонувших Дамб',
       color: '#13474f',
       trim: '#5ef2e6',
-      radius: 30,
+      radius: 38,
       hp: 1620,
       speed: 72,
       damage: 41,
@@ -777,7 +777,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       subtitle: 'Снайпер-Тиран Дюн',
       color: '#6e4816',
       trim: '#ffcf5c',
-      radius: 29,
+      radius: 36,
       hp: 1580,
       speed: 82,
       damage: 44,
@@ -790,7 +790,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       subtitle: 'Повелитель Грозового Шпиля',
       color: '#25216b',
       trim: '#78d2ff',
-      radius: 30,
+      radius: 38,
       hp: 1850,
       speed: 75,
       damage: 45,
@@ -803,7 +803,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       subtitle: 'Инквизитор Костей',
       color: '#590d22',
       trim: '#ff5275',
-      radius: 31,
+      radius: 39,
       hp: 1920,
       speed: 74,
       damage: 46,
@@ -816,7 +816,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       subtitle: 'Бронированный Механизм Свода',
       color: '#4f4328',
       trim: '#ffb84d',
-      radius: 33,
+      radius: 41,
       hp: 2020,
       speed: 65,
       damage: 47,
@@ -965,6 +965,10 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // The view to the goal at the start of a floor (specs/living-floors/), seconds
   IS.GOAL_VIEW = { wait: 0.2, go: 0.75, stay: 0.75, back: 0.55 };
+
+  // The entrance of a boss (specs/epic-bosses/, scenario 2), seconds: the camera goes, the boss rolls out
+  // of the portal over `roll` from half the way on, and the camera comes back
+  IS.BOSS_VIEW = { wait: 0, go: 0.35, stay: 1.05, back: 0.4, roll: 0.75, way: 84 };
 
   // A floor waits for the first move of the player: there is time to read (tests of the fight switch it off)
   IS.FLOOR_START = { waits: true, keys: ['Space', 'KeyF', 'KeyQ', 'KeyE', 'KeyR', 'KeyV', 'KeyZ', 'KeyX', 'Digit1', 'Digit2', 'Digit3', 'Digit4'] };

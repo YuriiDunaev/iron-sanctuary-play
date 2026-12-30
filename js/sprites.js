@@ -20,25 +20,35 @@ window.IronSanctuary = window.IronSanctuary || {};
     body_pyro: [37, 0.487, 0.5],
     body_techno: [36, 0.5, 0.5],
     boss_archon_tesla_gun: [46, 0.262, 0.5],
-    boss_archon_tesla_hull: [47, 0.49, 0.496],
+    boss_archon_tesla_hull: [49, 0.501, 0.498],
+    boss_archon_tesla_top: [23, 0.5, 0.93],
     boss_behemoth_gun: [46, 0.328, 0.5],
-    boss_behemoth_hull: [51, 0.484, 0.498],
+    boss_behemoth_hull: [51, 0.483, 0.498],
+    boss_behemoth_top: [24, 0.5, 0.93],
     boss_crimson_cardinal_gun: [46, 0.302, 0.5],
-    boss_crimson_cardinal_hull: [47, 0.491, 0.498],
+    boss_crimson_cardinal_hull: [52, 0.49, 0.499],
+    boss_crimson_cardinal_top: [29, 0.5, 0.93],
     boss_crusher_gun: [47, 0.26, 0.5],
-    boss_crusher_hull: [51, 0.448, 0.494],
+    boss_crusher_hull: [55, 0.421, 0.488],
+    boss_crusher_top: [22, 0.5, 0.93],
     boss_drowned_admiral_gun: [46, 0.276, 0.5],
-    boss_drowned_admiral_hull: [50, 0.457, 0.498],
+    boss_drowned_admiral_hull: [62, 0.5, 0.494],
+    boss_drowned_admiral_top: [27, 0.5, 0.93],
     boss_dune_scorpion_gun: [46, 0.264, 0.5],
-    boss_dune_scorpion_hull: [50, 0.455, 0.491],
+    boss_dune_scorpion_hull: [56, 0.458, 0.491],
+    boss_dune_scorpion_top: [36, 0.5, 0.93],
     boss_gear_juggernaut_gun: [46, 0.264, 0.5],
-    boss_gear_juggernaut_hull: [50, 0.474, 0.494],
+    boss_gear_juggernaut_hull: [52, 0.499, 0.498],
+    boss_gear_juggernaut_top: [26, 0.5, 0.93],
     boss_iron_lord_gun: [46, 0.262, 0.5],
-    boss_iron_lord_hull: [51, 0.452, 0.496],
+    boss_iron_lord_hull: [53, 0.497, 0.48],
+    boss_iron_lord_top: [28, 0.5, 0.93],
     boss_leviathan_gun: [46, 0.302, 0.5],
-    boss_leviathan_hull: [54, 0.48, 0.497],
+    boss_leviathan_hull: [54, 0.496, 0.491],
+    boss_leviathan_top: [28, 0.5, 0.93],
     boss_moloch_gun: [46, 0.288, 0.5],
-    boss_moloch_hull: [50, 0.458, 0.499],
+    boss_moloch_hull: [52, 0.486, 0.499],
+    boss_moloch_top: [26, 0.5, 0.93],
     decor_ash_desert: [240, 0.5, 0.5],
     decor_blood_cathedral: [240, 0.5, 0.5],
     decor_catacombs: [240, 0.5, 0.5],
@@ -412,6 +422,24 @@ window.IronSanctuary = window.IronSanctuary || {};
       var m = MANIFEST[name], im = m && load(name).img;
       if (!im || !im.width) return 19;
       return m[0] * (im.width / Math.max(im.width, im.height)) * m[1];
+    },
+
+    // The large enemies of the bestiary are looked at once in a while: they do not stay for the fight
+    dropLarge: function () {
+      Object.keys(large).forEach(function (name) {
+        if (!/^(foe|boss|elite)_/.test(name) || !large[name].ready) return;
+        Object.keys(large[name].tints).forEach(function (k) { large[name].tints[k].width = 0; });
+        delete large[name];
+      });
+    },
+
+    // Coloured outlines are made again when they are needed: a biome has its own colours
+    dropGlows: function () {
+      Object.keys(cache).forEach(function (name) {
+        var e = cache[name];
+        Object.keys(e.glows).forEach(function (k) { e.glows[k].img.width = e.glows[k].img.height = 0; });
+        e.glows = {};
+      });
     },
 
     preload: function () {

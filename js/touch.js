@@ -17,11 +17,13 @@ window.IronSanctuary = window.IronSanctuary || {};
     stick: null,          // { id, ox, oy, x, y } in px of the screen
     hand: null,           // the same for the aim by hand
     target: null,
+    small: false,         // a phone or a tablet, also with a gamepad
 
     init: function (game) {
       this.game = game;
       var self = this;
-      if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) this.setOn(true);
+      this.small = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      if (this.small) this.setOn(true);
 
       // The last used input decides
       window.addEventListener('pointerdown', function (ev) { self.setOn(ev.pointerType === 'touch'); }, true);
@@ -79,7 +81,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // How much smaller the picture is than the screen
     zoom: function (screenH) {
-      return this.on ? Math.min(1, screenH / VIEW_H) : 1;
+      return this.on || (IS.Gamepad.on && this.small) ? Math.min(1, screenH / VIEW_H) : 1;
     },
 
     // The fight needs the phone on its side
@@ -137,9 +139,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       return d > DEAD ? { x: dx / d, y: dy / d } : null;
     },
 
-    // Called before the turret turns
+    // Called before the turret turns, for two thumbs on the glass and for a gamepad
     aim: function () {
-      var g = this.game, p = g.player, dir = this.pull(this.hand), x, y;
+      var g = this.game, p = g.player, pad = IS.Gamepad.on, dir = pad ? IS.Gamepad.hand : this.pull(this.hand), x, y;
       this.byHand = !!dir;
       if (dir) {
         this.target = null;
@@ -155,6 +157,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (dir) {
         x = p.x + dir.x * 200;
         y = p.y + dir.y * 200;
+      }
+      if (pad && g.buildMode) {
+        var at = IS.Gamepad.buildAt();
+        x = at.x;
+        y = at.y;
       }
       g.mouse.worldX = x;
       g.mouse.worldY = y;
@@ -183,7 +190,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       return best;
     },
 
-    // A window of choice opens under a thumb that was pressing the fight: that touch is no choice
+    // A window of choice opens under a thumb that was pressing the fight, on the glass or on a gamepad: that is no choice
     _guardChoice: function (win) {
       var self = this, openedAt = 0, was = false;
       new window.MutationObserver(function () {
@@ -192,7 +199,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         was = open;
       }).observe(win, { attributes: true, attributeFilter: ['class'] });
       win.addEventListener('click', function (ev) {
-        if (!self.on || performance.now() - openedAt >= 450) return;
+        if (!(self.on || IS.Gamepad.on) || performance.now() - openedAt >= 450) return;
         ev.stopPropagation();
         ev.preventDefault();
       }, true);

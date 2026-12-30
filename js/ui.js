@@ -293,9 +293,9 @@ window.IronSanctuary = window.IronSanctuary || {};
         self.els.tooltip.innerHTML =
           '<div class="tooltip-box rarity-rare">' +
             '<div class="tt-name" style="color:' + ord.color + '">' + ord.name + ' · ' + def.name + '</div>' +
-            '<div class="tt-type">[V] · откат ' + ord.cooldown + ' с</div>' +
+            '<div class="tt-type">' + IS.PadSigns.keys('[V]') + ' · откат ' + ord.cooldown + ' с</div>' +
             '<div class="tt-affix" style="color:#efe6d4">' + ord.desc + '</div>' +
-            '<div class="tt-hint">ПКМ или [Shift+V]: другой приказ</div>' +
+            '<div class="tt-hint">' + (IS.Gamepad.on ? 'Держать: другой приказ' : 'ПКМ или [Shift+V]: другой приказ') + '</div>' +
           '</div>';
         self.moveTooltip(ev);
       });
@@ -792,7 +792,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       });
       self._drawAsLoaded('bestiary', draw);
       var art = (group.boss ? 'boss_' : 'foe_') + (group.elite ? 'soldier' : id);
-      IS.Sprites.whenLarge([art + '_hull', art + '_gun', id], function () {
+      IS.Sprites.whenLarge([art + '_hull', art + '_gun', art + '_top', id], function () {
         if (self.menuStep === 'bestiary' && box.getAttribute('data-foe') === id) draw();
       });
     };
@@ -1134,7 +1134,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     var div = document.createElement('div');
     div.className = 'banner-toast' + (kind ? (' ' + kind) : '');
-    div.innerHTML = IS.Icons.rich(IS.Touch.text(text));
+    div.innerHTML = IS.PadSigns.keys(IS.Icons.rich(IS.Touch.text(text)));
     this._say(div, /danger/.test(kind || ''));
   };
 
@@ -1161,6 +1161,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   UIManager.prototype._show = function (div) {
     var self = this;
     div._shown = performance.now();
+    IS.PadSigns.swap(div); // the input may have changed while it waited
     this.els.bannerContainer.appendChild(div);
     clearTimeout(this._sayTimer);
     this._sayTimer = setTimeout(function () {
@@ -1259,7 +1260,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     var div = document.createElement('div');
     div.className = 'log-line';
-    div.innerHTML = IS.Icons.rich(IS.Touch.text(text));
+    div.innerHTML = IS.PadSigns.keys(IS.Icons.rich(IS.Touch.text(text)));
     this.els.eventLog.appendChild(div);
     setTimeout(function () {
       if (div.parentNode) div.parentNode.removeChild(div);
@@ -1336,7 +1337,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var img = document.getElementById('cct-portrait');
     var txtEl = document.getElementById('cct-text');
     if (img && IS.Icons && IS.Icons.crewSrc) img.src = IS.Icons.crewSrc(crewId);
-    if (txtEl) txtEl.textContent = '«' + IS.Touch.text(text) + '»';
+    if (txtEl) txtEl.innerHTML = '«' + IS.PadSigns.keys(IS.Icons.rich(IS.Touch.text(text))) + '»';
     el.style.borderColor = (def && def.accentColor) || '#ffd85e';
     el.classList.remove('hidden');
     if (this._crewCalloutTimer) clearTimeout(this._crewCalloutTimer);
@@ -1354,7 +1355,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (key === this._promptKey) return;
     this._promptKey = key;
     el.textContent = '';
-    if (text) el.appendChild(document.createElement('span')).textContent = text;
+    if (text) el.appendChild(document.createElement('span')).innerHTML = IS.PadSigns.keys(IS.Icons.rich(text));
     (actions || []).forEach(function (a) {
       var btn = document.createElement('button');
       btn.textContent = a[0];
@@ -1364,10 +1365,14 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // ==================== BUILD BAR ====================
+  UIManager.prototype.sayGoalGo = function () {
+    document.getElementById('goal-card-go').innerHTML = IS.PadSigns.keys(this.goalCardTeaches ? IS.Lessons.phrase('move') : 'Поезжайте, когда готовы');
+  };
+
   // One line of the learning plan; the fight goes on
   UIManager.prototype.showLessonHint = function (text) {
     var el = document.getElementById('lesson-hint');
-    el.textContent = IS.Touch.text(text);
+    el.innerHTML = IS.PadSigns.keys(IS.Icons.rich(IS.Touch.text(text)), true);
     el.classList.toggle('hidden', !text);
   };
 
@@ -1376,21 +1381,29 @@ window.IronSanctuary = window.IronSanctuary || {};
     var p = g.player;
     var bar = document.getElementById('build-bar');
     if (!bar || !p) return;
+    var side = function (name) { // LB and RB choose what to build
+      var el = document.createElement('span');
+      el.className = 'pad-only';
+      el.innerHTML = IS.PadSigns.sign(name);
+      bar.appendChild(el);
+    };
     bar.innerHTML = '';
+    side('LB');
     for (var i = 0; i < IS.BUILD_BLUEPRINTS.length; i++) {
       (function (bp, idx) {
         var btn = document.createElement('button');
         btn.className = 'bp-btn' + (g.selectedBlueprint === bp.id ? ' active' : '');
         btn.title = bp.desc;
-        btn.innerHTML = '<span>' + (idx + 1) + '</span> ' + IS.Icons.sign(bp.art || 'ui_brick') + '<span>' + bp.name + ' (' + g.blueprintCost(bp) + '●)</span>';
+        btn.innerHTML = '<span class="keys-only">' + (idx + 1) + '</span> ' + IS.Icons.sign(bp.art || 'ui_brick') + '<span>' + bp.name + ' (' + g.blueprintCost(bp) + '●)</span>';
         if (p.gold < g.blueprintCost(bp)) btn.style.opacity = '0.45';
         btn.onclick = function () { g.selectBlueprint(bp.id); };
         bar.appendChild(btn);
       })(IS.BUILD_BLUEPRINTS[i], i);
     }
+    side('RB');
     var exitBtn = document.createElement('button');
     exitBtn.className = 'bp-btn';
-    exitBtn.textContent = IS.Touch.text('✕ Выход [Esc]');
+    exitBtn.innerHTML = IS.PadSigns.keys(IS.Touch.text('✕ Выход [Esc]'));
     exitBtn.onclick = function () { g.setBuildMode(false); };
     bar.appendChild(exitBtn);
   };
@@ -1517,7 +1530,8 @@ window.IronSanctuary = window.IronSanctuary || {};
         document.getElementById('goal-card-text').textContent = goal.text;
         document.getElementById('goal-card-why').textContent = IS.FLOOR_MODES[g.floorMode].why;
         // Somebody new to the game learns here how to drive
-        document.getElementById('goal-card-go').textContent = IS.Lessons.saysNext(g, 'move') ? IS.Lessons.phrase('move') : 'Поезжайте, когда готовы';
+        this.goalCardTeaches = IS.Lessons.saysNext(g, 'move');
+        this.sayGoalGo();
         this._goalCardUntil = nowMs + 5000;
       }
     }
@@ -1832,6 +1846,17 @@ window.IronSanctuary = window.IronSanctuary || {};
     return ['', '', 'II', 'III', 'IV', 'V'][rank] || '';
   }
 
+  // The panel is refreshed 15 times a second: the page is touched only where something has changed
+  function put(el, text) {
+    text = String(text);
+    if (el.textContent !== text) el.textContent = text;
+  }
+  function putHtml(el, html) {
+    if (el._html === html) return;
+    el._html = html;
+    el.innerHTML = html;
+  }
+
   UIManager.prototype.updateHud = function (force) {
     var nowMs = performance.now();
     if (!force && nowMs - this._lastHudTick < 65) return;
@@ -1842,7 +1867,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var map = g.map;
     if (!p || !map) return;
 
-    this.els.floorLabel.textContent = g.floorLabel(map.floor, g.circle) + ' · ' + map.theme.name;
+    put(this.els.floorLabel, g.floorLabel(map.floor, g.circle) + ' · ' + map.theme.name);
     this.els.floorLabel.title = (map.theme && map.theme.shortDesc) || '';
     this._updateGoal(nowMs);
 
@@ -1854,7 +1879,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // Sacred Eagle HP
     var eaglePct = Math.max(0, Math.min(100, (g.eagleHp / g.eagleMaxHp) * 100));
-    this.els.relicHpText.textContent = Math.ceil(g.eagleHp) + ' / ' + g.eagleMaxHp;
+    put(this.els.relicHpText, Math.ceil(g.eagleHp) + ' / ' + g.eagleMaxHp);
     this.els.relicHpBar.style.width = eaglePct + '%';
     this.els.relicPanel.classList.toggle('under-attack', g.eagleAlertTimer > 0);
 
@@ -1865,29 +1890,29 @@ window.IronSanctuary = window.IronSanctuary || {};
         this._bossFace = g.activeBoss.typeId;
         this.els.bossFace.src = IS.Icons.path('boss_' + this._bossFace);
       }
-      this.els.bossName.textContent = g.activeBoss.name;
+      put(this.els.bossName, g.activeBoss.name);
       this.els.bossHpBar.style.width = Math.max(0, (g.activeBoss.hp / g.activeBoss.maxHp) * 100) + '%';
     } else {
       this.els.bossPanel.classList.add('hidden');
     }
 
-    this.els.goldCount.textContent = p.gold;
-    this.els.levelCount.textContent = p.level;
+    put(this.els.goldCount, p.gold);
+    put(this.els.levelCount, p.level);
 
     var hpPct = Math.max(0, Math.min(100, (p.hp / p.stats.maxHp) * 100));
     var mpPct = Math.max(0, Math.min(100, (p.energy / p.stats.maxEnergy) * 100));
     this.els.hpOrbFill.style.setProperty('--fill', hpPct + '%'); // the height of an orb, the width of a bar on a phone
-    this.els.hpOrbText.innerHTML = '<b>' + Math.ceil(p.hp) + '</b><small>/ ' + p.stats.maxHp + '</small>';
+    putHtml(this.els.hpOrbText, '<b>' + Math.ceil(p.hp) + '</b><small>/ ' + p.stats.maxHp + '</small>');
     document.getElementById('hp-orb').classList.toggle('low-hp', hpPct < 30);
     this.els.mpOrbFill.style.setProperty('--fill', mpPct + '%');
-    this.els.mpOrbText.innerHTML = '<b>' + Math.floor(p.energy) + '</b><small>/ ' + p.stats.maxEnergy + '</small>';
-    this.els.flaskCharges.textContent = p.flaskCharges;
+    putHtml(this.els.mpOrbText, '<b>' + Math.floor(p.energy) + '</b><small>/ ' + p.stats.maxEnergy + '</small>');
+    put(this.els.flaskCharges, p.flaskCharges);
     document.getElementById('flask-btn').classList.toggle('empty', p.flaskCharges <= 0);
 
     var xpPct = Math.min(100, (p.xp / p.xpToNext) * 100);
     this.els.xpBarFill.style.width = xpPct + '%';
-    this.els.xpBarText.textContent = p.xp + ' / ' + p.xpToNext;
-    document.getElementById('xp-level').textContent = 'Ур. ' + p.level;
+    put(this.els.xpBarText, p.xp + ' / ' + p.xpToNext);
+    put(document.getElementById('xp-level'), 'Ур. ' + p.level);
 
     // Single unified Command Center badge count (only for UNLOCKED systems!)
     var treeUnlocked = g.isSystemUnlocked('tree');
@@ -1900,7 +1925,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       (skillsUnlocked && p.newSkillBadge > 0 ? 1 : 0);
     if (totalAlerts > 0) {
       this.els.cmdBadgeDot.classList.remove('hidden');
-      this.els.cmdBadgeDot.textContent = totalAlerts;
+      put(this.els.cmdBadgeDot, totalAlerts);
     } else {
       this.els.cmdBadgeDot.classList.add('hidden');
     }
@@ -1937,12 +1962,12 @@ window.IronSanctuary = window.IronSanctuary || {};
         if (cdOrd) {
           var remOrd = g.crewOrderCd || 0;
           cdOrd.classList.toggle('active', remOrd > 0.05);
-          cdOrd.textContent = remOrd > 0.05 ? remOrd.toFixed(1) : '';
+          put(cdOrd, remOrd > 0.05 ? remOrd.toFixed(1) : '');
         }
         var tagOrd = document.getElementById('crew-order-tag');
         if (tagOrd) {
           var cnt = g.runCrew.length;
-          tagOrd.textContent = cnt > 1 ? ((g.runCrew.indexOf(activeCid) + 1) + '/' + cnt) : 'Приказ';
+          put(tagOrd, cnt > 1 ? ((g.runCrew.indexOf(activeCid) + 1) + '/' + cnt) : 'Приказ');
         }
       }
     }
@@ -1970,10 +1995,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (g.freezeTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.sign('wpn_frost') + 'Заморозка ' + g.freezeTimer.toFixed(1) + ' с</span>';
     if (p.shieldTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.sign('slot_hull') + 'Эгида ' + p.shieldTimer.toFixed(1) + ' с</span>';
     if (p.overchargeTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.sign('tal_chain') + 'Перегрузка ' + p.overchargeTimer.toFixed(1) + ' с</span>';
-    this.els.buffBar.innerHTML = buffsHtml;
+    putHtml(this.els.buffBar, buffsHtml);
 
     var primaryKey = document.querySelector('.skill-slot[data-skill="primary"] .skill-key');
-    if (primaryKey) primaryKey.textContent = g.autoFire ? 'Авто' : 'ЛКМ';
+    if (primaryKey) IS.PadSigns.put(primaryKey, g.autoFire ? 'Авто' : 'ЛКМ', g.autoFire ? 'Авто' : 'ЛКМ');
 
     // Update universal Dash [Space] slot
     var dashCd = document.getElementById('cd-dash');
@@ -1981,14 +2006,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       var dashSlot = dashCd.parentElement;
       var dRem = p.cooldowns.dash || 0;
       dashCd.classList.toggle('active', dRem > 0.05);
-      dashCd.textContent = dRem > 0.05 ? dRem.toFixed(1) : '';
+      put(dashCd, dRem > 0.05 ? dRem.toFixed(1) : '');
       var dRankEl = document.getElementById('rank-dash');
-      if (dRankEl) dRankEl.textContent = rankLabel(p.getSkillRank('dash'));
+      if (dRankEl) put(dRankEl, rankLabel(p.getSkillRank('dash')));
       var dCost = dashSlot.querySelector('.skill-cost');
       if (p.stats.bloodMagic) {
-        if (dCost) { dCost.textContent = '8%HP'; dCost.style.color = '#ff6b82'; }
+        if (dCost) { put(dCost, '8%HP'); dCost.style.color = '#ff6b82'; }
       } else {
-        if (dCost) { dCost.textContent = String(g.getSkillCost('dash')); dCost.style.color = '#74b4ff'; }
+        if (dCost) { put(dCost, String(g.getSkillCost('dash'))); dCost.style.color = '#74b4ff'; }
       }
       dashSlot.classList.toggle('no-mana', !g.canPaySkill('dash'));
     }
@@ -2019,26 +2044,26 @@ window.IronSanctuary = window.IronSanctuary || {};
           this._lastSlotSkillIds[s] = '__empty__';
           iconEl.innerHTML = '+';
         }
-        rankEl.textContent = '';
-        costEl.textContent = 'Выбрать';
+        put(rankEl, '');
+        put(costEl, 'Выбрать');
         costEl.style.color = '#ffd85e';
         cdEl.classList.remove('active');
-        cdEl.textContent = '';
+        put(cdEl, '');
         sEl.classList.remove('no-mana');
       } else {
         if (this._lastSlotSkillIds[s] !== sid) {
           this._lastSlotSkillIds[s] = sid;
           iconEl.innerHTML = IS.Icons.skill(sid);
         }
-        rankEl.textContent = rankLabel(p.getSkillRank(sid));
+        put(rankEl, rankLabel(p.getSkillRank(sid)));
         var rem = p.cooldowns[sid] || 0;
         cdEl.classList.toggle('active', rem > 0.05);
-        cdEl.textContent = rem > 0.05 ? rem.toFixed(1) : '';
+        put(cdEl, rem > 0.05 ? rem.toFixed(1) : '');
         if (p.stats.bloodMagic) {
-          costEl.textContent = '8%HP';
+          put(costEl, '8%HP');
           costEl.style.color = '#ff6b82';
         } else {
-          costEl.textContent = String(g.getSkillCost(sid));
+          put(costEl, String(g.getSkillCost(sid)));
           costEl.style.color = '#74b4ff';
         }
         sEl.classList.toggle('no-mana', !g.canPaySkill(sid));
@@ -2058,10 +2083,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     var html =
       '<div class="tooltip-box rarity-rare">' +
         '<div class="tt-name" style="color:' + (sk.color || '#ffd85e') + '">' + sk.name + ' · ранг ' + rank + '/' + (sk.maxRank || 5) + '</div>' +
-        '<div class="tt-type">[' + keyLabel + '] · откат ' + sk.cooldown + ' с · ' + this._skillCostText(skillId) + '</div>' +
+        '<div class="tt-type">' + IS.PadSigns.keys('[' + keyLabel + ']') + ' · откат ' + sk.cooldown + ' с · ' + this._skillCostText(skillId) + '</div>' +
         '<div class="tt-affix" style="color:#efe6d4">' + sk.desc + '</div>' +
         '<div class="tt-affix" style="color:#6eff80;margin-top:5px">▲ ' + sk.rankDesc + '</div>' +
-        '<div class="tt-hint">Сменить или улучшить: [K]</div>' +
+        '<div class="tt-hint">' + IS.PadSigns.keys('Сменить или улучшить: [K]') + '</div>' +
       '</div>';
     this.els.tooltip.className = '';
     this.els.tooltip.innerHTML = html;
@@ -2151,7 +2176,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       return card('skill-place' + (chosen ? ' chosen' : ''), id,
         (id ? IS.Icons.skillPicture(id, 'tank-card-pic') : '<span class="tank-card-pic skill-hole"></span>') +
         '<span class="tank-card-body"><b>' + (id ? IS.SKILLS[id].name : 'Свободно') + '</b>' +
-        (id ? '<span class="upg-pips">' + pipsHtml(p.getSkillRank(id), IS.SKILLS[id].maxRank) + '</span>' : '') + '</span><kbd>' + key + '</kbd>', onclick);
+        (id ? '<span class="upg-pips">' + pipsHtml(p.getSkillRank(id), IS.SKILLS[id].maxRank) + '</span>' : '') + '</span><kbd>' + IS.PadSigns.keys('[' + key + ']').replace(/\[|\]/g, '') + '</kbd>', onclick);
     }
 
     var slots = document.getElementById('skill-places');

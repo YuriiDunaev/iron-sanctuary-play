@@ -32,9 +32,9 @@
   };
 
   IS.LESSONS = [
-    { id: 'move', floor: 1, text: 'Ехать: W, A, S, D', touch: 'Ведите левым пальцем, и танк поедет', when: always,
+    { id: 'move', floor: 1, text: 'Ехать: W, A, S, D', pad: 'Ехать: [WASD]', touch: 'Ведите левым пальцем, и танк поедет', when: always,
       done: function (g) { return IS.UTILS.dist(g.player.x, g.player.y, g.floorSpawnPos.x, g.floorSpawnPos.y) > 80; } },
-    { id: 'aim', floor: 1, text: 'Цельтесь мышью. Пушка стреляет сама', touch: 'Пушка сама целится в ближнего врага', when: function (g) { return near(g, 520, always); },
+    { id: 'aim', floor: 1, text: 'Цельтесь мышью. Пушка стреляет сама', pad: 'Пушка сама целится в ближнего врага', touch: 'Пушка сама целится в ближнего врага', when: function (g) { return near(g, 520, always); },
       done: function (g) { return g.kills > 0; } },
     { id: 'kit', floor: 1, text: 'Починить танк: F', el: 'flask-btn',
       when: function (g) { return g.player.hp < g.player.stats.maxHp * 0.55 && g.player.flaskCharges > 0; } },
@@ -55,7 +55,7 @@
     { id: 'charge', floor: 3, text: 'Гончая разгоняется для тарана. Уйдите с её пути',
       when: function (g) { return near(g, 430, function (e) { return e.typeId === 'scout' && e.strikeOn === 'warn'; }); } },
 
-    { id: 'skill1', floor: 4, text: 'Умение: правая кнопка мыши', touch: 'Это умение. Нажмите', el: 'active-slot-0', when: crowd },
+    { id: 'skill1', floor: 4, text: 'Умение: правая кнопка мыши', pad: 'Умение: [ПКМ]', touch: 'Это умение. Нажмите', el: 'active-slot-0', when: crowd },
     { id: 'skills', floor: 4 },
     { id: 'barrel', floor: 4, text: 'Стреляйте по бочкам рядом с врагами', when: prop('barrel') },
     { id: 'sniper', floor: 4, enemy: true, text: 'Егерь наводит луч и стреляет. Уйдите с луча', when: type('sniper') },
@@ -195,7 +195,7 @@
       return IS.LESSONS.find(function (l) { return l.text && !g.meta.taught[l.id] && self.open(g, l.id) && l.when(g); }) || null;
     },
 
-    phrase: function (id) { return (IS.Touch.on && BY_ID[id].touch) || BY_ID[id].text; },
+    phrase: function (id) { return (IS.Gamepad.on && BY_ID[id].pad) || (IS.Touch.on && BY_ID[id].touch) || BY_ID[id].text; },
 
     // The hint is about to say it: a banner with the same words is not needed
     saysNext: function (g, id) {
@@ -221,7 +221,7 @@
       if (!next) return;
       taught[next.id] = 1;
       g.lessonHint = { id: next.id, age: 0 };
-      g.ui.showLessonHint((IS.Touch.on && next.touch) || next.text);
+      g.ui.showLessonHint(this.phrase(next.id));
     },
 
     // Buttons to highlight: open and not used yet

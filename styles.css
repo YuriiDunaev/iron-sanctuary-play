@@ -457,7 +457,7 @@ body:has(#goal-card:not(.hidden)) #banner-container { top: 262px; }
 .orb-text small { font-size: 11px; font-weight: 700; color: rgba(255, 255, 255, 0.78); }
 
 .hp-orb.low-hp {
-  animation: lowHpPulse 0.9s ease-in-out infinite alternate;
+  animation: lowHpPulse 0.9s steps(8) infinite alternate;
 }
 
 @keyframes lowHpPulse {
@@ -1403,28 +1403,31 @@ body.window-open .crew-recruit-banner {
   transform: translate(-50%, -50%);
   background: url('assets/icons/menu_scene.jpg') center / 100% 100%;
 }
-/* The same picture, brighter, seen only where it burns. Only the opacity moves */
+/* The same picture, brighter, in small pieces where it burns: a layer of the whole screen would warm a phone.
+   --x, --y: the middle of a fire, --w, --h: how far its light goes, all in % of the picture. Only the opacity moves */
 .scene-light {
   position: absolute;
-  inset: 0;
-  background: inherit;
+  left: calc((var(--x) - var(--w)) * 1%);
+  top: calc((var(--y) - var(--h)) * 1%);
+  width: calc(var(--w) * 2%);
+  height: calc(var(--h) * 2%);
+  background: url('assets/icons/menu_scene.jpg');
+  background-size: calc(5000% / var(--w)) calc(5000% / var(--h));
+  background-position: calc((var(--x) - var(--w)) / (100 - 2 * var(--w)) * 100%) calc((var(--y) - var(--h)) / (100 - 2 * var(--h)) * 100%);
+  -webkit-mask-image: radial-gradient(closest-side, #000 var(--hot, 12%), transparent);
+  mask-image: radial-gradient(closest-side, #000 var(--hot, 12%), transparent);
   filter: brightness(1.9) saturate(1.15);
   opacity: 0.3;
   will-change: opacity;
 }
 .scene-light.lamps {
-  -webkit-mask-image: radial-gradient(7% 13% at 6.6% 48%, #000 12%, transparent), radial-gradient(7% 13% at 93.4% 48%, #000 12%, transparent), radial-gradient(3.5% 6% at 5.4% 73.5%, #000 12%, transparent);
-  mask-image: radial-gradient(7% 13% at 6.6% 48%, #000 12%, transparent), radial-gradient(7% 13% at 93.4% 48%, #000 12%, transparent), radial-gradient(3.5% 6% at 5.4% 73.5%, #000 12%, transparent);
   animation: scene-flicker 7s linear infinite;
 }
 .scene-light.far {
-  -webkit-mask-image: radial-gradient(5% 10% at 23.5% 58%, #000 12%, transparent), radial-gradient(3.5% 7% at 31.7% 63.5%, #000 12%, transparent), radial-gradient(3% 6% at 64% 65.7%, #000 12%, transparent), radial-gradient(10% 19% at 50% 31%, rgba(0, 0, 0, 0.6) 30%, transparent);
-  mask-image: radial-gradient(5% 10% at 23.5% 58%, #000 12%, transparent), radial-gradient(3.5% 7% at 31.7% 63.5%, #000 12%, transparent), radial-gradient(3% 6% at 64% 65.7%, #000 12%, transparent), radial-gradient(10% 19% at 50% 31%, rgba(0, 0, 0, 0.6) 30%, transparent);
   animation: scene-flicker 11s linear -4s infinite reverse;
 }
 .scene-light.boss {
-  -webkit-mask-image: radial-gradient(7% 5% at 75.5% 63.5%, #000 40%, transparent), radial-gradient(8% 7% at 77% 70.5%, #000 40%, transparent), radial-gradient(4% 5% at 76% 55%, #000 30%, transparent);
-  mask-image: radial-gradient(7% 5% at 75.5% 63.5%, #000 40%, transparent), radial-gradient(8% 7% at 77% 70.5%, #000 40%, transparent), radial-gradient(4% 5% at 76% 55%, #000 30%, transparent);
+  --hot: 40%;
   animation: scene-ember 9s ease-in-out infinite;
 }
 /* The ground is dark: the row of buttons lies there */
@@ -2310,7 +2313,7 @@ button.home-cell { cursor: pointer; }
 
 body.window-open #lesson-hint { display: none; }
 
-.lesson-new { animation: lesson-new 1.1s ease-in-out infinite alternate; }
+.lesson-new { animation: lesson-new 1.1s steps(8) infinite alternate; }
 @keyframes lesson-new {
   from { box-shadow: 0 0 0 1px #6eff80; }
   to { box-shadow: 0 0 0 3px #6eff80, 0 0 18px rgba(110, 255, 128, 0.75); }
@@ -4016,3 +4019,76 @@ body.touch .forge-cell > i { top: 4px; right: 5px; font-size: 15px; }
   .forge-stop .gp-text em { line-height: 1.15; }
   .forge-stop .gp-actions { width: 108px; }
 }
+
+/* ==================== GAMEPAD (specs/gamepad/) ==================== */
+/* One frame for all buttons: it stands around the chosen one, so a button needs no look of its own for it */
+#pad-frame {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 95;
+  box-sizing: border-box;
+  border: 4px solid #ffd85e;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px #1a0f08, 0 0 26px 4px rgba(255, 200, 70, 0.6);
+  pointer-events: none;
+}
+#pad-frame.hidden { display: none; }
+body.pad, body.pad * { cursor: none !important; }
+body.pad :focus-visible { outline: none !important; }
+
+/* The signs of the buttons (js/padsigns.js). They stand where a keyboard has its keys */
+body.pad .keys-only, body:not(.pad) .pad-only { display: none !important; }
+.pad-sign {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  border: 0.08em solid #c9974a;
+  border-radius: 50%;
+  background: #120c0a;
+  color: #ffe9b8;
+  font-family: var(--head-font);
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: middle;
+  text-shadow: none;
+}
+span.pad-sign { font-size: calc(var(--sign) * 0.62); width: 1.613em; height: 1.613em; border-width: 0.13em; }
+svg.pad-sign { width: var(--sign); height: var(--sign); border: 0; background: none; overflow: visible; }
+.pad-sign.ps-LB, .pad-sign.ps-RB, .pad-sign.ps-LT, .pad-sign.ps-RT { width: 2.2em; border-radius: 0.6em 0.26em 0.26em 0.26em; }
+.pad-sign.ps-RB { border-radius: 0.26em 0.6em 0.26em 0.26em; }
+.pad-sign.ps-LT, .pad-sign.ps-RT { border-radius: 0.8em 0.8em 0.26em 0.26em; }
+.ps-body { fill: #120c0a; stroke: #c9974a; stroke-width: 1.8; stroke-linejoin: round; }
+.ps-knob { fill: #3a2b1d; stroke: #ffe9b8; stroke-width: 1.2; }
+.ps-fill, .pad-sign text { fill: #ffe9b8; }
+.ps-line { fill: none; stroke: #ffe9b8; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.pad-sign text { font: 600 10px var(--head-font); text-anchor: middle; }
+body { --sign: 24px; }
+
+/* On the panel a sign hangs on the lower edge of its picture */
+body.pad .skill-key, body.pad .hotkey-tag { min-width: 0; padding: 0; right: auto; left: 50%; bottom: -11px; transform: translateX(-50%); border: 0; background: none; box-shadow: none; line-height: 0; }
+body.pad .skill-key:empty { display: none; }
+#btn-siege .pad-only { --sign: 18px; margin-left: 3px; }
+#btn-pause { position: relative; }
+#btn-pause .pad-only { --sign: 20px; position: absolute; left: 50%; bottom: -13px; line-height: 0; transform: translateX(-50%); }
+.cmd-tabs .pad-only, .cmd-head > .pad-only { --sign: 28px; align-self: center; flex: none; line-height: 0; }
+.set-keys [data-sign] { --sign: 34px; display: inline-flex; gap: 6px; }
+@media (max-width: 1100px), (max-height: 620px) { .set-keys [data-sign] { --sign: 20px; gap: 3px; } }
+@media (max-width: 950px) and (min-width: 621px) {
+  .set-keys.pad-only { grid-template-columns: 1fr 1.1fr 1fr 1.35fr 1fr; gap: 2px 4px; }
+  .set-keys.pad-only div { gap: 4px; }
+}
+@media (max-width: 760px) and (min-width: 621px) { .set-keys.pad-only { font-size: 11.5px; } .set-keys [data-sign] { --sign: 17px; gap: 2px; } }
+body.pad .menu-big:has(> .back-sign) { flex-direction: row; align-items: center; }
+.back-sign { --sign: 28px; margin-right: 10px; line-height: 0; }
+body.pad .skill-place kbd { padding: 0; border: 0; background: none; line-height: 0; }
+body.pad.building #lesson-hint { bottom: 212px; }
+#pad-frame [data-sign] { --sign: 28px; position: absolute; right: -12px; bottom: -12px; line-height: 0; }
+#pad-frame.slides [data-sign] { display: none; } /* a slider goes left and right, there is nothing to press */
+body.pad #context-prompt, body.pad #build-bar .bp-btn { font-size: 16px; }
+body.pad #context-prompt { width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 5px 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.pad #build-bar .bp-btn.active { border-color: #ffd85e; background: #4a2f14; color: #ffe9b8; }

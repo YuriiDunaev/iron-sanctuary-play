@@ -127,15 +127,17 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.goldEarned = 0;
     this.entitySeq = 1;
 
+    this.pace = { level: 0, n: 0, late: 0, first: 0, rest: PACE_REST, fixed: false };
     this._bindInputs();
     this._onResize();
     window.addEventListener('resize', this._onResize.bind(this));
     IS.Touch.init(this);
+    IS.Gamepad.init(this);
     IS.Update.init(this);
   }
 
   Game.prototype._onResize = function () {
-    var w = window.innerWidth, h = window.innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+    var w = window.innerWidth, h = window.innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1) * PACE_SHARP[this.pace.level];
     // On a phone more of the map fits in: the picture is drawn smaller
     this.zoom = IS.Touch.zoom(h);
     this.dpr = dpr * this.zoom;
@@ -151,6 +153,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype._moveInput = function () {
     var x = 0, y = 0;
     if (IS.Touch.on) return IS.Touch.pull(IS.Touch.stick) || { x: 0, y: 0 };
+    if (IS.Gamepad.on) return IS.Gamepad.drive || { x: 0, y: 0 };
     if (this.keys.KeyW || this.keys.ArrowUp) y -= 1;
     if (this.keys.KeyS || this.keys.ArrowDown) y += 1;
     if (this.keys.KeyA || this.keys.ArrowLeft) x -= 1;
@@ -1272,6 +1275,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     this._clearMoments();
     this.startHold = true;
     this.ui.clearBanners(); // news of the floor before
+    IS.Sprites.dropLarge();
+    this.pace.n = this.pace.late = 0;
+    this.pace.rest = PACE_REST;
     var loadOpts = opts || {};
     var isResume = !!loadOpts.isResume;
     if (!isResume) IS.Contracts.fact(this, 'eagleHit', false);
@@ -2128,7 +2134,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!this.running) return;
     var rawDt = Math.min(0.08, Math.max(0, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
+    // Safari gives whole milliseconds: 16, 17, 17. Counted as they are, some frames would get no step and the next two
+    if (Math.abs(rawDt - 1 / 60) < 0.0021) rawDt = 1 / 60;
+    else if (Math.abs(rawDt - 1 / 120) < 0.0012) rawDt = 1 / 120;
 
+    var rawFrame = rawDt;
     var upright = IS.Touch.upright(); // the fight, slow motion too, waits until the phone is turned
     if (!upright && !this.ui.isModalOpen()) rawDt *= this._timeScale(rawDt);
     var modalOpen = upright || this.ui.isModalOpen();
@@ -2139,7 +2149,9 @@ window.IronSanctuary = window.IronSanctuary || {};
         this._simAccum = 0;
         this.ui.updateHud();
         this.renderer.render(this);
+        this._lookAt = null;
       } else if (!modalOpen) {
+        this._watchPace(rawFrame);
         // Fixed 1/60s physics & combat timestep (consistent DPS & zero bullet tunneling on low FPS!)
         var FIXED_DT = 1 / 60;
         this._simAccum += rawDt;
@@ -2149,7 +2161,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           this.update(FIXED_DT);
           this._simAccum = Math.max(0, this._simAccum - FIXED_DT);
           steps++;
-          if (!this.running || this.ui.isModalOpen()) {
+          if (!this.running || this.ui.isModalOpen() || (this.goalView && this.goalView.boss)) { // he comes: the fight stands from this step
             this._simAccum = 0;
             break;
           }
@@ -2157,7 +2169,10 @@ window.IronSanctuary = window.IronSanctuary || {};
         this.inFrame = false;
         // Discard leftover accumulator after lag spikes (<15 FPS) so the game never fast-forwards!
         if (steps >= 4 && this._simAccum > FIXED_DT) this._simAccum = 0;
-        if (this.running) this.renderer.render(this);
+        // A screen of 120 frames a second: between two steps nothing has moved but the mouse
+        var look = this.mouse.x + '|' + this.mouse.y;
+        if (this.running && (steps || look !== this._lookAt)) this.renderer.render(this);
+        this._lookAt = look;
       } else {
         this._simAccum = 0;
       }
@@ -2179,6 +2194,33 @@ window.IronSanctuary = window.IronSanctuary || {};
     } catch (err) {
       console.error('Tankonaut frame error:', err);
     }
+  };
+
+  // A weak phone (specs/steady-frames/): while too many frames come late, the game gives up the rays of light, then
+  // some sharpness, step by step. If all the steps did not help, the frames are late for another reason (a phone
+  // that saves its battery shows 30 to everybody), and the full picture comes back for good.
+  var PACE_FRAMES = 100, PACE_REST = 40, PACE_LATE = 0.2, PACE_SHARP = [1, 1, 0.82, 0.68];
+  Game.prototype._watchPace = function (dt) {
+    var p = this.pace, last = PACE_SHARP.length - 1;
+    if (p.fixed || dt <= 0) return;
+    if (p.rest > 0) { p.rest--; return; } // the first moments after a change or on a new floor
+    p.n++;
+    if (dt > 1 / 46) p.late++;
+    if (p.n < PACE_FRAMES) return;
+    var share = p.late / p.n;
+    p.n = p.late = 0;
+    if (share <= PACE_LATE) return;
+    if (!p.level) p.first = share;
+    if (p.level < last) return this._setPace(p.level + 1);
+    p.fixed = true;
+    if (share > p.first * 0.75) this._setPace(0);
+  };
+
+  Game.prototype._setPace = function (level) {
+    this.pace.level = level;
+    this.pace.rest = PACE_REST;
+    this._onResize();
+    this._lookAt = null; // the canvas is empty now
   };
 
   // ---- Strong moments (specs/quick-joy/, scenario 4) ----
@@ -2241,6 +2283,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // Skills, repair and orders do nothing while the floor waits, so the first one is not wasted
   Game.prototype._answerFloorStart = function (fights) {
     if (!this.running || this.ui.isModalOpen() || (this.floorWaits() && this.ui.crewCardOpen)) return;
+    if (this.goalView && this.goalView.boss) return; // keys are held in a fight: they must not cut the entrance
     if (this.goalView || this.goalViewDue) this.endGoalView();
     else if (fights) this.startHold = false;
   };
@@ -2248,7 +2291,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // The camera goes to the nearest target and comes back. Nothing of the fight is counted meanwhile.
   // True while it lasts.
   Game.prototype._stepGoalView = function (dt) {
-    var V = IS.GOAL_VIEW, v = this.goalView;
+    var v = this.goalView, V = v && v.boss ? IS.BOSS_VIEW : IS.GOAL_VIEW;
     if (this.goalViewDue) {
       this.goalViewDue = false;
       var at = this._goalViewPoint();
@@ -2257,6 +2300,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     if (!v) return false;
     v.t += dt;
+    if (v.boss) {
+      this.shake = Math.max(0, this.shake - dt * 2.2);
+      if (!v.landed && v.t >= V.go + (v.wakes ? 0 : V.roll)) { // the whole weight comes to a stop, or the engine starts
+        v.landed = true;
+        this.shakeScreen(1);
+        IS.Sound.playExplosion(true);
+      }
+    }
     if (v.t >= V.wait + V.go + V.stay + V.back) {
       this.endGoalView();
       return false;
@@ -2267,6 +2318,30 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.camX += (v.x1 - this.camX) * k;
     this.camY += (v.y1 - this.camY) * k;
     return true;
+  };
+
+  // The boss comes in while the fight stands. Only a view: he is in his place already. Out of the portal
+  // when it is near, through the breach of a siege, else from the north; a sleeping one wakes where he is
+  Game.prototype._showBossEntrance = function (boss, wakes) {
+    if (calmScreen()) return;
+    var cam = this._clampCamera(boss.x - this.viewW / 2, boss.y - this.viewH * 0.55);
+    cam.y = Math.min(cam.y, boss.y - this.viewH * 0.55); // clear of the bar with his name, even at the northern edge
+    var gate = this.map.getPortalWorldPos(), door = this.floorMode === 'siege' && this.siegeDoor;
+    var near = !wakes && !door && U.dist(gate.x, gate.y, boss.x, boss.y) < TS * 3;
+    var from = door || (near ? gate : { x: boss.x, y: boss.y - 1 });
+    var dx = from.x - boss.x, dy = from.y - boss.y, len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1) { dx = 0; dy = -1; len = 1; }
+    var way = wakes ? 0 : IS.BOSS_VIEW.way / len;
+    this.goalViewDue = false;
+    this.goalView = { t: 0, x1: cam.x, y1: cam.y, boss: boss, landed: false, gate: near, wakes: !!wakes, dx: dx * way, dy: dy * way };
+  };
+
+  // How far the boss has come out, 0..1; 1 when there is no entrance
+  Game.prototype.bossEntrance = function (boss) {
+    var v = this.goalView, V = IS.BOSS_VIEW;
+    if (!v || v.boss !== boss || v.wakes) return 1;
+    var k = U.clamp((v.t - V.go) / V.roll, 0, 1);
+    return 1 - (1 - k) * (1 - k);
   };
 
   // Any key, click or touch: back to the tank at once
@@ -2310,6 +2385,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var bend = this.inFrame && !calmScreen(); // inFrame: only a running game, not a reload or a test
     if (en.tier === 'boss') {
       IS.Sound.playBossDeath();
+      IS.Gamepad.buzz('boss');
       this.shakeScreen(1);
       if (bend) this.slowMo = M.slowTime;
     } else if (en.tier !== 'normal') {
@@ -2449,7 +2525,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
     }
 
-    if (IS.Touch.on) IS.Touch.aim();
+    var aims = IS.Touch.on || IS.Gamepad.on; // no mouse: the game aims, or a thumb
+    if (aims) IS.Touch.aim();
     // Turret aims at mouse
     p.turretAngle = Math.atan2(this.mouse.worldY - p.y, this.mouse.worldX - p.x);
 
@@ -2687,8 +2764,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     this._updateWay(dt);
 
     // Primary cannon fire (paused while placing fortifications in Build Mode)
-    if (!this.buildMode && (this.autoFire || this.mouse.down || (IS.Touch.on && IS.Touch.byHand)) && p.dashTimer <= 0) {
-      if (IS.Touch.on && IS.Touch.target) this.touchAim = true;
+    if (!this.buildMode && (this.autoFire || this.mouse.down || (aims && IS.Touch.byHand)) && p.dashTimer <= 0) {
+      if (aims && IS.Touch.target) this.touchAim = true;
       if (p.fireTimer <= 0) this._firePlayerPrimary();
       if (p.classId === 'cryo_sniper' && p.charge >= 1 && !(p.chargeGap > 0)) this._fireCharged();
     }
@@ -3517,6 +3594,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     p.hullAngle = Math.atan2(dy, dx);
 
     IS.Sound.playSkill('dash');
+    IS.Gamepad.buzz('ram');
     p.gainCrewXp(8, this, 'driver');
     this.spawnParticles(p.x, p.y, '#ffaa3b', 16, 140);
 
@@ -3777,7 +3855,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (this.buildMode) {
       this.ui.closeModals();
       this.ui.renderBuildBar();
-      this.ui.addLog(IS.Touch.on ? '🏗️ Стройка: коснитесь пола' : '🏗️ Стройка: клик по полу. Выбор: 1–4, выход: ПКМ или Esc');
+      if (!IS.Gamepad.on) this.ui.addLog(IS.Touch.on ? '🏗️ Стройка: коснитесь пола' : '🏗️ Стройка: клик по полу. Выбор: 1–4, выход: ПКМ или Esc');
     }
   };
 
@@ -4186,6 +4264,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var sellG = Math.max(5, Math.round(it.value * 0.65));
       var tag = sign > 0 ? '▲ лучше' : (sign < 0 ? '▼ хуже' : 'почти как надетая');
       if (IS.Touch.on) this.ui.setContextPrompt((sign > 0 ? 'Лучше: ' : (sign < 0 ? 'Хуже: ' : 'Почти такая же: ')) + it.name, [['Надеть', 'equipNearestGroundItem'], ['Продать: ' + sellG + '●', 'sellNearestGroundItem']]);
+      else if (IS.Gamepad.on) this.ui.setContextPrompt('[Z] Надеть: ' + it.name + ' ' + tag + ' · держать: продать ' + sellG + '●');
       else this.ui.setContextPrompt('[Z] Надеть: ' + it.name + ' (' + tag + ') · [X] Продать за ' + sellG + '●');
       return;
     }
@@ -5176,10 +5255,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.ui.showBanner('Нажмите ещё раз, чтобы вызвать босса.' + extraMsg, bonus > 0 ? 'unique' : '');
       return;
     }
-    this._startBossSiege();
+    this._startBossSiege(this.running && !!this.rafId);
   };
 
-  Game.prototype._startBossSiege = function () {
+  // seen: called by a button between two frames, and the player is there to see him come
+  Game.prototype._startBossSiege = function (seen) {
     if (this.siegeTriggered) return;
     this.siegeTriggered = true;
     IS.Contracts.fact(this, 'flask', false);
@@ -5189,6 +5269,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var pPos = this.map.getPortalWorldPos();
     var rmB = (this.activeRift && this.activeRift.mods) || {};
     var boss = this.enemies.find(function (e) { return e.waits; }); // the last titan is here since the start
+    var wakes = !!boss;
     if (boss) {
       boss.waits = false;
       this.spawnShockRing(boss.x, boss.y, 120, '#ff4d4d');
@@ -5225,7 +5306,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     // Escort vanguard (scales with floor!). The last wave is a guard already, and the titan hunts alone
     var escCount = this.floorMode === 'siege' || this.floorMode === 'hunt' ? 0 : Math.min(4, 2 + Math.floor((this.map.floor - 1) / 2));
     for (var i = 0; i < escCount; i++) {
-      var escSpot = this._findFreeSpotNear(pPos.x + (i - (escCount - 1) / 2) * 52, pPos.y + TS * 2.5, 22);
+      // At both sides of the boss, never on him
+      var escSide = (i % 2 ? 1 : -1) * (boss.radius + 62 + Math.floor(i / 2) * 50);
+      var escSpot = this._findFreeSpotNear(boss.x + escSide, boss.y + TS * 0.5, 22);
+      if (this._collidesMap(escSpot.x, escSpot.y, 16, false, false)) escSpot = this._findFreeSpotNear(boss.x, boss.y + TS * 3, 70); // a narrow road
       var esc = new IS.EnemyTank(
         escSpot.x,
         escSpot.y,
@@ -5243,6 +5327,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     IS.Sound.playBossHorn();
     this.shakeScreen(1);
+    if (this.inFrame || seen) this._showBossEntrance(boss, wakes); // not in a reload or a test
   };
 
   Game.prototype._makeBoss = function (x, y) {
@@ -7563,7 +7648,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             } else if (d.age > 2) {
               d.age = 0;
               d.stays = true;
-              this.addFloatingText(p.x, p.y - 22, 'Рюкзак полон. [Z] Надеть', '#7bff8d', 12);
+              this.addFloatingText(p.x, p.y - 22, IS.Touch.on || IS.Gamepad.on ? 'Рюкзак полон' : 'Рюкзак полон. [Z] Надеть', '#7bff8d', 12);
             }
           }
         }

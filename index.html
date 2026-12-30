@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
   <link rel="apple-touch-icon" href="assets/icons/app_icon.png" />
   <title>TANKONAUT</title>
-  <link rel="stylesheet" href="styles.css?v=9d5026c7" />
+  <link rel="stylesheet" href="styles.css?v=c35bf45c" />
 </head>
 <body>
   <!-- Over everything until the menu can be shown, and before a fight whose pictures are still on the way -->
@@ -37,6 +37,7 @@
           <button class="siege-inline-btn" id="btn-siege" title="Вызвать босса раньше: двойной клик">
             <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.91V4a1 1 0 0 0-2 0v1.09A6 6 0 0 0 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
             Босс раньше
+            <span class="pad-only" data-sign="down"></span>
           </button>
         </div>
         <div class="relic-panel compact-relic" id="relic-panel">
@@ -76,7 +77,7 @@
             Ур. <span id="level-count">1</span>
           </div>
           <button class="pause-btn" id="btn-map" title="Карта"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button>
-          <button class="pause-btn" id="btn-pause" title="Пауза [Esc]"><i></i><i></i></button>
+          <button class="pause-btn" id="btn-pause" title="Пауза [Esc]"><i></i><i></i><span class="pad-only" data-sign="menu"></span></button>
         </div>
         <canvas id="minimap-canvas" width="352" height="272"></canvas>
       </div>
@@ -89,6 +90,7 @@
     <div id="window-note" class="hidden"></div>
 
     <!-- A new member of the crew: the floor waits until the player has read it -->
+    <div id="pad-frame" class="hidden"><span data-sign="A"></span></div>
     <div id="crew-cover"></div>
     <div id="crew-recruit-banner" class="crew-recruit-banner hidden">
       <div class="crb-portrait-frame"><img id="crb-portrait" src="assets/icons/crew_commander.jpg" alt="" draggable="false"></div>
@@ -239,12 +241,15 @@
       <div class="gothic-panel command-panel">
         <div class="cmd-head">
           <div class="cmd-tabs" id="cmd-tabs">
+            <span class="pad-only" data-sign="LB"></span>
             <button class="cmd-tab active" data-tab="gear"><img src="assets/icons/tile_contracts.png" alt="">Вещи<span class="inline-badge hidden" id="tab-badge-gear">▲</span></button>
             <button class="cmd-tab" data-tab="tank"><img src="assets/icons/tab_repair.png" alt="">Танк<span class="inline-badge hidden" id="tab-badge-tank">▲</span></button>
             <button class="cmd-tab" data-tab="skills"><img src="assets/icons/tab_skills.png" alt="">Умения<span class="inline-badge hidden" id="tab-badge-skills">▲</span></button>
             <button class="cmd-tab" data-tab="crew"><img src="assets/icons/tab_crew.png" alt="">Экипаж<span class="inline-badge hidden" id="tab-badge-crew">▲</span></button>
+            <span class="pad-only" data-sign="RB"></span>
           </div>
           <div class="cmd-gold" title="Золото"><span id="inv-gold-val">0</span> ●</div>
+          <span class="pad-only" data-sign="B"></span>
           <button class="close-btn" id="close-command" aria-label="Закрыть">✕</button>
         </div>
 
@@ -388,7 +393,7 @@
     <div id="title-screen" class="screen-overlay" data-step="main">
       <!-- The painted world behind the menu stands still; only its fires and the sparks live -->
       <div class="menu-scene" aria-hidden="true">
-        <div class="menu-scene-art"><div class="scene-light lamps"></div><div class="scene-light far"></div><div class="scene-light boss"></div></div>
+        <div class="menu-scene-art"><div class="scene-light lamps" style="--x: 6.6; --y: 48; --w: 7; --h: 13"></div><div class="scene-light lamps" style="--x: 93.4; --y: 48; --w: 7; --h: 13"></div><div class="scene-light lamps" style="--x: 5.4; --y: 73.5; --w: 3.5; --h: 6"></div><div class="scene-light far" style="--x: 23.5; --y: 58; --w: 5; --h: 10"></div><div class="scene-light far" style="--x: 31.7; --y: 63.5; --w: 3.5; --h: 7"></div><div class="scene-light far" style="--x: 64; --y: 65.7; --w: 3; --h: 6"></div><div class="scene-light boss" style="--x: 75.5; --y: 63.5; --w: 7; --h: 5"></div><div class="scene-light boss" style="--x: 77; --y: 70.5; --w: 8; --h: 7"></div><div class="scene-light boss" style="--x: 76; --y: 55; --w: 4; --h: 5"></div></div>
         <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
       </div>
       <div class="title-card wide-title-card">
@@ -508,7 +513,7 @@
           <div class="set-row"><label for="set-music">Музыка<kbd class="keys-only">N</kbd></label><input type="range" id="set-music" min="0" max="10"><button class="set-mute" id="btn-mute-music"></button></div>
           <button class="set-row" id="set-autofire" role="switch"><span>Автоогонь<kbd class="keys-only">T</kbd></span><i></i></button>
           <button class="set-row" id="set-equip" role="switch"><span>Надевать лучшее сразу</span><i></i></button>
-          <button class="set-row" id="set-shake" role="switch"><span>Дрожание экрана</span><i></i></button>
+          <button class="set-row" id="set-shake" role="switch"><span>Дрожание</span><i></i></button>
           <button class="set-row" id="set-fullscreen" role="switch"><span>Полный экран</span><i></i></button>
           <button class="set-row hidden" id="set-home-screen"><span>Полный экран</span><span class="set-way">Как включить<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span></button>
         </div>
@@ -524,6 +529,18 @@
             <div><span><kbd>Tab</kbd></span>Командный центр</div>
             <div><span><kbd>B</kbd></span>Стройка</div>
             <div><span><kbd>V</kbd></span>Приказ экипажу</div>
+          </div>
+          <div class="set-keys pad-only">
+            <div><span data-sign="L"></span>Ехать</div>
+            <div><span data-sign="R"></span>Целиться самому</div>
+            <div><span data-sign="A"></span>Таран</div>
+            <div><span data-sign="RT RB LT LB"></span>Умения</div>
+            <div><span data-sign="B"></span>Ремкомплект</div>
+            <div><span data-sign="X"></span>Надеть находку</div>
+            <div><span data-sign="X"></span>Держать: продать</div>
+            <div><span data-sign="view"></span>Командный центр</div>
+            <div><span data-sign="up"></span>Стройка</div>
+            <div><span data-sign="Y"></span>Приказ экипажу</div>
           </div>
           <div class="set-hands touch-only">
             <div><svg aria-hidden="true" viewBox="0 0 110 110" fill="none" stroke="currentColor" stroke-width="4"><circle cx="55" cy="55" r="48" stroke="#7d6039"/><circle cx="55" cy="55" r="17" fill="currentColor"/><path d="M55 18v12M55 80v12M18 55h12M80 55h12"/></svg><span><b>Левый палец</b>Ехать</span></div>
@@ -573,20 +590,23 @@
   </div>
 
   <!-- Game Scripts -->
-  <script src="js/constants.js?v=304fdfc2"></script>
+  <script src="js/constants.js?v=11d48995"></script>
   <script src="js/tree.js?v=39c2ac41"></script>
   <script src="js/audio.js?v=8d7c46f8"></script>
   <script src="js/loot.js?v=cde13350"></script>
   <script src="js/map.js?v=ee2bd3f2"></script>
-  <script src="js/entities.js?v=858d29bd"></script>
+  <script src="js/entities.js?v=873dc141"></script>
   <script src="js/contracts.js?v=65e84f91"></script>
-  <script src="js/lessons.js?v=5597341c"></script>
-  <script src="js/sprites.js?v=861cf641"></script>
-  <script src="js/renderer.js?v=1bdfcd51"></script>
-  <script src="js/touch.js?v=4d1d9c16"></script>
+  <script src="js/lessons.js?v=b218cb64"></script>
+  <script src="js/sprites.js?v=0db0385e"></script>
+  <script src="js/renderer.js?v=27322487"></script>
+  <script src="js/touch.js?v=07e3751e"></script>
+  <script src="js/gamepad.js?v=30143b10"></script>
+  <script src="js/padmenu.js?v=0436244d"></script>
+  <script src="js/padsigns.js?v=e28fd04c"></script>
   <script src="js/update.js?v=80a54e63"></script>
   <script src="js/homescreen.js?v=0d89060a"></script>
-  <script src="js/ui.js?v=2cdc8bc1"></script>
-  <script src="js/game.js?v=500cc6fd"></script>
+  <script src="js/ui.js?v=4ffaa25f"></script>
+  <script src="js/game.js?v=5a977f1b"></script>
 </body>
 </html>

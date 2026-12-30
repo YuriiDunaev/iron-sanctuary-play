@@ -6,7 +6,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   function Renderer(canvas, minimapCanvas) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
+    this.ctx = canvas.getContext('2d', { alpha: false }); // nothing is seen through the field
     this.mmCanvas = minimapCanvas;
     this.mmCtx = minimapCanvas.getContext('2d');
     this.tileSprites = {};
@@ -41,8 +41,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     var artKey = theme.name + '#' + IS.Sprites.loadedCount();
     if (this.themeName === artKey) return;
     this.themeName = artKey;
+    if (this.lastTheme !== theme.name) this._dropOldArt(theme.name);
     this.tileSprites = {};
     this._buildPaintedTiles(theme, WALL_FRONT - 4); // height of a wall's front face
+    this._flameStrip('#ff8a2e'); // a boss burns in his last phases: made now, not in the middle of the fight
   };
 
   // ==================== PAINTED TILES ====================
@@ -57,7 +59,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   var RES = 2;
   // Sizes in tex_wall_brick (scripts/art/bricks.mjs): height of the front, depth of the edge course
   var WALL_FRONT = 22, WALL_EDGE = 13;
-  var SHEET_SIZE = 2048, SHEET_TILE_H = TS + WALL_FRONT - 4; // the tallest tile is a wall with its front
+  var SHEET_SIZE = 2048, SHEET_H = 1280, SHEET_TILE_H = TS + WALL_FRONT - 4; // the tallest tile is a wall with its front
   var VOID = '#060407'; // nothing, outside the map
   var ROCK_DEEP = 6; // so many tiles of rock lie outside the map before it is dark
   // Which bush of tile_bush.png grows in a biome: leaves, thorns, frost, seaweed, mushrooms, torn cable
@@ -171,6 +173,21 @@ window.IronSanctuary = window.IronSanctuary || {};
   }
 
   // Ground that burns for a while: the same shores as a pool, always hot lava.
+  // Pictures made for the colours of the last biome are let go, or they pile up from floor to floor
+  Renderer.prototype._dropOldArt = function (name) {
+    var self = this;
+    this.lastTheme = name;
+    ['flames', 'lightCache', 'softCache', 'outCache'].forEach(function (kind) {
+      Object.keys(self[kind] || {}).forEach(function (k) { if (self[kind][k]) letGo(self[kind][k]); });
+      self[kind] = {};
+    });
+    Object.keys(this.tileSprites).forEach(function (k) {
+      var t = self.tileSprites[k];
+      if (t.base) { letGo(t.base); letGo(t.glow); }
+    });
+    IS.Sprites.dropGlows();
+  };
+
   Renderer.prototype._hotTile = function (i, j, banks) {
     var key = 'phot_' + i + '_' + j + '_' + banks;
     if (this.tileSprites[key]) return this.tileSprites[key];
@@ -262,7 +279,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     var w = TS * RES, slotH = SHEET_TILE_H * RES, cols = Math.floor(SHEET_SIZE / w);
     if (!this.sheet) {
       this.sheet = document.createElement('canvas');
-      this.sheet.width = this.sheet.height = SHEET_SIZE;
+      this.sheet.width = SHEET_SIZE;
+      this.sheet.height = SHEET_H;
       this.sheetCtx = this.sheet.getContext('2d');
     }
     var n = this.sheetUsed++;
@@ -282,7 +300,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   Renderer.prototype._sheetFull = function () {
-    return this.sheetUsed >= Math.floor(SHEET_SIZE / (TS * RES)) * Math.floor((SHEET_SIZE - DECOR_H) / (SHEET_TILE_H * RES));
+    return this.sheetUsed >= Math.floor(SHEET_SIZE / (TS * RES)) * Math.floor((SHEET_H - DECOR_H) / (SHEET_TILE_H * RES));
   };
 
   // Only after very many kinds of blocks: the sheet starts again
@@ -714,9 +732,6 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = VOID;
-    ctx.fillRect(0, 0, W, H);
-
     // Rock-solid crisp camera
     var jolt = IS.MOMENTS.shakePx * game.shake * game.shake; // only the picture: aiming does not move
     var camX = Math.round(game.camX + jolt * Math.sin(game.time * 71));
@@ -730,126 +745,31 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.save();
     ctx.translate(-camX, -camY);
 
-    // Visible tile bounds
-    var c0 = Math.max(0, Math.floor(camX / TS) - 1);
-    var c1 = Math.min(map.cols - 1, Math.ceil((camX + W) / TS) + 1);
-    var r0 = Math.max(0, Math.floor(camY / TS) - 1);
-    var r1 = Math.min(map.rows - 1, Math.ceil((camY + H) / TS) + 1);
+    var ground = this._drawGround(ctx, game, camX, camY, W, H);
+    var bushTiles = ground.bushes, lavaTiles = ground.lava.concat(ground.hot);
+    // What is out of sight is not drawn. m: how far the picture reaches from its middle
+    var sees = function (o, m) { return o.x > camX - m && o.x < camX + W + m && o.y > camY - m && o.y < camY + H + m; };
 
-    var bushTiles = [];
-    var wallTiles = [];
-    var lavaTiles = [];
-    var portals = [];
-
-    this._drawRock(ctx, map, camX, camY, camX + W, camY + H);
-
-    // 1A. Pass 1: Floor, Sunken Lava/Acid/Hellfire Pits, Ice, Portal
-    for (var r = r0; r <= r1; r++) {
-      for (var c = c0; c <= c1; c++) {
-        var tile = map.tiles[r][c];
-        var tx = c * TS;
-        var ty = r * TS;
-        var texKey = (c % 4) + '_' + (r % 4);
-        this._putTile(ctx, 'pfloor_' + texKey, tx, ty);
-        // A rare grate on the painted floor, never two side by side
-        if (tile === T.FLOOR && map.floorVar[r][c] === 3 && (c * 7 + r * 5) % 13 === 0) {
-          ctx.save();
-          ctx.translate(tx + TS / 2, ty + TS / 2);
-          ctx.globalAlpha = 0.7;
-          IS.Sprites.draw(ctx, 'tile_grate');
-          ctx.restore();
-        }
-
-        if (tile === T.BRICK && game.barricades.some(function (b) { return b.r === r && Math.abs(b.c - c) <= 1; })) continue; // has its own picture
-        if (tile === T.BRICK || tile === T.STEEL) {
-          wallTiles.push({ c: c, r: r, x: tx, y: ty, tile: tile });
-        } else if (tile === T.LAVA) {
-          this._drawLavaTile(ctx, tx, ty, now, c, r, map.theme, map);
-          lavaTiles.push({ x: tx + TS / 2, y: ty + TS / 2 });
-        } else if (tile === T.HOT) {
-          // Walkable scorching magma surge tile!
-          var isHot = function (cc, rr) { return map.tiles[rr] && map.tiles[rr][cc] === T.HOT; };
-          var hotArt = this._hotTile(c % TEX_TILES, r % TEX_TILES, (isHot(c, r - 1) ? 0 : 1) | (isHot(c + 1, r) ? 0 : 2) |
-            (isHot(c, r + 1) ? 0 : 4) | (isHot(c - 1, r) ? 0 : 8));
-          if (hotArt) {
-            this._drawTile(ctx, hotArt, 0, 0, hotArt.width, hotArt.height, tx, ty, TS);
-            ctx.save();
-            ctx.globalCompositeOperation = 'lighter';
-            ctx.translate(tx + TS / 2, ty + TS / 2);
-            this._drawSoft(ctx, 'glow', '#ff6a1c', 26, 0.45 + 0.08 * Math.sin(now * 2.5 + c + r));
-            ctx.translate(((c * 5 + r) % 3 - 1) * 8, 8);
-            this._drawFlame(ctx, '#ff9436', now + c * 0.37 + r * 0.53, 0.8);
-            ctx.restore();
-          }
-          lavaTiles.push({ x: tx + TS / 2, y: ty + TS / 2 });
-        } else if (tile === T.ICE) {
-          if (this.iceArt) {
-            var iu = map.tiles[r - 1] || NO_ROW, im = map.tiles[r], id = map.tiles[r + 1] || NO_ROW;
-            var shore = (isIce(iu[c]) ? 0 : 1) | (isIce(im[c + 1]) ? 0 : 2) | (isIce(id[c]) ? 0 : 4) | (isIce(im[c - 1]) ? 0 : 8);
-            if (!(shore & 9) && !isIce(iu[c - 1])) shore |= 16;
-            if (!(shore & 3) && !isIce(iu[c + 1])) shore |= 32;
-            if (!(shore & 6) && !isIce(id[c + 1])) shore |= 64;
-            if (!(shore & 12) && !isIce(id[c - 1])) shore |= 128;
-            var iceTile = this._iceTile(shore, c % TEX_TILES, r % TEX_TILES);
-            this._drawTile(ctx, this.sheet, iceTile.x, iceTile.y, iceTile.w, iceTile.h, tx, ty, TS);
-          }
-        } else if (tile === T.BUSH) {
-          bushTiles.push({ x: tx, y: ty, shape: shapeOf(c, r) });
-        } else if (tile === T.PORTAL) {
-          portals.push({ x: tx, y: ty });
-        }
-      }
+    for (var li = 0; li < ground.lava.length; li++) this._drawLavaGlow(ctx, ground.lava[li], now, map.theme);
+    for (var hi = 0; hi < ground.hot.length; hi++) {
+      var hot = ground.hot[hi];
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.translate(hot.x, hot.y);
+      this._drawSoft(ctx, 'glow', '#ff6a1c', 26, 0.45 + 0.08 * Math.sin(now * 2.5 + hot.c + hot.r));
+      ctx.translate(((hot.c * 5 + hot.r) % 3 - 1) * 8, 8);
+      this._drawFlame(ctx, '#ff9436', now + hot.c * 0.37 + hot.r * 0.53, 0.8);
+      ctx.restore();
     }
-
-    this._drawFloorThings(ctx, map, camX, camY, camX + W, camY + H);
-
     // The portal is larger than its tile, so it goes over the finished floor
-    for (var pi = 0; pi < portals.length; pi++) {
-      this._drawPortalTile(ctx, portals[pi].x, portals[pi].y, now, map.portalOpen);
-    }
-
-    // 1B. HD-2D Directional Cast Drop Shadows from every 2.5D wall onto adjacent floor!
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
-    for (var wi = 0; wi < wallTiles.length; wi++) {
-      var wt = wallTiles[wi];
-      var shX = this._snap(wt.x + 8, camX), shY = this._snap(wt.y + 19, camY);
-      ctx.fillRect(shX, shY, this._snap(wt.x + 8 + TS, camX) - shX, this._snap(wt.y + 19 + TS, camY) - shY);
-    }
-
-    // The top lies exactly on the block's own tile and the front hangs below it, over the floor:
-    // drawn higher, the wall would run under the tracks of a tank that stands behind it.
-    // 1C. 2.5D Extruded Brick & Steel Blocks (drawn top-to-bottom for authentic depth!)
-    for (wi = 0; wi < wallTiles.length; wi++) {
-      var w = wallTiles[wi];
-      if (w.tile === T.BRICK) {
-        var hpRatio = map.tileHp[w.r][w.c] / Math.max(1, map.tileMaxHp[w.r][w.c]);
-        var st = hpRatio > 0.66 ? 3 : (hpRatio > 0.33 ? 2 : 1);
-        if (this.wallArt) {
-          var up = map.tiles[w.r - 1] || NO_ROW, row = map.tiles[w.r], down = map.tiles[w.r + 1] || NO_ROW, wc = w.c;
-          var open = (isWall(up[wc]) ? 0 : 1) | (isWall(row[wc + 1]) ? 0 : 2) | (isWall(down[wc]) ? 0 : 4) | (isWall(row[wc - 1]) ? 0 : 8);
-          if (!(open & 9) && !isWall(up[wc - 1])) open |= 16;
-          if (!(open & 3) && !isWall(up[wc + 1])) open |= 32;
-          if (!(open & 6) && !isWall(down[wc + 1])) open |= 64;
-          if (!(open & 12) && !isWall(down[wc - 1])) open |= 128;
-          var wallArt = this._wallTile(open, st, wc % 4, w.r % 4);
-          this._drawTile(ctx, this.sheet, wallArt.x, wallArt.y, wallArt.w, wallArt.h, w.x, w.y, wallArt.h / RES);
-        }
-      } else {
-        this._putTile(ctx, 'psteel_' + shapeOf(w.c, w.r), w.x, w.y);
-        // Show glowing fracture cracks on damaged Steel blocks (Sapper / Boss breaching!)
-        var sMax = map.tileMaxHp[w.r][w.c] || 18;
-        var sHp = map.tileHp[w.r][w.c];
-        if (sHp > 0 && sHp < sMax) {
-          var dmgFrac = 1 - (sHp / sMax);
-          // Hot metal glows in a steel block that is about to give way
-          this._drawCracks(ctx, w.x + TS / 2, w.y + TS / 2 - 2, dmgFrac, ((w.c * 5 + w.r * 3) % 4) / 4, dmgFrac > 0.55 ? 0.7 : 0);
-        }
-      }
+    for (var pi = 0; pi < ground.portals.length; pi++) {
+      this._drawPortalTile(ctx, ground.portals[pi].x, ground.portals[pi].y, now, map.portalOpen || !!(game.goalView && game.goalView.gate));
     }
 
     // 2. Tread Marks, Cooling Hot Magma Scorch Craters & Spinning Brass Shell Casings!
     for (var i = 0; i < game.decals.length; i++) {
       var d = game.decals[i];
+      if (!sees(d, 90)) continue;
       ctx.save();
       var lifeRatio = Math.min(1, d.life / d.maxLife);
       if (d.kind === 'scorch') {
@@ -914,7 +834,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // 5. Treasure Chests & Dark Altars
     for (i = 0; i < game.chests.length; i++) {
-      this._drawChest(ctx, game.chests[i], now);
+      if (sees(game.chests[i], 50)) this._drawChest(ctx, game.chests[i], now);
     }
     var hasSiegeLock = game.player && game.player.hasPerk && game.player.hasPerk('commander', 'siege_tactician');
     for (i = 0; i < game.barricades.length; i++) {
@@ -930,6 +850,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     this._drawAltarWork(ctx, game, now);
     for (i = 0; i < game.altars.length; i++) {
+      if (!sees(game.altars[i], 80)) continue;
       this._drawAltar(ctx, game.altars[i], now, game._hasAltarRole && game._hasAltarRole('shield'));
       if (hasSiegeLock) this._drawSiegeTargetReticle(ctx, game.altars[i].x, game.altars[i].y, 29, now);
     }
@@ -970,7 +891,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // Interactive Map Props (Explosive Barrels, Neutral Capturable Turrets, Tesla Pylons!)
     for (i = 0; i < (game.props || []).length; i++) {
-      this._drawProp(ctx, game.props[i], now);
+      if (sees(game.props[i], 60)) this._drawProp(ctx, game.props[i], now);
     }
 
     // Special Event: Cursed Chest on Map!
@@ -1055,12 +976,12 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // 7. Loot Drops on Ground (with light beams)
     for (i = 0; i < game.lootDrops.length; i++) {
-      this._drawLootDrop(ctx, game.lootDrops[i], now, game.player);
+      if (sees(game.lootDrops[i], 130)) this._drawLootDrop(ctx, game.lootDrops[i], now, game.player);
     }
 
     // 8. Sentry Turrets, Medic Heal Beams & Enemy Tanks
     for (i = 0; i < game.turrets.length; i++) {
-      this._drawTurret(ctx, game.turrets[i], now);
+      if (sees(game.turrets[i], 90)) this._drawTurret(ctx, game.turrets[i], now);
     }
     for (i = 0; i < game.enemies.length; i++) {
       var me = game.enemies[i];
@@ -1075,13 +996,17 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawBeam(ctx, lp.x, lp.y, game.activeBoss.x, game.activeBoss.y, '#4fb4ff', 6, 0.5 + 0.12 * Math.sin(now * 4));
       this._drawBolt(ctx, lp.x, lp.y, game.activeBoss.x, game.activeBoss.y, '#8fd8ff', 3.5, 0.9, paused);
     }
-    for (i = 0; i < game.enemies.length; i++) {
-      this._drawEnemyTank(ctx, game.enemies[i], now, game.freezeTimer > 0);
-      if (hasSiegeLock && game.enemies[i].tier === 'boss') {
-        this._drawSiegeTargetReticle(ctx, game.enemies[i].x, game.enemies[i].y, game.enemies[i].radius + 14, now);
+    // Bosses last: nobody of the escort stands over them
+    var ranks = game.enemies.filter(function (en) { return en.tier !== 'boss'; })
+      .concat(game.enemies.filter(function (en) { return en.tier === 'boss'; }));
+    for (i = 0; i < ranks.length; i++) {
+      if (!sees(ranks[i], ranks[i].tier === 'boss' ? 240 : 110)) continue; // a boss has tall parts, smoke and a way to come
+      this._drawEnemyTank(ctx, ranks[i], now, game.freezeTimer > 0, ranks[i].tier === 'boss' ? game.bossEntrance(ranks[i]) : 1);
+      if (hasSiegeLock && ranks[i].tier === 'boss') {
+        this._drawSiegeTargetReticle(ctx, ranks[i].x, ranks[i].y, ranks[i].radius + 14, now);
       }
-      if (game.enemies[i].markedTimer > 0) {
-        this._drawSiegeTargetReticle(ctx, game.enemies[i].x, game.enemies[i].y, game.enemies[i].radius + 18, now * 1.9);
+      if (ranks[i].markedTimer > 0) {
+        this._drawSiegeTargetReticle(ctx, ranks[i].x, ranks[i].y, ranks[i].radius + 18, now * 1.9);
       }
     }
     // Harpoons in the enemies they carry or hold
@@ -1150,10 +1075,10 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.restore();
     }
 
-    // 12B. Subtle Lava / Acid / Hellfire Underglow Bloom (sampled every 2nd tile for silky 60fps)
+    // 12B. Subtle Lava / Acid / Hellfire Underglow Bloom
     var lavaGlow = this._lightArt('rgba(255, 180, 90');
-    ctx.globalAlpha = 0.14;
-    for (i = 0; i < lavaTiles.length; i += 2) {
+    ctx.globalAlpha = 0.08;
+    for (i = 0; i < lavaTiles.length; i++) {
       ctx.drawImage(lavaGlow, lavaTiles[i].x - 48, lavaTiles[i].y - 48, 96, 96);
     }
     ctx.globalAlpha = 1;
@@ -1186,10 +1111,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     this._applyDynamicLightmap(ctx, game, W, H, camX, camY, lavaTiles, now);
 
     // 14. Volumetric Diagonal God-Rays + Biome Ambient Particles + Diorama Framing
-    this._drawGodRays(ctx, W, H, map.theme, now);
+    if (!game.pace.level) this._drawGodRays(ctx, W, H, map.theme, now);
     this._drawAmbientMotes(ctx, W, H, map.theme, now);
-    // The edges are dark around the tank, or around the goal while it is shown
-    this._drawAtmosphere(ctx, W, H, game.goalView ? W / 2 : game.player.x - camX, game.goalView ? H / 2 : game.player.y - camY, map.theme);
 
     var goal = game.getFloorGoal();
     // 15. CRISP UNLIT WORLD UI LAYER (above Lightmap: Enemy Projectiles, Mortar Telegraphs, HP Bars, Elite Names, Build Preview & Damage Numbers!)
@@ -1247,7 +1170,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     // 15B. Crisp Enemy HP Bars & Elite Names (never darkened by Lightmap!)
     for (i = 0; i < game.enemies.length; i++) {
       var en = game.enemies[i];
-      if (!en || en.hp <= 0 || en.tier === 'boss') continue;
+      if (!en || en.hp <= 0 || en.tier === 'boss' || !sees(en, 90)) continue;
       if (en.hp < en.maxHp || en.tier !== 'normal') {
         var barW = en.tier === 'normal' ? 30 : 42, top = this._signTop(en);
         var barColor = en.tier === 'unique' ? '#ffaa2b' : (en.tier === 'champion' ? '#5aa9ff' : '#e63c3c');
@@ -1297,12 +1220,217 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawCrosshair(ctx, game, now);
     }
 
-    // 18. Cached Minimap
-    this._drawMinimap(game, goal);
+    // 18. The minimap: often enough for dots that crawl, and not at all while a phone hides it
+    this.mmWait = (this.mmWait || 0) - 1;
+    if (this.mmWait <= 0 && !(IS.Touch.on && !document.body.classList.contains('map-open'))) {
+      this.mmWait = 4;
+      this._drawMinimap(game, goal);
+    }
   };
 
-  Renderer.prototype._drawLavaTile = function (ctx, x, y, now, c, r, theme, map) {
-    if (!this.poolArt) return;
+  // ==================== THE GROUND IN PIECES (specs/steady-frames/) ====================
+  // Rock, floor, pools, walls and their shadows hardly ever change. They are painted into pieces of
+  // PIECE x PIECE tiles, and a frame only puts the pieces in their places. A piece is painted again
+  // when the mark made of its tiles changes.
+  var PIECE = 6;
+  Renderer.prototype._drawGround = function (ctx, game, camX, camY, W, H) {
+    var map = game.map, dpr = this.dpr, size = PIECE * TS, g = this.ground;
+    var key = this.themeName + '|' + dpr + '|' + game.barricades.length;
+    if (!g || g.map !== map || g.key !== key) {
+      var free = g ? g.free : [];
+      if (g) g.pieces.forEach(function (p) { free.push(p.cv); });
+      if (g && g.dpr !== dpr) free = free.filter(letGo);
+      g = this.ground = { map: map, key: key, dpr: dpr, pieces: new Map(), free: free, camX: camX, camY: camY };
+    }
+    var i0 = Math.floor(camX / size), i1 = Math.floor((camX + W) / size), j0 = Math.floor(camY / size), j1 = Math.floor((camY + H) / size);
+    var out = { bushes: [], lava: [], hot: [], portals: [] }, i, j, p;
+    // Pieces far behind give their canvas to new ones
+    g.pieces.forEach(function (old, k) {
+      if (old.i >= i0 - 1 && old.i <= i1 + 1 && old.j >= j0 - 1 && old.j <= j1 + 1) return;
+      g.free.push(old.cv);
+      g.pieces.delete(k);
+    });
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (j = j0; j <= j1; j++) for (i = i0; i <= i1; i++) {
+      p = this._piece(game, i, j);
+      ctx.drawImage(p.cv, Math.round((i * size - camX) * dpr), Math.round((j * size - camY) * dpr));
+      for (var kind in out) for (var n = 0; n < p[kind].length; n++) out[kind].push(p[kind][n]);
+    }
+    ctx.restore();
+
+    // One piece ahead of the camera, so that a whole row does not have to be painted in one frame
+    var dx = camX - g.camX, dy = camY - g.camY;
+    g.camX = camX;
+    g.camY = camY;
+    var ahead = [];
+    if (dx) for (j = j0; j <= j1; j++) ahead.push([dx > 0 ? i1 + 1 : i0 - 1, j]);
+    if (dy) for (i = i0; i <= i1; i++) ahead.push([i, dy > 0 ? j1 + 1 : j0 - 1]);
+    for (i = 0; i < ahead.length; i++) {
+      if (g.pieces.has(ahead[i][0] * 1000 + ahead[i][1])) continue;
+      this._piece(game, ahead[i][0], ahead[i][1]);
+      break;
+    }
+    while (g.free.length > 6) letGo(g.free.pop());
+    return out;
+  };
+
+  // The memory of a canvas is let go at once, not when the browser finds the time
+  function letGo(cv) { cv.width = cv.height = 0; }
+
+  // A number made of everything that the look of a piece depends on
+  Renderer.prototype._pieceMark = function (map, i, j) {
+    var h = 7;
+    for (var r = j * PIECE - 2; r < (j + 1) * PIECE + 2; r++) {
+      var row = map.tiles[r];
+      if (!row) continue;
+      for (var c = i * PIECE - 2; c < (i + 1) * PIECE + 2; c++) {
+        var t = row[c];
+        if (t === undefined) continue;
+        if (t === T.BRICK) t = 100 + brickStage(map, c, r);
+        else if (t === T.STEEL) t = 200 + Math.round(map.tileHp[r][c] * 4);
+        h = (Math.imul(h, 1000003) + t) | 0;
+      }
+    }
+    return h;
+  };
+
+  function brickStage(map, c, r) {
+    var left = map.tileHp[r][c] / Math.max(1, map.tileMaxHp[r][c]);
+    return left > 0.66 ? 3 : (left > 0.33 ? 2 : 1);
+  }
+
+  Renderer.prototype._piece = function (game, i, j) {
+    var g = this.ground, key = i * 1000 + j, p = g.pieces.get(key), mark = this._pieceMark(game.map, i, j);
+    if (p && p.mark === mark) return p;
+    var side = Math.ceil(PIECE * TS * g.dpr) + 1; // one pixel more: no gap between two pieces
+    if (!p) {
+      p = { i: i, j: j, cv: g.free.pop() || document.createElement('canvas') };
+      g.pieces.set(key, p);
+    }
+    if (p.cv.width !== side) p.cv.width = p.cv.height = side;
+    p.mark = mark;
+    p.bushes = [];
+    p.lava = [];
+    p.hot = [];
+    p.portals = [];
+    var x = i * PIECE * TS, y = j * PIECE * TS, camX = this.camX, camY = this.camY;
+    this.camX = x; // tiles meet on the pixels of the piece
+    this.camY = y;
+    var c = p.cv.getContext('2d', { alpha: false });
+    c.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = VOID;
+    c.fillRect(0, 0, side, side);
+    c.translate(-x, -y);
+    this._paintGround(c, game, p, x, y, x + side / g.dpr, y + side / g.dpr);
+    this.camX = camX;
+    this.camY = camY;
+    return p;
+  };
+
+  Renderer.prototype._paintGround = function (ctx, game, p, x0, y0, x1, y1) {
+    var map = game.map, wallTiles = [], self = this;
+    var own = function (c, r) { return c >= p.i * PIECE && c < (p.i + 1) * PIECE && r >= p.j * PIECE && r < (p.j + 1) * PIECE; };
+    // One more row and column: walls and their shadows reach over the edge
+    var c0 = Math.max(0, p.i * PIECE - 1), c1 = Math.min(map.cols - 1, (p.i + 1) * PIECE);
+    var r0 = Math.max(0, p.j * PIECE - 1), r1 = Math.min(map.rows - 1, (p.j + 1) * PIECE);
+
+    this._drawRock(ctx, map, x0, y0, x1, y1);
+
+    // 1A. Floor, pools, ice
+    for (var r = r0; r <= r1; r++) {
+      for (var c = c0; c <= c1; c++) {
+        var tile = map.tiles[r][c], tx = c * TS, ty = r * TS, mine = own(c, r);
+        this._putTile(ctx, 'pfloor_' + (c % 4) + '_' + (r % 4), tx, ty);
+        // A rare grate on the painted floor, never two side by side
+        if (tile === T.FLOOR && map.floorVar[r][c] === 3 && (c * 7 + r * 5) % 13 === 0) {
+          ctx.save();
+          ctx.translate(tx + TS / 2, ty + TS / 2);
+          ctx.globalAlpha = 0.7;
+          IS.Sprites.draw(ctx, 'tile_grate');
+          ctx.restore();
+        }
+
+        if (tile === T.BRICK && game.barricades.some(function (b) { return b.r === r && Math.abs(b.c - c) <= 1; })) continue; // has its own picture
+        if (tile === T.BRICK || tile === T.STEEL) {
+          wallTiles.push({ c: c, r: r, x: tx, y: ty, tile: tile });
+        } else if (tile === T.LAVA) {
+          var glow = this._drawLavaTile(ctx, tx, ty, c, r, map.theme, map);
+          // cutX, cutY: what the shadow and the front of a wall cover, the light does not pulse there
+          if (mine) p.lava.push({
+            x: tx + TS / 2, y: ty + TS / 2, c: c, r: r, glow: glow,
+            cutX: isWall(map.tiles[r][c - 1]) ? 8 : 0, cutY: isWall((map.tiles[r - 1] || NO_ROW)[c]) ? 19 : 0
+          });
+        } else if (tile === T.HOT) {
+          // Walkable scorching magma surge tile!
+          var isHot = function (cc, rr) { return map.tiles[rr] && map.tiles[rr][cc] === T.HOT; };
+          var hotArt = this._hotTile(c % TEX_TILES, r % TEX_TILES, (isHot(c, r - 1) ? 0 : 1) | (isHot(c + 1, r) ? 0 : 2) |
+            (isHot(c, r + 1) ? 0 : 4) | (isHot(c - 1, r) ? 0 : 8));
+          if (hotArt) this._drawTile(ctx, hotArt, 0, 0, hotArt.width, hotArt.height, tx, ty, TS);
+          if (mine) p.hot.push({ x: tx + TS / 2, y: ty + TS / 2, c: c, r: r });
+        } else if (tile === T.ICE) {
+          if (this.iceArt) {
+            var iu = map.tiles[r - 1] || NO_ROW, im = map.tiles[r], id = map.tiles[r + 1] || NO_ROW;
+            var shore = (isIce(iu[c]) ? 0 : 1) | (isIce(im[c + 1]) ? 0 : 2) | (isIce(id[c]) ? 0 : 4) | (isIce(im[c - 1]) ? 0 : 8);
+            if (!(shore & 9) && !isIce(iu[c - 1])) shore |= 16;
+            if (!(shore & 3) && !isIce(iu[c + 1])) shore |= 32;
+            if (!(shore & 6) && !isIce(id[c + 1])) shore |= 64;
+            if (!(shore & 12) && !isIce(id[c - 1])) shore |= 128;
+            var iceTile = this._iceTile(shore, c % TEX_TILES, r % TEX_TILES);
+            this._drawTile(ctx, this.sheet, iceTile.x, iceTile.y, iceTile.w, iceTile.h, tx, ty, TS);
+          }
+        } else if (mine && tile === T.BUSH) {
+          p.bushes.push({ x: tx, y: ty, shape: shapeOf(c, r) });
+        } else if (mine && tile === T.PORTAL) {
+          p.portals.push({ x: tx, y: ty });
+        }
+      }
+    }
+
+    this._drawFloorThings(ctx, map, x0, y0, x1, y1);
+
+    // 1B. The shadow of every wall on the floor beside it
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
+    for (var wi = 0; wi < wallTiles.length; wi++) {
+      var wt = wallTiles[wi];
+      var shX = self._snap(wt.x + 8, x0), shY = self._snap(wt.y + 19, y0);
+      ctx.fillRect(shX, shY, self._snap(wt.x + 8 + TS, x0) - shX, self._snap(wt.y + 19 + TS, y0) - shY);
+    }
+
+    // The top lies exactly on the block's own tile and the front hangs below it, over the floor:
+    // drawn higher, the wall would run under the tracks of a tank that stands behind it.
+    // 1C. Brick and steel blocks, from the top row to the bottom one
+    for (wi = 0; wi < wallTiles.length; wi++) {
+      var w = wallTiles[wi];
+      if (w.tile === T.BRICK) {
+        if (this.wallArt) {
+          var up = map.tiles[w.r - 1] || NO_ROW, row = map.tiles[w.r], down = map.tiles[w.r + 1] || NO_ROW, wc = w.c;
+          var open = (isWall(up[wc]) ? 0 : 1) | (isWall(row[wc + 1]) ? 0 : 2) | (isWall(down[wc]) ? 0 : 4) | (isWall(row[wc - 1]) ? 0 : 8);
+          if (!(open & 9) && !isWall(up[wc - 1])) open |= 16;
+          if (!(open & 3) && !isWall(up[wc + 1])) open |= 32;
+          if (!(open & 6) && !isWall(down[wc + 1])) open |= 64;
+          if (!(open & 12) && !isWall(down[wc - 1])) open |= 128;
+          var wallArt = this._wallTile(open, brickStage(map, w.c, w.r), wc % 4, w.r % 4);
+          this._drawTile(ctx, this.sheet, wallArt.x, wallArt.y, wallArt.w, wallArt.h, w.x, w.y, wallArt.h / RES);
+        }
+      } else {
+        this._putTile(ctx, 'psteel_' + shapeOf(w.c, w.r), w.x, w.y);
+        var sMax = map.tileMaxHp[w.r][w.c] || 18;
+        var sHp = map.tileHp[w.r][w.c];
+        if (sHp > 0 && sHp < sMax) {
+          var dmgFrac = 1 - (sHp / sMax);
+          // Hot metal glows in a steel block that is about to give way
+          this._drawCracks(ctx, w.x + TS / 2, w.y + TS / 2 - 2, dmgFrac, ((w.c * 5 + w.r * 3) % 4) / 4, dmgFrac > 0.55 ? 0.7 : 0);
+        }
+      }
+    }
+  };
+
+  // The resting part of a pool: its light at the lowest. Gives the picture of the light back
+  Renderer.prototype._drawLavaTile = function (ctx, x, y, c, r, theme, map) {
+    if (!this.poolArt) return null;
     var isPool = function (cc, rr) { return map && map.tiles[rr] && map.tiles[rr][cc] === T.LAVA; };
     var banks = (isPool(c, r - 1) ? 0 : 1) | (isPool(c + 1, r) ? 0 : 2) |
       (isPool(c, r + 1) ? 0 : 4) | (isPool(c - 1, r) ? 0 : 8);
@@ -1315,11 +1443,24 @@ window.IronSanctuary = window.IronSanctuary || {};
     this._drawTile(ctx, layers.base, 0, 0, layers.base.width, layers.base.height, x, y, TS);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    // The same speed everywhere and a slow phase, so tiles do not blink one by one.
-    // Dim enough for shells to stay visible over the pool.
-    ctx.globalAlpha = (liquid ? 0.75 : 0.6) * (0.7 + 0.3 * Math.sin(now * 1.3 + c * 0.35 + r * 0.25));
+    ctx.globalAlpha = (liquid ? 0.75 : 0.6) * 0.4;
     this._drawTile(ctx, layers.glow, 0, 0, layers.glow.width, layers.glow.height, x, y, TS);
     ctx.restore();
+    return layers.glow;
+  };
+
+  // The living part of a pool. The same speed everywhere and a slow phase, so tiles do not blink one by one.
+  // Dim enough for shells to stay visible over the pool.
+  Renderer.prototype._drawLavaGlow = function (ctx, l, now, theme) {
+    if (!l.glow) return;
+    var c = l.c, r = l.r, x = l.x - TS / 2, y = l.y - TS / 2;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = (LIQUID_BIOMES[theme.layout] ? 0.75 : 0.6) * 0.3 * (1 + Math.sin(now * 1.3 + c * 0.35 + r * 0.25));
+    var x0 = this._snap(x + l.cutX, this.camX), y0 = this._snap(y + l.cutY, this.camY);
+    ctx.drawImage(l.glow, l.cutX * RES, l.cutY * RES, (TS - l.cutX) * RES, (TS - l.cutY) * RES,
+      x0, y0, this._snap(x + TS, this.camX) - x0, this._snap(y + TS, this.camY) - y0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
     // Now and then a bubble swells and bursts, away from the bank
     var h = (c * 31 + r * 17) % 11;
     if (h < 3) {
@@ -1583,6 +1724,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         c.drawImage(one, 0, y, FLAME.w, 2, n * FLAME.w + dx, y, FLAME.w, 2);
       }
     }
+    letGo(one);
     this.flames[color] = cv;
     return cv;
   };
@@ -1668,7 +1810,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // What lies around the shape of the pictures. Made once for every set of pictures.
   // color: the light of the player, nothing for an enemy.
   // parts: [sprite, y, flipY]
-  var OUT_HALF = 32, OUT_PX = 4;
+  var OUT_HALF = 32, OUT_PX = 2;
   Renderer.prototype._outlineArt = function (parts, color) {
     var key = parts.join('|') + color;
     this.outCache = this.outCache || {};
@@ -1712,11 +1854,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
       c.shadowColor = 'rgba(0,0,0,0.85)';
       c.shadowBlur = 3 * OUT_PX;
-      c.drawImage(solid('#000000'), 0, 0);
+      var black = solid('#000000');
+      c.drawImage(black, 0, 0);
+      letGo(black);
       c.shadowColor = 'transparent';
       c.globalCompositeOperation = 'destination-out';
       c.drawImage(shape, 0, 0);
     });
+    letGo(shape);
     return this.outCache[key];
   };
 
@@ -1771,7 +1916,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.save();
     for (i = 0; i < game.enemies.length; i++) {
       var e = game.enemies[i], def = IS.ENEMY_TYPES[e.typeId], boss = e.tier === 'boss';
-      if (e.hp <= 0) continue;
+      if (e.hp <= 0 || e.x < this.camX - 110 || e.y < this.camY - 110 || e.x > this.camX + game.viewW + 110 || e.y > this.camY + game.viewH + 110) continue;
       // On a dark floor only the near ones are clear: that is its rule
       var far = this.darkFloor ? (Math.hypot(e.x - p.x, e.y - p.y) - 260) / 160 : 0;
       var seen = 1 - 0.75 * Math.max(0, Math.min(1, far));
@@ -2855,10 +3000,17 @@ window.IronSanctuary = window.IronSanctuary || {};
     IS.Sprites.shadow(ctx, art + '_hull', -1, 4);
     IS.Sprites.draw(ctx, art + '_hull', { large: large });
     this._drawElitePart(ctx, elite, typeId, false, { large: large });
+    if (boss) {
+      ctx.restore();
+      this._drawBossTops(ctx, typeId, -Math.PI / 4, 1, false, { large: large });
+      ctx.save();
+      ctx.rotate(-Math.PI / 4);
+    }
     ctx.translate(boss ? 0 : TURRET_AT[typeId] || 0, 0);
     IS.Sprites.draw(ctx, art + '_gun', { large: large });
     this._drawElitePart(ctx, elite, typeId, true, { large: large });
     ctx.restore();
+    if (boss) this._drawBossTops(ctx, typeId, -Math.PI / 4, 1, true, { large: large });
   };
 
   // White light of a hit: it fades at once, and under a hail of shells it comes at most twice a
@@ -2870,54 +3022,58 @@ window.IronSanctuary = window.IronSanctuary || {};
     return last === undefined || now < last ? 0 : 0.5 * Math.max(0, 1 - (now - last) / 0.16);
   };
 
-  Renderer.prototype._drawEnemyTank = function (ctx, e, now, isFrozen) {
+  // come: 0..1, how far a boss has rolled out of the portal
+  Renderer.prototype._drawEnemyTank = function (ctx, e, now, isFrozen, come) {
+    var boss = e.tier === 'boss';
+    if (come === undefined) come = 1;
     ctx.save();
     ctx.translate(e.x, e.y);
+    if (come < 1) {
+      var comes = IS.game.goalView, small = comes.gate ? 0.45 * (1 - come) : 0; // only the portal lets him out small
+      ctx.translate(comes.dx * (1 - come), comes.dy * (1 - come));
+      ctx.scale(1 - small, 1 - small);
+      ctx.globalAlpha = Math.min(1, come * 3);
+    }
 
     var r = e.radius;
     // The picture grows with the floor, the hitbox does not.
     var rank = IS.enemyRank(e.floor, e.circle);
     var scale = (r / 15) * rank.size;
+    // Rings and shields go around the whole boss, not around his turret
+    var body = boss ? IS.Sprites.MANIFEST['boss_' + e.typeId + '_hull'][0] / 2 * scale : r;
     var hit = this._hitLight(e, now);
     var trait = e.tier === 'champion' || e.tier === 'unique' ? e.mainTrait() : null;
     trait = trait && trait.id;
 
-    // Elite / Boss rotating runic aura ring
-    if (e.tier === 'champion' || e.tier === 'unique' || e.tier === 'boss') {
-      var auraColor = e.tier === 'boss' ? '#ff3326' : (e.tier === 'unique' ? '#ffb833' : '#4da6ff');
-      ctx.save();
+    if (boss) {
+      // His own light on the floor under him
+      if (!e.waits) this._drawSoft(ctx, 'glow', e.trim || '#ff3326', body * 1.5, 0.3 + 0.06 * Math.sin(now * 2));
+    } else if (e.tier === 'champion' || e.tier === 'unique') {
       // The ring is the main sign of an elite: always outside the hull
-      var artLen = e.tier !== 'boss' ? IS.Sprites.MANIFEST['foe_' + e.typeId + '_hull'][0] : 0;
-      var ringR = Math.max(r + 6, artLen / 2 * scale + 3);
-      this._drawSoft(ctx, 'ring', auraColor, ringR / 0.93, 0.8 + 0.1 * Math.sin(now * 3));
-      if (e.tier === 'boss') {
-        ctx.strokeStyle = auraColor;
-        ctx.lineWidth = 2.8;
-        ctx.globalAlpha = 0.55 + 0.15 * Math.sin(now * 3);
-        ctx.setLineDash([7, 5]);
-        ctx.beginPath();
-        ctx.arc(0, 0, r + 10.5, now * 1.2, now * 1.2 + Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.restore();
+      var artLen = IS.Sprites.MANIFEST['foe_' + e.typeId + '_hull'][0];
+      this._drawSoft(ctx, 'ring', e.tier === 'unique' ? '#ffb833' : '#4da6ff', Math.max(r + 6, artLen / 2 * scale + 3) / 0.93, 0.8 + 0.1 * Math.sin(now * 3));
     }
 
+    var legs = boss && BOSS_LIFE[e.typeId].legs;
+    var ha = legs ? e.turretAngle : e.hullAngle; // a walker steps sideways and backwards, a tank cannot
     ctx.save();
-    ctx.rotate(e.hullAngle);
+    ctx.rotate(ha);
     ctx.scale(scale, scale);
 
     // Grounded contact shadow
     var artId = (e.tier === 'boss' ? 'boss_' : 'foe_') + e.typeId;
-    var ha = e.hullAngle;
     IS.Sprites.shadow(ctx, artId + '_hull', 2 * Math.cos(ha) + 3 * Math.sin(ha), 3 * Math.cos(ha) - 2 * Math.sin(ha));
 
     var rankGlow = 0.8 + 0.1 * Math.sin(now * 2 + r);
-    IS.Sprites.draw(ctx, artId + '_hull', { flash: hit, glow: rank.glow, glowAlpha: rankGlow });
+    if (legs) this._drawWalker(ctx, e, artId + '_hull', { flash: hit }, come);
+    else IS.Sprites.draw(ctx, artId + '_hull', { flash: hit, glow: rank.glow, glowAlpha: rankGlow });
     if (e.tier !== 'boss') this._drawRankKit(ctx, artId + '_hull', rank, hit);
     this._drawElitePart(ctx, trait, e.typeId, false, { flash: hit });
     this._drawEnemyLiveParts(ctx, e, now);
     this._drawBossLights(ctx, e, 'hull', now);
     ctx.restore();
+
+    if (boss) this._drawBossTops(ctx, e.typeId, e.turretAngle, scale, false, { flash: hit }, legs ? 0 : e.recoil);
 
     // The turret turns on its own; the kamikaze has none
     if (!e.isKamikaze) {
@@ -2933,22 +3089,27 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.restore();
     }
 
+    if (boss) {
+      this._drawBossTops(ctx, e.typeId, e.turretAngle, scale, true, { flash: hit }, legs ? 0 : e.recoil);
+      this._drawBossLife(ctx, e, now, scale, come);
+    }
+
     // Shielded elite bubble or Clock freeze crystal
     if (isFrozen && e.tier !== 'boss') {
       this._drawSoft(ctx, 'bubble', '#8cefff', r + 5, 0.9);
       IS.Sprites.draw(ctx, 'fx_frost', { fit: r * 2 + 14 });
     }
     if (e.tier === 'boss' && (e.phaseInvulnTimer || 0) > 0) {
-      this._drawSoft(ctx, 'bubble', '#ffb83c', r + 13, 0.85 + 0.12 * Math.sin(now * 5));
+      this._drawSoft(ctx, 'ring', '#ffb83c', body + 12, 0.85 + 0.12 * Math.sin(now * 5));
     }
     if (e.teslaWardActive) {
-      this._drawSoft(ctx, 'bubble', '#6cc8ff', r + 14, 0.85 + 0.12 * Math.sin(now * 5));
+      this._drawSoft(ctx, boss ? 'ring' : 'bubble', '#6cc8ff', body + 14, 0.85 + 0.12 * Math.sin(now * 5));
     }
     if (e.steamVulnerableTimer > 0) {
-      this._drawSoft(ctx, 'ring', '#ffd65c', r + 9 + Math.sin(now * 6) * 2, 0.8);
+      this._drawSoft(ctx, 'ring', '#ffd65c', body + 9 + Math.sin(now * 6) * 2, 0.8);
     }
     if (e.shieldHp > 0) {
-      this._drawSoft(ctx, 'bubble', '#7ea6ff', r + 7, 0.8);
+      this._drawSoft(ctx, boss ? 'ring' : 'bubble', '#7ea6ff', body + 7, 0.8);
     }
 
     // Burning / Chilled / Corroded status visuals: small and see-through
@@ -3213,15 +3374,15 @@ window.IronSanctuary = window.IronSanctuary || {};
   // Small fires and lamps of the painted bosses, in units of the picture: [x, y, radius, colour].
   // They burn brighter with every phase of the fight.
   var BOSS_LIGHTS = {
-    moloch: { gun: [[3.5, 0, 8, '#ff7a1e']], hull: [[-19, -5, 5, '#ff5a1e'], [-19, 5, 5, '#ff5a1e']] },
-    behemoth: { gun: [[0, 0, 8, '#9cff52']], hull: [[-12, -11, 4, '#9cff52'], [-12, 11, 4, '#9cff52']] },
+    moloch: { gun: [[3.5, 0, 8, '#ff7a1e']], hull: [[0, -12, 5, '#ff5a1e'], [0, 12, 5, '#ff5a1e']] },
+    behemoth: { gun: [[0, 0, 8, '#9cff52']], hull: [[15, -5, 4, '#9cff52'], [15, 5, 4, '#9cff52']] },
     iron_lord: { gun: [[4, -1.9, 3.5, '#ff2a1a'], [4, 1.9, 3.5, '#ff2a1a']], hull: [] },
-    leviathan: { gun: [], hull: [[-2, -14, 7, '#78d2ff'], [-2, 14, 7, '#78d2ff']] },
+    leviathan: { gun: [], hull: [[-1, -17, 7, '#78d2ff'], [-1, 17, 7, '#78d2ff']] },
     dune_scorpion: { gun: [[5.6, 0, 6, '#ff5a28']], hull: [] },
-    archon_tesla: { gun: [[6.6, 0, 7, '#6cc8ff']], hull: [[-18, -11, 6, '#6cc8ff'], [-18, 11, 6, '#6cc8ff'], [19, -11, 6, '#6cc8ff'], [19, 11, 6, '#6cc8ff']] }
+    archon_tesla: { gun: [[6.6, 0, 7, '#6cc8ff']], hull: [[0, -16.5, 6, '#6cc8ff'], [0, 16.5, 6, '#6cc8ff']] }
   };
   Renderer.prototype._drawBossLights = function (ctx, e, part, now) {
-    var lights = e.tier === 'boss' && BOSS_LIGHTS[e.typeId];
+    var lights = e.tier === 'boss' && !e.waits && BOSS_LIGHTS[e.typeId]; // asleep: no fire in him
     if (!lights) return;
     var power = 0.4 + 0.15 * (e.bossPhase || 1) + 0.08 * Math.sin(now * 3);
     ctx.save();
@@ -3233,6 +3394,152 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.restore();
     }, this);
     ctx.restore();
+  };
+
+  // What stands and moves on a boss (specs/epic-bosses/), in units of the picture. Everything is fixed to metal.
+  // tops: feet of the tall parts, [x, y, mirrored]. They stand on the turret behind the gun and turn with it, like
+  // the boiler of a steam crane, so no barrel ever goes through them. smoke: its colour, it rises from the tall
+  // parts, or from vents of the hull; turn: a bent part leans outwards ('out') or to where the boss looks ('face');
+  // arcs: lightning jumps between the tall parts; burns: where he is on fire, when the usual places are empty there.
+  // legs: [hip, foot] of a walker. He turns his whole body to the target, so his tail stays on the hull.
+  var BOSS_LIFE = {
+    crusher: { tops: [[-9, -6], [-9, 6]], smoke: '#8d8279' },
+    moloch: { tops: [[-1, -10], [-1, 10]], turn: 'out', vents: [[-14, -4], [-14, 4]], smoke: '#a8674a', burns: [[-15.7, 18.5], [15.8, -18.5], [-15.7, -18.5], [15.8, 18.5]] },
+    leviathan: { tops: [[-9, 0]], vents: [[-16, 0], [12, 0]], smoke: '#cfefff', burns: [[-16, 12], [13, -12], [-9, -12], [9, 12]] },
+    behemoth: { tops: [[-10, -8], [-10, 8, true]], smoke: '#8fb84e' },
+    iron_lord: { tops: [[-9, -8], [-9, 8, true]], smoke: '#7d6a66' },
+    drowned_admiral: { tops: [[-10, 0]], smoke: '#9fc4bd' },
+    dune_scorpion: { tops: [[-17, 0]], turn: 'face', vents: [[-14, -5], [-14, 5]], smoke: '#c9a56e', burns: [[-14, 5], [9, -12.5], [-14, -5], [9, 12.5]],
+      legs: [[[-7.5, -7.7], [-21.5, -21.5]], [[-3.6, -9], [-7.4, -27.1]], [[2.4, -9], [8.1, -26.8]], [[-7.5, 7.7], [-21.5, 21.5]], [[-3.6, 9], [-7.4, 27.1]], [[2.4, 9], [8.1, 26.8]]] },
+    archon_tesla: { tops: [[-8, -7], [3, -9.5], [3, 9.5], [-8, 7]], arcs: true },
+    crimson_cardinal: { tops: [[-10, -7], [-10, 7, true], [2, -10], [2, 10, true]], vents: [[-20, 0]], smoke: '#a3777c' },
+    gear_juggernaut: { tops: [[-9, -7.5], [-9, 7.5, true]], smoke: '#d8d2c4', burns: [[-16, 19], [15, -19], [-9, -19], [9, 19]] }
+  };
+  Renderer.BOSS_LIFE = BOSS_LIFE;
+  Renderer.BOSS_LIGHTS = BOSS_LIGHTS;
+  // Where a phase sets the boss on fire: two places in the second, all in the last. At the edges: the picture stays clear
+  function bossBurns(id) {
+    var hull = IS.Sprites.image('boss_' + id + '_hull'), wide = hull ? Math.min(1, hull.height / hull.width / 0.85) : 1;
+    return BOSS_LIFE[id].burns || [[-16, 12], [15, -13], [-9, -15], [9, 15]].map(function (w) { return [w[0], w[1] * wide]; });
+  }
+  Renderer.bossBurns = bossBurns;
+
+  // The hull of a walker: every leg swings about its hip with the way he has gone, three in turn with the other three
+  Renderer.prototype._drawWalker = function (ctx, e, art, opts, come) {
+    var legs = BOSS_LIFE[e.typeId].legs, w = this.walk;
+    if (!w || w.boss !== e) w = this.walk = { boss: e, x: e.x, y: e.y, way: 0 };
+    w.way += Math.min(20, Math.sqrt((e.x - w.x) * (e.x - w.x) + (e.y - w.y) * (e.y - w.y)));
+    w.x = e.x;
+    w.y = e.y;
+    var step = (w.way + IS.BOSS_VIEW.way * (come - 1)) / 9;
+    var limb = function (l) {
+      var dx = l[1][0] - l[0][0], dy = l[1][1] - l[0][1], n = Math.sqrt(dx * dx + dy * dy), ux = dx / n, uy = dy / n;
+      ctx.moveTo(l[0][0] - uy * 2.4, l[0][1] + ux * 2.4);
+      ctx.lineTo(l[0][0] + uy * 2.4, l[0][1] - ux * 2.4);
+      ctx.lineTo(l[1][0] + ux * 3 + uy * 3.4, l[1][1] + uy * 3 - ux * 3.4);
+      ctx.lineTo(l[1][0] + ux * 3 - uy * 3.4, l[1][1] + uy * 3 + ux * 3.4);
+      ctx.closePath();
+    };
+    legs.forEach(function (l, i) {
+      ctx.save();
+      ctx.translate(l[0][0], l[0][1]);
+      ctx.rotate(0.2 * Math.sin(step + (i % 2 === (i > 2 ? 1 : 0) ? 0 : Math.PI)));
+      ctx.translate(-l[0][0], -l[0][1]);
+      ctx.beginPath();
+      limb(l);
+      ctx.clip();
+      IS.Sprites.draw(ctx, art, opts);
+      ctx.restore();
+    });
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-60, -60, 120, 120);
+    legs.forEach(limb);
+    ctx.clip('evenodd');
+    IS.Sprites.draw(ctx, art, opts);
+    ctx.restore();
+  };
+
+  // A point of the hull or the turret in the axes of the screen
+  function onHull(p, angle, scale) {
+    var c = Math.cos(angle) * scale, s = Math.sin(angle) * scale;
+    return { x: p[0] * c - p[1] * s, y: p[0] * s + p[1] * c, mirror: p[2] };
+  }
+
+  // The tall parts stand up to the top of the screen like the walls, whichever way the boss is turned.
+  // front: those nearer to the viewer than the turret; the others are drawn before it
+  Renderer.prototype._drawBossTops = function (ctx, id, angle, scale, front, opts, recoil) {
+    var art = 'boss_' + id + '_top', self = this;
+    if (!BOSS_LIFE[id] || !IS.Sprites.MANIFEST[art]) return;
+    BOSS_LIFE[id].tops.map(function (p) { return onHull([p[0] - (recoil || 0), p[1], p[2]], angle, scale); })
+      .filter(function (p) { return p.y >= 0 === front; })
+      .sort(function (a, b) { return a.y - b.y; })
+      .forEach(function (p) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        self._drawSoft(ctx, 'glow', '#000000', 7 * scale, 0.55);
+        var turn = BOSS_LIFE[id].turn; // bent parts are painted leaning to the left
+        var mirror = turn === 'out' ? p.x > 0 : (turn === 'face' ? Math.cos(angle) > 0 : p.mirror);
+        ctx.scale(mirror ? -scale : scale, scale);
+        IS.Sprites.draw(ctx, art, opts);
+        ctx.restore();
+      });
+  };
+
+  // Axes of the screen: smoke and flames go up, whichever way the boss is turned
+  Renderer.prototype._drawBossLife = function (ctx, e, now, scale, come) {
+    var life = BOSS_LIFE[e.typeId], phase = e.bossPhase || 1, self = this;
+    if (!life || e.waits) return;
+    var top = IS.Sprites.MANIFEST['boss_' + e.typeId + '_top'], high = top ? top[0] * top[2] * scale : 0;
+    var at = function (p) { return onHull(p, life.legs ? e.turretAngle : e.hullAngle, scale); };
+    var tips = life.tops.map(function (p) { return onHull(p, e.turretAngle, scale); });
+    tips.forEach(function (t) { t.y -= high * 0.9; });
+    var puff = function (p, color, size, alpha, seed) {
+      for (var i = 0; i < 3; i++) {
+        var t = (now * 0.55 + i / 3 + seed) % 1;
+        ctx.save();
+        ctx.translate(p.x + Math.sin(seed * 9 + i * 2 + now) * 4 * t, p.y - t * 34);
+        ctx.rotate(seed * 5 + i + t);
+        ctx.globalAlpha *= alpha * Math.min(1, t * 5) * (1 - t);
+        IS.Sprites.draw(ctx, 'fx_smoke', { fit: size * (0.6 + t), color: color });
+        ctx.restore();
+      }
+    };
+    if (life.smoke) (life.vents ? life.vents.map(at) : tips).forEach(function (v, i) { puff(v, life.smoke, (life.vents ? 22 : 34) + 6 * phase, life.vents ? 0.35 : 0.75, i * 0.37); }); // over the hull only a haze
+    if (life.arcs) {
+      // A pair of neighbours at a time, more with every phase
+      var n = tips.length, step = Math.floor(now * 5);
+      for (var i = 0; i < phase + 1; i++) {
+        var a = tips[(step * 3 + i) % n], b = tips[(step * 3 + i + 1 + (step + i) % 2) % n];
+        this._drawBolt(ctx, a.x, a.y, b.x, b.y, '#8fd8ff', 3, 0.75);
+      }
+    }
+    bossBurns(e.typeId).slice(0, phase > 2 ? 4 : (phase - 1) * 2).forEach(function (w, i) {
+      var p = at(w);
+      puff(p, '#6a5f58', 32 + 4 * phase, 0.55, i * 0.29 + 0.1);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      self._drawSoft(ctx, 'glow', '#ff6a1e', 18 + 4 * phase, 0.4 + 0.1 * Math.sin(now * 9 + i * 2));
+      ctx.restore();
+      self._drawFlame(ctx, '#ff8a2e', now * 1.3 + i * 0.27, (phase > 2 ? 1.5 : 1.2) * (i % 2 ? 0.8 : 1));
+      ctx.restore();
+    });
+    if (come < 1) return;
+    // Dust of the stop, while the entrance is still shown
+    var view = IS.game && IS.game.goalView;
+    var since = view && view.boss === e ? view.t - IS.BOSS_VIEW.go - (view.wakes ? 0 : IS.BOSS_VIEW.roll) : -1;
+    if (since < 0 || since > 0.7) return;
+    for (var d = 0; d < 12; d++) {
+      var da = d * Math.PI / 6 + 0.2, far = e.radius * (1.7 + since * 1.6); // around him, not over him
+      ctx.save();
+      ctx.translate(Math.cos(da) * far, Math.sin(da) * far * 0.8);
+      ctx.rotate(d);
+      ctx.globalAlpha *= 0.45 * (1 - since / 0.7);
+      IS.Sprites.draw(ctx, 'fx_smoke', { fit: 34 + 40 * since, color: '#b09a80' });
+      ctx.restore();
+    }
   };
 
   // sprite, length in shell radii, trail length in radii, does it turn by itself
@@ -3421,8 +3728,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       : (layout === 'storm_spire' ? '155, 105, 255'
       : (layout === 'blood_cathedral' ? '230, 35, 68'
       : (layout === 'clockwork_vault' ? '240, 165, 48' : '255, 115, 35')))))));
-    for (i = 0; i < lavaTiles.length; i += 2) {
-      punchLight(lavaTiles[i].x, lavaTiles[i].y, 92, 'rgba(' + hazRgb + ', 0.42)');
+    for (i = 0; i < lavaTiles.length; i++) {
+      punchLight(lavaTiles[i].x, lavaTiles[i].y, 92, 'rgba(' + hazRgb + ', 0.23)');
     }
 
     // 5. Dark Altars
@@ -3439,7 +3746,21 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (!game.chests[i].opened) punchLight(game.chests[i].x, game.chests[i].y, 46, 'rgba(255, 235, 200, 0.5)');
     }
     for (i = 0; i < game.enemies.length; i++) {
-      punchLight(game.enemies[i].x, game.enemies[i].y, game.enemies[i].radius * 3, 'rgba(255, 245, 240, ' + (isDarkRift ? 0.12 : 0.8) + ')');
+      var lit = game.enemies[i];
+      if (lit.tier !== 'boss') {
+        punchLight(lit.x, lit.y, lit.radius * 3, 'rgba(255, 245, 240, ' + (isDarkRift ? 0.12 : 0.8) + ')');
+        continue;
+      }
+      // A boss is seen from afar, and even in a darkness rift there is something of him
+      punchLight(lit.x, lit.y, lit.radius * 4, 'rgba(255, 245, 240, ' + (isDarkRift ? 0.3 : 0.7) + ')');
+    }
+    // The portal flares and lets the boss out
+    var gate = game.goalView && game.goalView.boss;
+    if (gate) {
+      var flare = Math.max(0, Math.min(1, game.goalView.t / 0.35, (IS.BOSS_VIEW.go + IS.BOSS_VIEW.stay - game.goalView.t) / 0.5));
+      var mouth = map.getPortalWorldPos();
+      if (game.goalView.gate) punchLight(mouth.x, mouth.y, 300, 'rgba(200, 150, 255, ' + (0.95 * flare) + ')');
+      punchLight(gate.x, gate.y - 20, 220, 'rgba(255, 245, 240, ' + ((game.goalView.gate ? 0.55 : 0.2) * flare) + ')');
     }
 
     // 6. Flying Projectiles illuminate corridors as they pass!
@@ -3484,6 +3805,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       var sr = game.shockRings[i];
       punchLight(sr.x, sr.y, sr.maxRadius * 2.2, 'rgba(255, 175, 80, ' + ((sr.life / sr.maxLife) * 0.95) + ')');
     }
+
+    // The edges are dark around the tank, or around the goal while it is shown
+    this._darkenEdges(lCtx, lw, lh, W, H, game.goalView ? W / 2 : game.player.x - camX, game.goalView ? H / 2 : game.player.y - camY);
 
     // Composite smooth colored lightmap over the 2.5D scene via MULTIPLY!
     ctx.save();
@@ -3654,23 +3978,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.restore();
   };
 
-  Renderer.prototype._drawAtmosphere = function (ctx, W, H, px, py, theme) {
-    // 1. Subtle HD-2D Top & Bottom Diorama Framing (lets the colored Lightmap shine!)
-    var topBar = ctx.createLinearGradient(0, 0, 0, H * 0.14);
-    topBar.addColorStop(0, 'rgba(4, 2, 6, 0.42)');
-    topBar.addColorStop(1, 'rgba(4, 2, 6, 0)');
-    ctx.fillStyle = topBar;
-    ctx.fillRect(0, 0, W, H * 0.14);
-
-    var botBar = ctx.createLinearGradient(0, H * 0.86, 0, H);
-    botBar.addColorStop(0, 'rgba(4, 2, 6, 0)');
-    botBar.addColorStop(1, 'rgba(4, 2, 6, 0.50)');
-    ctx.fillStyle = botBar;
-    ctx.fillRect(0, H * 0.86, W, H * 0.14);
-
-    // 2. Soft Radial Edge Vignette: made once per window size, moved with the tank
-    var Q = 8;
-    var vg = this.vignette;
+  // The dark edges of the screen: around the tank, and a little at the top and the bottom. They go into the
+  // small light map, so they cost nothing at the full size of the screen (specs/steady-frames/)
+  Renderer.prototype._darkenEdges = function (lCtx, lw, lh, W, H, px, py) {
+    var Q = 8, vg = this.vignette;
     if (!vg || vg.forW !== W || vg.forH !== H) {
       vg = document.createElement('canvas');
       vg.width = Math.ceil(W * 2 / Q);
@@ -3686,11 +3997,19 @@ window.IronSanctuary = window.IronSanctuary || {};
       vc.fillRect(0, 0, vg.width, vg.height);
       this.vignette = vg;
     }
+    var bars = this._readyArt('bars', 4, 180, function (c, w, h) {
+      var g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, 'rgba(4, 2, 6, 0.42)');
+      g.addColorStop(0.14, 'rgba(4, 2, 6, 0)');
+      g.addColorStop(0.86, 'rgba(4, 2, 6, 0)');
+      g.addColorStop(1, 'rgba(4, 2, 6, 0.50)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, h);
+    });
     var vx = Math.max(0, Math.min(W, px)), vy = Math.max(0, Math.min(H, py));
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(vg, (W - vx) / Q, (H - vy) / Q, W / Q, H / Q, 0, 0, W, H);
-    ctx.restore();
+    lCtx.globalCompositeOperation = 'source-over';
+    lCtx.drawImage(vg, (W - vx) / Q, (H - vy) / Q, W / Q, H / Q, 0, 0, lw, lh);
+    lCtx.drawImage(bars, 0, 0, lw, lh);
   };
 
   Renderer.prototype._drawBuildPreview = function (ctx, game) {
@@ -3715,6 +4034,19 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (bpImg) {
       ctx.globalAlpha = 0.85;
       ctx.drawImage(bpImg, tx + 6, ty + 6, TS - 12, TS - 12);
+    }
+    if (IS.Gamepad.on && valid) { // which button puts it down
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(tx + TS + 15, ty + TS / 2, 11, 0, Math.PI * 2);
+      ctx.fillStyle = '#120c0a';
+      ctx.fill();
+      ctx.strokeStyle = '#c9974a';
+      ctx.stroke();
+      ctx.font = '600 15px "Fira Sans Condensed", "Fira Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffe9b8';
+      ctx.fillText('A', tx + TS + 15, ty + TS / 2 + 5.5);
     }
     ctx.restore();
   };
@@ -3772,7 +4104,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // An arrow head that hangs above the target
   Renderer.prototype._drawGoalMark = function (ctx, goal, now) {
-    if (!goal.target) return;
+    if (!goal.target || (IS.game && IS.game.goalView && IS.game.goalView.boss)) return; // the entrance needs no arrow
     ctx.save();
     ctx.translate(goal.target.x, goal.target.y - goal.top + 4 * Math.sin(now * 4));
     ctx.beginPath();

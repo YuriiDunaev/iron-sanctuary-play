@@ -815,6 +815,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var low = this.stats.maxHp * 0.3, wasFine = this.hp >= low;
       this.hp = Math.max(0, this.hp - dmg);
       IS.Sound.playPlayerHit(dmg / this.stats.maxHp);
+      IS.Gamepad.buzz('hit', dmg / this.stats.maxHp * 3);
       if (wasFine && this.hp < low && this.hp > 0) IS.Sound.playLowHp();
       this.hitFlash = 0.16;
       game.addFloatingText(this.x, this.y - 18, '-' + dmg, '#ff5947', 14);

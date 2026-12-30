@@ -910,8 +910,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
 
     // Acid puddles and walls under current (boss trophies)
-    for (i = 0; i < game.puddles.length; i++) {
-      var pud = game.puddles[i], fade = Math.min(1, pud.life, (pud.maxLife - pud.life) * 4);
+    // The poison and the fire of a boss look the same with a red edge
+    var pools = game.puddles.concat(game.spills.filter(function (q) { return q.look === 'poison'; }));
+    for (i = 0; i < pools.length; i++) {
+      var pud = pools[i], fade = Math.min(1, pud.life, (pud.maxLife - pud.life) * 4);
       ctx.save();
       ctx.translate(pud.x, pud.y);
       ctx.rotate((pud.x * 7 + pud.y * 13) % 6.28);
@@ -930,8 +932,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.restore();
     }
     // Burning places of fire pots
-    for (i = 0; i < game.fires.length; i++) {
-      var fire = game.fires[i], left = Math.min(1, fire.life, (fire.maxLife - fire.life) * 6);
+    var flames = game.fires.concat(game.spills.filter(function (q) { return q.look === 'fire'; }));
+    for (i = 0; i < flames.length; i++) {
+      var fire = flames[i], left = Math.min(1, fire.life, (fire.maxLife - fire.life) * 6);
       ctx.save();
       ctx.translate(fire.x, fire.y);
       this._drawSoft(ctx, 'glow', '#5a1a06', fire.radius * 1.15, 0.8 * left);
@@ -1119,12 +1122,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.save();
     ctx.translate(-camX, -camY);
 
+    this._drawSpillEdges(ctx, game);
     this._drawSigns(ctx, game);
 
     // 15A. Mortar Telegraphs (razor-sharp above darkness!)
     for (i = 0; i < game.enemies.length; i++) {
       if (game.enemies[i].trickOn) this._drawTrick(ctx, game.enemies[i], game.player, now);
       if (game.enemies[i].strikeOn) this._drawStrike(ctx, game, game.enemies[i]);
+      if (game.enemies[i].move) this._drawBossMove(ctx, game.enemies[i], now);
     }
     for (i = 0; i < game.mortars.length; i++) {
       var ms = game.mortars[i];
@@ -1916,7 +1921,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.save();
     for (i = 0; i < game.enemies.length; i++) {
       var e = game.enemies[i], def = IS.ENEMY_TYPES[e.typeId], boss = e.tier === 'boss';
-      if (e.hp <= 0 || e.x < this.camX - 110 || e.y < this.camY - 110 || e.x > this.camX + game.viewW + 110 || e.y > this.camY + game.viewH + 110) continue;
+      if (e.hp <= 0 || game._offGround(e) || e.x < this.camX - 110 || e.y < this.camY - 110 || e.x > this.camX + game.viewW + 110 || e.y > this.camY + game.viewH + 110) continue;
       // On a dark floor only the near ones are clear: that is its rule
       var far = this.darkFloor ? (Math.hypot(e.x - p.x, e.y - p.y) - 260) / 160 : 0;
       var seen = 1 - 0.75 * Math.max(0, Math.min(1, far));
@@ -1944,7 +1949,9 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   Renderer.prototype._drawHotShell = function (ctx, pr) {
-    var r = pr.radius, len = Math.max(18, r * 5), wide = r + 1.5, trail = this._softArt('trail', IS.SIGNS.danger);
+    // A boss has shells of his own
+    var art = SHOTS[pr.style] || SHOTS.enemy, own = art[0] !== 'shot_enemy', wheel = own && art[3];
+    var r = pr.radius, len = own ? r * art[1] : Math.max(18, r * 5), wide = r + 1.5, trail = this._softArt('trail', IS.SIGNS.danger), tail = wheel ? r * 3.2 : len * 2.3;
     ctx.save();
     ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
     ctx.beginPath();
@@ -1952,14 +1959,15 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.fill();
     ctx.translate(pr.x, pr.y);
     ctx.rotate(pr.angle);
-    this._drawSoftGlow(ctx, IS.SIGNS.danger, len * 0.95);
+    this._drawSoftGlow(ctx, IS.SIGNS.danger, len * (wheel ? 0.8 : 0.95));
     // Twice: one layer of the fire is too thin for a bright floor. Inside it is the colour of the effect
-    ctx.drawImage(trail, -len * 2.3, -wide, len * 2.3, wide * 2);
-    ctx.drawImage(trail, -len * 2.3, -wide, len * 2.3, wide * 2);
+    ctx.drawImage(trail, -tail, -wide, tail, wide * 2);
+    ctx.drawImage(trail, -tail, -wide, tail, wide * 2);
     ctx.globalCompositeOperation = 'lighter';
-    ctx.drawImage(this._softArt('trail', pr.color || '#ff9a5a'), -len * 1.5, -r * 0.7, len * 1.5, r * 1.4);
+    ctx.drawImage(this._softArt('trail', pr.color || '#ff9a5a'), -tail * 0.65, -r * 0.7, tail * 0.65, r * 1.4);
     ctx.globalCompositeOperation = 'source-over';
-    IS.Sprites.draw(ctx, 'shot_enemy', { fit: len });
+    if (wheel) ctx.rotate(pr.age * 11);
+    IS.Sprites.draw(ctx, art[0], { fit: len });
     ctx.restore();
   };
 
@@ -3026,8 +3034,14 @@ window.IronSanctuary = window.IronSanctuary || {};
   Renderer.prototype._drawEnemyTank = function (ctx, e, now, isFrozen, come) {
     var boss = e.tier === 'boss';
     if (come === undefined) come = 1;
+    if (boss && e.move && e.move.under) return this._drawMound(ctx, e, now);
     ctx.save();
     ctx.translate(e.x, e.y);
+    if (boss && e.move && e.move.up > 0) { // in a leap: his shadow stays on the floor
+      this._drawSoft(ctx, 'glow', '#000000', e.radius * 2.1, 0.55);
+      ctx.translate(0, -46 * e.move.up);
+      ctx.scale(1 + 0.22 * e.move.up, 1 + 0.22 * e.move.up);
+    }
     if (come < 1) {
       var comes = IS.game.goalView, small = comes.gate ? 0.45 * (1 - come) : 0; // only the portal lets him out small
       ctx.translate(comes.dx * (1 - come), comes.dy * (1 - come));
@@ -3099,7 +3113,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawSoft(ctx, 'bubble', '#8cefff', r + 5, 0.9);
       IS.Sprites.draw(ctx, 'fx_frost', { fit: r * 2 + 14 });
     }
-    if (e.tier === 'boss' && (e.phaseInvulnTimer || 0) > 0) {
+    if (e.tier === 'boss' && (e.phaseInvulnTimer || 0) > 0 && !(e.move && e.move.up)) {
       this._drawSoft(ctx, 'ring', '#ffb83c', body + 12, 0.85 + 0.12 * Math.sin(now * 5));
     }
     if (e.teslaWardActive) {
@@ -3544,6 +3558,10 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // sprite, length in shell radii, trail length in radii, does it turn by itself
   var SHOTS = {
+    boss_crusher: ['shot_boss_crusher', 3.2, 4], boss_moloch: ['shot_boss_moloch', 3.4, 5], boss_leviathan: ['shot_boss_leviathan', 5, 5], boss_behemoth: ['shot_boss_behemoth', 3, 3],
+    boss_drowned_admiral: ['shot_boss_drowned_admiral', 2.4, 3, true], boss_dune_scorpion: ['shot_boss_dune_scorpion', 5.6, 6], boss_crimson_cardinal: ['shot_boss_crimson_cardinal', 3.8, 5], boss_iron_lord: ['shot_boss_iron_lord', 4, 5],
+    boss_archon_tesla: ['shot_boss_archon_tesla', 3, 4, true], boss_gear_juggernaut: ['shot_boss_gear_juggernaut', 4.4, 5],
+    cog: ['shot_cog', 2.3, 0, true],
     standard: ['shot_shell', 4.6, 5.5], twin: ['shot_shell', 4.2, 5], heavy: ['shot_heavy', 3.7, 4.5],
     shotgun: ['shot_shotgun', 3.8, 4], frost: ['shot_frost', 5.2, 5], acid: ['shot_acid', 4.2, 3.5],
     plasma: ['shot_plasma', 3, 4, true], lightning: ['shot_lightning', 3, 4, true],
@@ -3571,7 +3589,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   Renderer.prototype._drawPaintedShot = function (ctx, pr, style, t) {
-    var def = pr.fromPlayer ? (SHOTS[style] || SHOTS.standard) : SHOTS.enemy;
+    var def = SHOTS[style] || (pr.fromPlayer ? SHOTS.standard : SHOTS.enemy);
     var r = pr.radius, up = 0;
     if (pr.lob) {
       // A pot flies over walls: it goes up, its shadow stays on the ground

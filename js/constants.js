@@ -406,6 +406,69 @@ window.IronSanctuary = window.IronSanctuary || {};
     scout: { warn: 0.6, act: 0.6, rest: 1.1, cd: 6.5, near: 80, reach: 230, speed: 430, hit: 0.8, lesson: 'charge' },
     heavy: { warn: 1, rest: 1, cd: 9, reach: 120, radius: 135, hit: 1.2 }
   };
+  // Attacks of the bosses (specs/boss-attacks/): one for each phase. Владыка takes those of two others, his own at the end.
+  IS.BOSS_KITS = {
+    crusher: ['ram', 'saws', 'rams'],
+    moloch: ['flame', 'embers', 'grates'],
+    leviathan: ['crack', 'spikes', 'cracks'],
+    behemoth: ['flasks', 'cloud', 'bursts'],
+    drowned_admiral: ['broadside', 'charges', 'broadsides'],
+    dune_scorpion: ['sting', 'leap', 'dig'],
+    crimson_cardinal: ['toll', 'cross', 'tolls'],
+    iron_lord: ['ram', 'arcs', 'hellfire'],
+    archon_tesla: ['arcs', 'arms', 'storm'],
+    gear_juggernaut: ['cogs', 'steam', 'cogstorm']
+  };
+  // Seconds, px, share of the damage. lock: the warning stands still for so long before the blow, at least 0.5
+  IS.BOSS_MOVES = {
+    ram: { shape: 'ram', warn: 1, lock: 0.5, speed: 480, far: 520, times: 1, rest: 0.6, hit: 2.2, stun: 1.3 },
+    rams: { shape: 'ram', warn: 0.8, lock: 0.5, speed: 520, far: 520, times: 3, rest: 0.7, hit: 2, stun: 1.3 },
+    saws: { shape: 'saws', warn: 0.95, lock: 0.5, speed: 400, far: 400, blades: 3, spread: 0.42, radius: 17, rest: 0.4, hit: 1.6 },
+    arcs: { shape: 'line', warn: 1, lock: 0.55, lines: 3, far: 640, width: 13, times: 1, rest: 0.4, hit: 2.1 },
+    storm: { shape: 'line', warn: 0.8, lock: 0.5, lines: 4, far: 640, width: 13, times: 3, rest: 0.6, hit: 1.9 },
+    arms: { shape: 'arms', warn: 0.8, act: 3.4, arms: 3, turn: 0.8, far: 270, width: 12, rest: 0.4, hit: 1.7, gap: 0.5 },
+    cogs: { shape: 'cogs', warn: 0.8, count: 3, spread: 0.5, speed: 250, radius: 15, bounces: 5, life: 5, rest: 0.4, hit: 2, open: 2 },
+    cogstorm: { shape: 'cogs', warn: 1.1, count: 8, speed: 250, radius: 15, bounces: 3, life: 4, rest: 0.5, hit: 2, open: 2 },
+    steam: { shape: 'sector', look: 'steam', half: 0.785, warn: 0.9, far: 235, times: 2, rest: 0.5, hit: 2, open: 2.2 },
+    // jets of fire: rays, spread between them, width to each side; the ground burns after them
+    flame: { shape: 'jet', look: 'fire', warn: 0.9, lock: 0.5, act: 1.2, rays: 1, far: 260, width: 24, times: 1, rest: 0.4, hit: 1.3, gap: 0.4, spill: 3 },
+    hellfire: { shape: 'jet', look: 'fire', warn: 0.9, lock: 0.5, act: 0.6, rays: 5, spread: 0.46, far: 280, width: 15, times: 2, rest: 0.6, hit: 1.9, gap: 0.7, spill: 1 },
+    grates: { shape: 'arms', look: 'fire', warn: 0.9, act: 3.2, arms: 4, turn: 0.62, far: 215, width: 15, rest: 0.4, hit: 2, gap: 0.5 },
+    // places on the floor, one after another: n, step in seconds, radius
+    embers: { shape: 'places', look: 'fire', fly: 'shot_boss_moloch', warn: 1, n: 5, step: 0.12, radius: 48, rest: 0.4, hit: 1.7, spill: 3.2 },
+    flasks: { shape: 'places', look: 'poison', fly: 'shot_flask', warn: 1, n: 3, step: 0.15, radius: 52, rest: 0.4, hit: 1.4, spill: 7 },
+    bursts: { shape: 'places', look: 'poison', fly: 'shot_flask', warn: 1, n: 6, step: 0.35, radius: 60, rest: 0.5, hit: 1.7, spill: 2.4 },
+    charges: { shape: 'places', look: 'blast', fly: 'shot_charge', warn: 1, n: 5, step: 0.2, radius: 47, rest: 0.4, hit: 1.9 },
+    spikes: { shape: 'places', look: 'ice', warn: 0.95, n: 3, step: 0.55, radius: 150, rest: 0.4, hit: 1.6, chill: 2 },
+    crack: { shape: 'crack', look: 'ice', warn: 0.85, lock: 0.5, speed: 460, rays: 1, far: 460, width: 15, times: 1, rest: 0.4, hit: 2.3, chill: 2.2 },
+    cracks: { shape: 'crack', look: 'ice', warn: 0.85, lock: 0.5, speed: 420, rays: 6, far: 330, width: 14, times: 2, rest: 0.5, hit: 1.9, chill: 1.8 },
+    cloud: { shape: 'sector', look: 'poison', warn: 0.9, lock: 0.5, act: 1.7, half: 0.55, far: 235, rest: 0.4, hit: 1, gap: 0.45, spill: 4 },
+    claws: { shape: 'sector', look: 'claws', warn: 0.65, lock: 0.5, half: 0.8, far: 105, rest: 0.5, hit: 2 },
+    broadside: { shape: 'balls', warn: 0.95, lock: 0.5, n: 7, spread: 0.15, side: 12, speed: 250, radius: 9, far: 330, times: 1, rest: 0.4, hit: 1.9 },
+    broadsides: { shape: 'balls', warn: 0.85, lock: 0.5, n: 7, spread: 0.15, side: 12, speed: 265, radius: 9, far: 330, times: 2, rest: 0.5, hit: 1.8 },
+    // near: the claws when the tank is close
+    sting: { shape: 'line', look: 'sting', warn: 0.95, lock: 0.5, far: 560, width: 9, times: 1, rest: 0.4, hit: 2.7, near: { dist: 112, kind: 'claws' } },
+    cross: { shape: 'line', look: 'holy', warn: 1, lock: 0.55, far: 250, width: 14, times: 2, rest: 0.5, hit: 1.8, drain: 0.5 },
+    leap: { shape: 'leap', warn: 1, lock: 0.5, act: 0.42, far: 430, radius: 82, rest: 0.7, hit: 2.4 },
+    dig: { shape: 'dig', warn: 1.8, lock: 0.6, far: 460, radius: 78, rest: 0.8, hit: 2.5 },
+    toll: { shape: 'bell', warn: 0.9, n: 1, speed: 175, gap: 0.5, far: 340, rest: 0.4, hit: 2.3, drain: 0.5 },
+    tolls: { shape: 'bell', warn: 0.9, n: 4, step: 0.85, speed: 175, gap: 0.55, far: 320, rest: 0.5, hit: 1.7, drain: 0.5 }
+  };
+  IS.BOSS_PAUSE = [3.2, 2.6, 2]; // between two attacks, by phase
+  IS.BOSS_SPILL = { hit: 0.32, gap: 0.5, most: 14 }; // burning ground and poison on the floor
+  // Ordinary shots. alt: the barrels fire in turn. keep: the distance he likes, lead: how well he shoots ahead, n shells, side: px between barrels, rate: share of the usual pause
+  IS.BOSS_GUNS = {
+    crusher: { style: 'boss_crusher', keep: 150, n: 1, radius: 9, speed: 0.85, rate: 0.8, lead: 0.7, share: 1.9, brick: 4, splash: 40, color: '#ff8a47' },
+    moloch: { style: 'boss_moloch', keep: 165, n: 1, side: 8, alt: true, radius: 8, speed: 0.8, rate: 0.62, lead: 0.7, share: 1.45, splash: 34, color: '#ff9a3c' },
+    leviathan: { style: 'boss_leviathan', keep: 190, n: 2, side: 13, radius: 6, speed: 1.1, rate: 0.85, lead: 0.8, share: 0.95, chill: true, color: '#9fe8ff' },
+    behemoth: { style: 'boss_behemoth', keep: 180, n: 1, side: 14, alt: true, radius: 9, speed: 0.72, rate: 0.7, lead: 0.8, share: 1.5, splash: 38, color: '#b8e04a' },
+    drowned_admiral: { style: 'boss_drowned_admiral', keep: 200, n: 2, side: 12, radius: 7, speed: 0.95, rate: 0.95, lead: 0.8, share: 0.95, brick: 4, color: '#6fe0d0' },
+    dune_scorpion: { style: 'boss_dune_scorpion', keep: 190, n: 1, radius: 5, speed: 1.3, rate: 0.42, lead: 0.4, share: 0.8, color: '#ffc35c' },
+    crimson_cardinal: { style: 'boss_crimson_cardinal', keep: 185, n: 1, side: 10, alt: true, radius: 6, speed: 1.15, rate: 0.45, lead: 0.8, share: 1, drains: true, color: '#ff5a72' },
+    iron_lord: { style: 'boss_iron_lord', keep: 175, n: 2, side: 7, radius: 7, speed: 1.05, rate: 0.92, lead: 0.35, share: 1, splash: 28, color: '#ff7a3c' },
+    archon_tesla: { style: 'boss_archon_tesla', keep: 215, n: 2, side: 9, radius: 6, speed: 1.3, rate: 0.5, lead: 0.8, share: 0.46, color: '#b48cff' },
+    gear_juggernaut: { style: 'boss_gear_juggernaut', keep: 180, n: 2, side: 11, radius: 6, speed: 1, rate: 0.72, lead: 0.9, share: 0.66, splash: 26, color: '#ffb84d' }
+  };
   IS.SIGNS = { own: '#57ff8a', danger: '#ff3b30' };
 
   IS.ENEMY_TYPES = {
@@ -644,14 +707,14 @@ window.IronSanctuary = window.IronSanctuary || {};
   // elite: chance that an ordinary enemy of a pack is elite instead.
   // "Вознесение" adds its steps on top of the rules of "Тяжёлая".
   IS.DIFFICULTIES = [
-    // foe: whose picture stands on the card
+    // foe: whose picture stands in the row, boss: who is shown when it is chosen
     { id: 'easy',   foe: 'scout', name: 'Лёгкая',  hp: 1,    bossHp: 1,    dmg: 1,   pack: 1,    elite: 0,    flask: 0,  glory: 1,
-      desc: 'Ошибки прощаются.' },
+      boss: 'dune_scorpion', desc: 'Ошибки прощаются' },
     { id: 'normal', foe: 'soldier', name: 'Обычная', hp: 1.25, bossHp: 1.2,  dmg: 1.6, pack: 1.15, elite: 0.07, flask: 0,  glory: 1.25,
-      desc: 'Враги бьют больно.', reward: 'Славы больше.' },
+      boss: 'crusher', desc: 'Враги бьют больно' },
     { id: 'hard',   foe: 'heavy', name: 'Тяжёлая', hp: 1.5,  bossHp: 1.45, dmg: 2.3, pack: 1.3,  elite: 0.18, flask: -1, glory: 1.6,
-      desc: 'Много элиты, мало ремонта.', reward: 'Славы куда больше.' },
-    { id: 'ascension', name: 'Вознесение', desc: 'Победите на «Тяжёлой».' }
+      boss: 'moloch', desc: 'Много элиты, мало ремонта' },
+    { id: 'ascension', name: 'Вознесение', boss: 'iron_lord', desc: 'Победите на «Тяжёлой»' }
   ];
   IS.difficultyRules = function (id) {
     var key = id === 'ascension' ? 'hard' : id;

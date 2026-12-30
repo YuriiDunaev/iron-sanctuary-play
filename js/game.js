@@ -87,6 +87,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.drills = []; // ice drills stuck in enemies
     this.pins = []; // enemies on a harpoon
     this.fires = []; // burning places of fire pots
+    this.spills = []; // burning ground and poison of a boss
+    this.spillTick = 0;
     this.fireJumps = []; // flames on their way from one enemy to another
     this.suiteTrail = [[], []]; // the way of the tank, for each turret that follows
     this.suiteTimer = this.mateTimer = 0; // until a broken one is built again: the first and the second
@@ -147,6 +149,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.canvas.height = Math.round(h * dpr);
     this.canvas.style.width = w + 'px';
     this.canvas.style.height = h + 'px';
+    this.blank = true; // a new size empties the canvas: the next frame is drawn even under a window
   };
 
   // Where the player drives: the stick or the keys. Not longer than 1; zeros when standing
@@ -895,6 +898,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       turrets: this.turrets.filter(function (t) { return !t.body; }), // converted elites live 8 s
       coilWalls: this.coilWalls,
       fires: this.fires,
+      spills: this.spills,
       bossUid: this.activeBoss ? this.activeBoss.uid : null,
       bossPylonUid: (this.activeBoss && this.activeBoss.linkedPylon) ? this.activeBoss.linkedPylon.uid : null
     };
@@ -967,6 +971,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.lootDrops = fs.lootDrops.map(function (o) { return reviveEntity(IS.LootDrop, o); });
     this.coilWalls = Array.isArray(fs.coilWalls) ? fs.coilWalls : [];
     this.fires = Array.isArray(fs.fires) ? fs.fires : [];
+    this.spills = Array.isArray(fs.spills) ? fs.spills : [];
     this.turrets = fs.turrets.map(function (o) { return reviveEntity(IS.SentryTurret, o); });
     // Floor already cleared: keep the open Portal peaceful, but do not let a player
     // shake off the enemies of a running cursed chest trial by leaving and coming back
@@ -1338,6 +1343,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.drills = []; // ice drills stuck in enemies
     this.pins = []; // enemies on a harpoon
     this.fires = []; // burning places of fire pots
+    this.spills = []; // burning ground and poison of a boss
+    this.spillTick = 0;
     this.fireJumps = []; // flames on their way from one enemy to another
     this.suiteTrail = [[], []]; // the way of the tank, for each turret that follows
     this.suiteTimer = this.mateTimer = 0; // until a broken one is built again: the first and the second
@@ -2171,10 +2178,13 @@ window.IronSanctuary = window.IronSanctuary || {};
         if (steps >= 4 && this._simAccum > FIXED_DT) this._simAccum = 0;
         // A screen of 120 frames a second: between two steps nothing has moved but the mouse
         var look = this.mouse.x + '|' + this.mouse.y;
-        if (this.running && (steps || look !== this._lookAt)) this.renderer.render(this);
+        if (this.running && (steps || this.blank || look !== this._lookAt)) this.renderer.render(this);
         this._lookAt = look;
+        this.blank = false;
       } else {
         this._simAccum = 0;
+        if (this.blank) this.renderer.render(this); // the fight stands behind the window, but it is seen
+        this.blank = false;
       }
       // Dynamic Gothic Soundtrack mood driver (explore / combat / boss + gentle modal ducking)
       if (IS.Sound && IS.Sound.setMusicState) {
@@ -2220,7 +2230,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.pace.level = level;
     this.pace.rest = PACE_REST;
     this._onResize();
-    this._lookAt = null; // the canvas is empty now
   };
 
   // ---- Strong moments (specs/quick-joy/, scenario 4) ----
@@ -2264,6 +2273,11 @@ window.IronSanctuary = window.IronSanctuary || {};
   // meanwhile. True while the fight stands.
   Game.prototype.floorWaits = function () {
     return this.startHold && IS.FLOOR_START.waits;
+  };
+
+  // Also while the camera shows a boss who comes: nothing may be fired, spent or built blindly
+  Game.prototype.fightStands = function () {
+    return this.floorWaits() || !!(this.goalView && this.goalView.boss);
   };
 
   Game.prototype._stepFloorStart = function (dt) {
@@ -2446,6 +2460,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this._updateDrills(dt);
     this._updatePins(dt);
     this._updateFires(dt);
+    this._updateSpills(dt);
     if (this.player.beam && (this.player.beam.life -= dt) <= 0) this.player.beam = null;
     this._updateMortars(dt);
     this._updateMines(dt);
@@ -3484,7 +3499,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype.castLoadoutSlot = function (slotIdx) {
     var p = this.player;
-    if (!p || this.floorWaits() || !IS.Lessons.open(this, 'skill' + (slotIdx + 1))) return;
+    if (!p || this.fightStands() || !IS.Lessons.open(this, 'skill' + (slotIdx + 1))) return;
     if (!p.isSkillSlotUnlocked(slotIdx)) {
       var req = IS.ACTIVE_SLOTS[slotIdx] ? IS.ACTIVE_SLOTS[slotIdx].unlockLevel : 2;
       this.addFloatingText(p.x, p.y - 24, 'Слот с уровня ' + req, '#b8a894', 11);
@@ -3565,7 +3580,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var sk = IS.SKILLS.dash;
     var rBonus = p.getSkillRank('dash') - 1;
     var energyWas = p.energy;
-    if (this.floorWaits() || !IS.Lessons.open(this, 'dash')) return;
+    if (this.fightStands() || !IS.Lessons.open(this, 'dash')) return;
     if (p.cooldowns.dash > 0 || p.dashTimer > 0 || !this._spendSkillCost('dash')) return;
     IS.Lessons.used(this, 'dash');
     p.dashCost = energyWas - p.energy;
@@ -3772,7 +3787,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype.castCrewOrder = function () {
     var p = this.player;
-    if (!p || p.dead || this.floorWaits()) return false;
+    if (!p || p.dead || this.fightStands()) return false;
     var cid = this.getActiveCrewOrderId();
     if (!cid) {
       if (this.ui && this.isCrewLessonOpen('commander')) this.ui.addLog('Приказы откроются на этаже 2');
@@ -3870,7 +3885,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype.placeFortification = function (wx, wy) {
     var bp = IS.BUILD_BLUEPRINTS.find(function (b) { return b.id === this.selectedBlueprint; }.bind(this));
-    if (!bp || this.floorWaits()) return false;
+    if (!bp || this.fightStands()) return false;
     var p = this.player;
     var price = this.blueprintCost(bp);
     if (p.gold < price) {
@@ -4076,7 +4091,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype.useFlask = function () {
     var p = this.player;
-    if (this.floorWaits()) return;
+    if (this.fightStands()) return;
     var rm = (this.activeRift && this.activeRift.mods) || {};
     if (rm.bloodPact) {
       this.addFloatingText(p.x, p.y - 24, 'Чинят только убийства', '#ff5c77', 11);
@@ -5438,6 +5453,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (e.stunImmunity > 0) e.stunImmunity = Math.max(0, e.stunImmunity - dt);
       if (e.trickOn && (e.stunTimer > 0 || this.freezeTimer > 0)) this._breakTrick(e);
       if (e.strikeOn && (e.stunTimer > 0 || this.freezeTimer > 0)) this._endStrike(e);
+      if (e.move && e.stunTimer > 0) this._endBossMove(e);
       if (this.freezeTimer > 0 && e.tier !== 'boss') continue;
       if (e.stunTimer > 0) {
         e.stunTimer -= dt;
@@ -5543,6 +5559,10 @@ window.IronSanctuary = window.IronSanctuary || {};
         if (!targetIsEagle && distToTarget < 230) IS.Sound.playWarning('fuse');
       }
 
+      if (e.tier === 'boss') {
+        this._bossPhases(e);
+        if (this._updateBossMove(e, dt, hasLOS, targetX, targetY)) continue;
+      }
       if (IS.STRIKES[e.typeId] && this._updateStrike(e, dt, distToTarget, angToTarget, hasLOS && !targetIsEagle)) continue;
 
       // Special Role 2: Techno-Priest Medic heals nearby wounded enemy tanks!
@@ -5586,7 +5606,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var clearDirect = hasLOS && this._hasClearTankPath(e.x, e.y, targetX, targetY, e.radius * 0.9);
       var moveAngle = (!clearDirect && flowAng !== null) ? flowAng : angToTarget;
       var shouldMove = true;
-      var preferredRange = e.isKamikaze ? 0 : (e.isFlamer ? 115 : (e.isMortar ? 300 : (e.typeId === 'sniper' ? 280 : (e.isMedic ? 235 : (e.tier === 'boss' ? 175 :
+      var preferredRange = e.isKamikaze ? 0 : (e.isFlamer ? 115 : (e.isMortar ? 300 : (e.typeId === 'sniper' ? 280 : (e.isMedic ? 235 : (e.tier === 'boss' ? (IS.BOSS_GUNS[e.typeId] ? IS.BOSS_GUNS[e.typeId].keep : 175) :
         (e.typeId === 'heavy' && e.strikeCd <= 0 && this._canStrike(e) ? 90 : 145))))));
 
       if (!targetIsEagle && !e.isKamikaze && distToTarget < preferredRange && hasLOS) {
@@ -5683,40 +5703,6 @@ window.IronSanctuary = window.IronSanctuary || {};
         }
       }
 
-      // Boss special 3-phase abilities + Dynamic Arena Transformations (synced with 66% & 33% Health Gates!)
-      if (e.tier === 'boss') {
-        if (e.hp <= e.maxHp * 0.66 && e.bossPhase === 1) {
-          e.bossPhase = 2;
-          e.speed *= 1.18;
-          e.fireRate *= 0.82;
-          this.spawnParticles(e.x, e.y, '#ff5233', 30, 200);
-          this.shakeScreen(0.7);
-          this._triggerBossArenaShift(e, 2);
-        } else if (e.hp <= e.maxHp * 0.33 && e.bossPhase === 2) {
-          e.bossPhase = 3;
-          e.speed *= 1.18;
-          e.fireRate *= 0.78;
-          this.spawnParticles(e.x, e.y, '#ff1f3d', 42, 240);
-          this.shakeScreen(0.7);
-          this._triggerBossArenaShift(e, 3);
-          // Summon desperate boss flankers
-          if (this.enemies.length < IS.ENEMY_DENSITY.bossSummonLimit) {
-            for (var bf = 0; bf < 2; bf++) {
-              var gSpot = this._findFreeSpotNear(e.x + (bf === 0 ? -36 : 36), e.y, 26);
-              var gTank = new IS.EnemyTank(gSpot.x, gSpot.y, 'scout', this.map.floor, IS.Lessons.tierOf(this, 'champion'), this.activeRift && this.activeRift.mods);
-              gTank.uid = this.entitySeq++;
-              gTank.aggro = true;
-              gTank.targetEagle = true;
-              this.enemies.push(gTank);
-            }
-          }
-        }
-        e.bossSpecialCd -= dt;
-        if (e.bossSpecialCd <= 0) {
-          this._castBossSpecial(e, targetX, targetY);
-        }
-      }
-
       // Regular weapon firing (no blind cross-map sniping of the Eagle!)
       e.fireTimer -= dt;
       if (!e.isKamikaze && e.fireTimer <= 0 && distToTarget < e.range) {
@@ -5725,6 +5711,36 @@ window.IronSanctuary = window.IronSanctuary || {};
           this._startStrike(e, angToTarget);
         } else if (canShoot) {
           this._fireEnemyWeapon(e, targetX, targetY);
+        }
+      }
+    }
+  };
+
+  // Three phases and changes of the arena, at the health gates of 66% and 33%
+  Game.prototype._bossPhases = function (e) {
+    if (e.hp <= e.maxHp * 0.66 && e.bossPhase === 1) {
+      e.bossPhase = 2;
+      e.speed *= 1.18;
+      e.fireRate *= 0.82;
+      this.spawnParticles(e.x, e.y, '#ff5233', 30, 200);
+      this.shakeScreen(0.7);
+      this._triggerBossArenaShift(e, 2);
+    } else if (e.hp <= e.maxHp * 0.33 && e.bossPhase === 2) {
+      e.bossPhase = 3;
+      e.speed *= 1.18;
+      e.fireRate *= 0.78;
+      this.spawnParticles(e.x, e.y, '#ff1f3d', 42, 240);
+      this.shakeScreen(0.7);
+      this._triggerBossArenaShift(e, 3);
+      // Summon desperate boss flankers
+      if (this.enemies.length < IS.ENEMY_DENSITY.bossSummonLimit) {
+        for (var bf = 0; bf < 2; bf++) {
+          var gSpot = this._findFreeSpotNear(e.x + (bf === 0 ? -36 : 36), e.y, 26);
+          var gTank = new IS.EnemyTank(gSpot.x, gSpot.y, 'scout', this.map.floor, IS.Lessons.tierOf(this, 'champion'), this.activeRift && this.activeRift.mods);
+          gTank.uid = this.entitySeq++;
+          gTank.aggro = true;
+          gTank.targetEagle = true;
+          this.enemies.push(gTank);
         }
       }
     }
@@ -5973,8 +5989,20 @@ window.IronSanctuary = window.IronSanctuary || {};
       return;
     }
 
-    var count = (e.hasAffix('multishot') || e.isTesla || e.tier === 'boss') ? 3 : 1;
-    var spread = e.isTesla ? 0.16 : (count > 1 ? 0.22 : 0);
+    var gun = (e.tier === 'boss' && IS.BOSS_GUNS[e.typeId]) || null;
+    if (gun) {
+      e.fireTimer *= gun.rate;
+      if (!e.atEagle) { // ahead of a tank that drives
+        var flight = gun.lead * U.dist(e.x, e.y, tx, ty) / (e.projSpeed * gun.speed);
+        e.turretAngle = Math.atan2(ty + (e.driveY || 0) * flight - e.y, tx + (e.driveX || 0) * flight - e.x);
+      }
+    }
+    if (e.burst > 0) { // a short burst at the Eagle in place of an attack with a warning
+      e.burst--;
+      e.fireTimer = 0.24;
+    }
+    var count = gun ? gun.n : (e.hasAffix('multishot') || e.isTesla || e.tier === 'boss') ? 3 : 1;
+    var spread = gun ? 0 : e.isTesla ? 0.16 : (count > 1 ? 0.22 : 0);
     var fiery = e.hasAffix('fiery') || e.isFlamer || e.tier === 'boss';
     var pColor = fiery ? '#ff702e' : (e.isCryo ? '#7ef5ff' : (e.isTesla ? '#c28aff' : (e.isMedic ? '#6eff96' : (e.typeId === 'sniper' ? '#63c8ff' : '#ff4040'))));
 
@@ -5984,23 +6012,26 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     for (var i = 0; i < count; i++) {
       var ang = e.turretAngle + (count === 1 ? 0 : (i - 1) * spread) + (e.isFlamer ? U.rand(-0.14, 0.14) : 0);
+      if (gun && gun.alt) e.barrel = e.barrel === 1 ? -1 : 1;
+      var aside = !gun ? 0 : gun.alt ? gun.side * e.barrel : (i - (count - 1) / 2) * 2 * (gun.side || 0), fast = e.projSpeed * (gun ? gun.speed : 1);
       this.projectiles.push(new IS.Projectile({
-        x: e.x + Math.cos(ang) * (e.radius + 6),
-        y: e.y + Math.sin(ang) * (e.radius + 6),
-        vx: Math.cos(ang) * e.projSpeed,
-        vy: Math.sin(ang) * e.projSpeed,
-        radius: e.tier === 'boss' ? 6 : (e.isSapper ? 5.5 : (e.isFlamer ? 5 : 4)),
+        x: e.x + Math.cos(ang) * (e.radius + 6) - Math.sin(ang) * aside,
+        y: e.y + Math.sin(ang) * (e.radius + 6) + Math.cos(ang) * aside,
+        vx: Math.cos(ang) * fast,
+        vy: Math.sin(ang) * fast,
+        style: gun ? gun.style : undefined,
+        radius: gun ? gun.radius : e.tier === 'boss' ? 6 : (e.isSapper ? 5.5 : (e.isFlamer ? 5 : 4)),
         fromPlayer: false,
         owner: e,
-        damage: e.damage,
-        brickPower: e.isSapper ? 5 : e.brickPower,
+        damage: gun ? Math.round(e.damage * gun.share) : e.damage,
+        brickPower: gun && gun.brick ? gun.brick : e.isSapper ? 5 : e.brickPower,
         canBreakSteel: !!(e.isSapper || (e.tier === 'boss' && this.activeAscension >= 7)),
         ricochet: enemyRico,
-        splash: (fiery && !e.isFlamer) ? 26 : (e.isSapper ? 28 : 0),
-        vampiric: isVampShot,
-        enemyChill: !!e.isCryo,
+        splash: gun ? gun.splash || 0 : (fiery && !e.isFlamer) ? 26 : (e.isSapper ? 28 : 0),
+        vampiric: isVampShot || !!(gun && gun.drains),
+        enemyChill: !!e.isCryo || !!(gun && gun.chill),
         life: e.isFlamer ? 0.72 : 2.1,
-        color: e.isSapper ? '#ffcf38' : pColor
+        color: gun ? gun.color : e.isSapper ? '#ffcf38' : pColor
       }));
     }
     this._enemyShotSound(e);
@@ -6008,16 +6039,14 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype._enemyShotSound = function (e) {
     var def = IS.ENEMY_TYPES[e.typeId];
-    IS.Sound.playEnemyShot(e.tier === 'boss' ? 'boss' : def && def.role, U.clamp(1 - U.dist(e.x, e.y, this.player.x, this.player.y) / 800, 0, 1));
+    IS.Sound.playEnemyShot(e.tier === 'boss' ? e.typeId : def && def.role, U.clamp(1 - U.dist(e.x, e.y, this.player.x, this.player.y) / 800, 0, 1));
   };
 
   Game.prototype._castBossSpecial = function (boss, tx, ty) {
     boss.bossSpecialCd = boss.bossPhase === 3 ? 2.1 : (boss.bossPhase === 2 ? 3.0 : 4.2);
-    this._castBossKit(boss, boss.typeId, tx, ty);
-    // Floor 6+ Abyss Chimera Boss unleashes a second boss's kit too!
-    if (boss.chimeraBossId) {
-      this._castBossKit(boss, boss.chimeraBossId, tx, ty);
-    }
+    this._callBossGuard(boss);
+    var kit = this._nextBossKit(boss);
+    if (this._canBossMove(boss, kit, this.map.hasLineOfSight(boss.x, boss.y, tx, ty))) this._startBossMove(boss, kit);
     // Surviving Abyss Altar grants Boss a void pulse!
     if (boss.altarBuffs && boss.altarBuffs.abyss) {
       for (var va = 0; va < 8; va++) {
@@ -6029,231 +6058,6 @@ window.IronSanctuary = window.IronSanctuary || {};
           damage: Math.round(boss.damage * 0.8), brickPower: 2, color: '#b56eff'
         }));
       }
-    }
-  };
-
-  Game.prototype._castBossKit = function (boss, kitId, tx, ty) {
-    var count, i, ang;
-
-    if (kitId === 'crusher') {
-      // Floor 1 Crusher-MK1: Heavy iron ring nova!
-      count = boss.bossPhase === 3 ? 14 : (boss.bossPhase === 2 ? 12 : 8);
-      for (i = 0; i < count; i++) {
-        ang = (Math.PI * 2 / count) * i + this.time;
-        this.projectiles.push(new IS.Projectile({
-          x: boss.x + Math.cos(ang) * 28,
-          y: boss.y + Math.sin(ang) * 28,
-          vx: Math.cos(ang) * 290,
-          vy: Math.sin(ang) * 290,
-          radius: 6,
-          fromPlayer: false,
-          owner: boss,
-          damage: Math.round(boss.damage * 0.9),
-          brickPower: 3,
-          color: '#ff8a33'
-        }));
-      }
-      IS.Sound.playExplosion(false);
-    } else if (kitId === 'moloch') {
-      // Floor 2 Crimson Moloch: Telegraphed mortar barrages!
-      count = boss.bossPhase === 3 ? 5 : (boss.bossPhase === 2 ? 4 : 3);
-      for (i = 0; i < count; i++) {
-        this.mortars.push(new IS.MortarStrike({
-          x: tx + U.rand(-95, 95),
-          y: ty + U.rand(-95, 95),
-          radius: 72,
-          delay: 1.15 + i * 0.15,
-          damage: Math.round(boss.damage * 1.15),
-          fromPlayer: false,
-          atEagle: boss.atEagle ? boss : null,
-          brickPower: 3
-        }));
-      }
-      IS.Sound.playSkill('mortar');
-    } else if (kitId === 'leviathan') {
-      // Floor 3 Ice Leviathan: Rotating 10-lance Cryo Star + summons Cryo-Guard!
-      count = boss.bossPhase === 3 ? 14 : 10;
-      for (i = 0; i < count; i++) {
-        ang = (Math.PI * 2 / count) * i + this.time * 0.7;
-        this.projectiles.push(new IS.Projectile({
-          x: boss.x + Math.cos(ang) * 30,
-          y: boss.y + Math.sin(ang) * 30,
-          vx: Math.cos(ang) * 335,
-          vy: Math.sin(ang) * 335,
-          radius: 5.5,
-          fromPlayer: false,
-          owner: boss,
-          damage: Math.round(boss.damage * 0.85),
-          brickPower: 2,
-          enemyChill: true,
-          color: '#7ef5ff'
-        }));
-      }
-      if (this.enemies.length < IS.ENEMY_DENSITY.bossSummonLimit) {
-        var cgSpot = this._findFreeSpotNear(boss.x, boss.y, 46);
-        var cg = new IS.EnemyTank(cgSpot.x, cgSpot.y, IS.Lessons.typeOf(this, 'cryo'), this.map.floor, 'normal', this.activeRift && this.activeRift.mods);
-        cg.uid = this.entitySeq++;
-        cg.aggro = true;
-        this.enemies.push(cg);
-      }
-      IS.Sound.playSkill('nova');
-    } else if (kitId === 'behemoth') {
-      // Floor 4 Plague Behemoth: Toxic mortar cluster + mines + Kamikaze Bomb-Runners!
-      for (i = 0; i < 3; i++) {
-        this.mortars.push(new IS.MortarStrike({
-          x: tx + U.rand(-105, 105),
-          y: ty + U.rand(-105, 105),
-          radius: 78,
-          delay: 1.2 + i * 0.15,
-          damage: Math.round(boss.damage * 1.1),
-          fromPlayer: false,
-          atEagle: boss.atEagle ? boss : null,
-          brickPower: 3
-        }));
-      }
-      this.mines.push({ x: boss.x + U.rand(-28, 28), y: boss.y + U.rand(-28, 28), fromPlayer: false, damage: boss.damage, life: 18 });
-      if (this.enemies.length < IS.ENEMY_DENSITY.bossSummonLimit) {
-        var kSpot = this._findFreeSpotNear(boss.x, boss.y, 46);
-        var kam = new IS.EnemyTank(kSpot.x, kSpot.y, IS.Lessons.typeOf(this, 'kamikaze'), this.map.floor, 'normal', this.activeRift && this.activeRift.mods);
-        kam.uid = this.entitySeq++;
-        kam.aggro = true;
-        kam.targetEagle = Math.random() < 0.4;
-        this.enemies.push(kam);
-      }
-      IS.Sound.playExplosion(false);
-    } else if (kitId === 'drowned_admiral') {
-      // Biome VI Drowned Admiral: Sweeping Cryo Tidal Arc + pressurized geyser warnings!
-      var baseA = Math.atan2(ty - boss.y, tx - boss.x);
-      count = boss.bossPhase === 3 ? 9 : 7;
-      for (i = 0; i < count; i++) {
-        ang = baseA + (i - (count - 1) / 2) * 0.19;
-        this.projectiles.push(new IS.Projectile({
-          x: boss.x + Math.cos(ang) * 30, y: boss.y + Math.sin(ang) * 30,
-          vx: Math.cos(ang) * 320, vy: Math.sin(ang) * 320,
-          radius: 6, fromPlayer: false, owner: boss,
-          damage: Math.round(boss.damage * 0.88), brickPower: 2, enemyChill: true, color: '#5ef2e6'
-        }));
-      }
-      var tc = Math.floor(tx / TS), tr = Math.floor(ty / TS);
-      for (i = 0; i < 4; i++) {
-        var gc = U.clamp(tc + U.randInt(-3, 3), 2, this.map.cols - 3);
-        var gr = U.clamp(tr + U.randInt(-3, 3), 2, this.map.rows - 3);
-        if (this.map.getTile(gc, gr) === T.FLOOR) this.hotWarnings.push({ c: gc, r: gr, timer: 1.7 });
-      }
-      IS.Sound.playSkill('nova');
-    } else if (kitId === 'dune_scorpion') {
-      // Biome VII Dune Scorpion: High-velocity burning rail spears + scorching ash mortar carpet!
-      var dAng = Math.atan2(ty - boss.y, tx - boss.x);
-      for (i = -1; i <= 1; i++) {
-        ang = dAng + i * 0.12;
-        this.projectiles.push(new IS.Projectile({
-          x: boss.x + Math.cos(ang) * 30, y: boss.y + Math.sin(ang) * 30,
-          vx: Math.cos(ang) * 470, vy: Math.sin(ang) * 470,
-          radius: 5.5, fromPlayer: false, owner: boss,
-          damage: Math.round(boss.damage * 1.05), brickPower: 3, splash: 26, color: '#ffcf5c'
-        }));
-      }
-      for (i = 0; i < (boss.bossPhase === 3 ? 4 : 2); i++) {
-        this.mortars.push(new IS.MortarStrike({
-          x: tx + U.rand(-110, 110), y: ty + U.rand(-110, 110),
-          radius: 68, delay: 1.05 + i * 0.18,
-          damage: Math.round(boss.damage * 1.05), fromPlayer: false, atEagle: boss.atEagle ? boss : null, brickPower: 3
-        }));
-      }
-      IS.Sound.playSkill('mortar');
-    } else if (kitId === 'archon_tesla') {
-      // Biome VIII Archon Tesla: Links to nearest ready Tesla Pylon for 50% Ward + electric storm nova!
-      var bestPylon = null, bestPD = 520;
-      for (var pi = 0; pi < this.props.length; pi++) {
-        var prp = this.props[pi];
-        if (prp && prp.kind === 'tesla_pylon' && prp.cooldown <= 0) {
-          var pd = U.dist(boss.x, boss.y, prp.x, prp.y);
-          if (pd < bestPD) { bestPD = pd; bestPylon = prp; }
-        }
-      }
-      if (bestPylon && !boss.teslaWardActive) {
-        boss.linkedPylon = bestPylon;
-        boss.teslaWardActive = true;
-        this.lightningArcs.push({ x1: bestPylon.x, y1: bestPylon.y, x2: boss.x, y2: boss.y, life: 0.4, maxLife: 0.4 });
-        this.ui.addLog('⚡ Архонт заряжается от пилона. Сбейте пилон, чтобы его оглушить');
-      }
-      count = boss.bossPhase === 3 ? 14 : 10;
-      for (i = 0; i < count; i++) {
-        ang = (Math.PI * 2 / count) * i + this.time * 0.9;
-        this.projectiles.push(new IS.Projectile({
-          x: boss.x + Math.cos(ang) * 28, y: boss.y + Math.sin(ang) * 28,
-          vx: Math.cos(ang) * 355, vy: Math.sin(ang) * 355,
-          radius: 5.5, fromPlayer: false, owner: boss,
-          damage: Math.round(boss.damage * 0.85), brickPower: 2, color: '#78d2ff'
-        }));
-      }
-      IS.Sound.playSkill('overcharge');
-    } else if (kitId === 'crimson_cardinal') {
-      // Biome IX Crimson Cardinal: Twin vampiric crimson fan + ritual blood circles!
-      var cAng = Math.atan2(ty - boss.y, tx - boss.x);
-      count = boss.bossPhase === 3 ? 9 : 6;
-      for (i = 0; i < count; i++) {
-        ang = cAng + (i - (count - 1) / 2) * 0.20;
-        this.projectiles.push(new IS.Projectile({
-          x: boss.x + Math.cos(ang) * 30, y: boss.y + Math.sin(ang) * 30,
-          vx: Math.cos(ang) * 330, vy: Math.sin(ang) * 330,
-          radius: 6, fromPlayer: false, owner: boss,
-          damage: Math.round(boss.damage * 0.92), brickPower: 3, vampiric: true, color: '#ff4262'
-        }));
-      }
-      var bc2 = Math.floor(boss.x / TS), br2 = Math.floor(boss.y / TS);
-      for (i = 0; i < 4; i++) {
-        var rc2 = U.clamp(bc2 + U.randInt(-4, 4), 2, this.map.cols - 3);
-        var rr2 = U.clamp(br2 + U.randInt(-4, 4), 2, this.map.rows - 3);
-        if (this.map.getTile(rc2, rr2) === T.FLOOR) this.hotWarnings.push({ c: rc2, r: rr2, timer: 1.6 });
-      }
-      IS.Sound.playExplosion(false);
-    } else if (kitId === 'gear_juggernaut') {
-      // Biome X Gear Juggernaut: Ricocheting brass saw-shells + steam vents (which can crack his own armor!)
-      count = boss.bossPhase === 3 ? 12 : 8;
-      for (i = 0; i < count; i++) {
-        ang = (Math.PI * 2 / count) * i + this.time * 0.5;
-        this.projectiles.push(new IS.Projectile({
-          x: boss.x + Math.cos(ang) * 32, y: boss.y + Math.sin(ang) * 32,
-          vx: Math.cos(ang) * 310, vy: Math.sin(ang) * 310,
-          radius: 6.5, fromPlayer: false, owner: boss,
-          damage: Math.round(boss.damage * 0.90), brickPower: 3, ricochet: 2, color: '#ffb84d'
-        }));
-      }
-      var jc = Math.floor(boss.x / TS), jr = Math.floor(boss.y / TS);
-      for (i = 0; i < 3; i++) {
-        var vc = U.clamp(jc + U.randInt(-3, 3), 2, this.map.cols - 3);
-        var vr = U.clamp(jr + U.randInt(-3, 3), 2, this.map.rows - 3);
-        if (this.map.getTile(vc, vr) === T.FLOOR) this.hotWarnings.push({ c: vc, r: vr, timer: 1.5 });
-      }
-      IS.Sound.playExplosion(false);
-    } else {
-      // Floor 5+ Iron Lord: 14-bolt hellfire nova + Tesla/Scout guard summon!
-      count = boss.bossPhase === 3 ? 18 : 14;
-      for (i = 0; i < count; i++) {
-        ang = (Math.PI * 2 / count) * i;
-        this.projectiles.push(new IS.Projectile({
-          x: boss.x + Math.cos(ang) * 30,
-          y: boss.y + Math.sin(ang) * 30,
-          vx: Math.cos(ang) * 340,
-          vy: Math.sin(ang) * 340,
-          radius: 6.5,
-          fromPlayer: false,
-          owner: boss,
-          damage: Math.round(boss.damage * 0.95),
-          brickPower: 3,
-          color: '#ff2b4a'
-        }));
-      }
-      if (this.enemies.length < IS.ENEMY_DENSITY.bossSummonLimit) {
-        var gdSpot = this._findFreeSpotNear(boss.x, boss.y, 46);
-        var guard = new IS.EnemyTank(gdSpot.x, gdSpot.y, IS.Lessons.typeOf(this, Math.random() < 0.5 ? 'tesla' : 'kamikaze'), this.map.floor, 'normal', this.activeRift && this.activeRift.mods);
-        guard.uid = this.entitySeq++;
-        guard.aggro = true;
-        guard.targetEagle = true;
-        this.enemies.push(guard);
-      }
-      IS.Sound.playExplosion(true);
     }
   };
 
@@ -6392,7 +6196,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           dy = Math.sin(i * 2.4);
           d = 1;
         }
-        if (d < minD) {
+        if (d < minD && !this._offGround(a) && !this._offGround(b)) {
           var push = (minD - d) * Math.min(1, dt * 9);
           var nx = dx / d;
           var ny = dy / d;
@@ -6738,6 +6542,21 @@ window.IronSanctuary = window.IronSanctuary || {};
       // Wall hit (ghost projectiles from Abyss 4/4 phase right through walls!)
       if (!pr.ghost && !pr.returning && this.map.isSolidForBullet(col, row)) {
         var tileRes = pr.charged ? { steel: true } : this.map.damageTile(col, row, pr.brickPower, pr.canBreakSteel, pr.volley);
+        // A cogwheel of a boss rolls on from any wall
+        if (pr.rolls) {
+          if (pr.rolls-- <= 1) {
+            this.spawnParticles(pr.x, pr.y, pr.color, 12, 150);
+            this.projectiles.splice(i, 1);
+            continue;
+          }
+          var across = Math.floor(pr.x / TS) !== col, along = Math.floor(pr.y / TS) !== row;
+          if (across || !along) pr.vx = -pr.vx;
+          if (along || !across) pr.vy = -pr.vy;
+          pr.angle = Math.atan2(pr.vy, pr.vx);
+          IS.Sound.playSteelHit();
+          this.spawnParticles(nx, ny, '#ffd28a', 7, 120);
+          continue;
+        }
         // A disc turns back at a wall, a ball bounces off any wall and grows stronger
         if (pr.way && (pr.style === 'disc' || (pr.style === 'ball' && (pr.bounced = (pr.bounced || 0) + 1) <= pr.way.bounces))) {
           if (tileRes.steel) IS.Sound.playSteelHit(); else IS.Sound.playBrickHit(tileRes.destroyed);
@@ -6850,7 +6669,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           if (eIdx >= this.enemies.length) eIdx = this.enemies.length - 1;
           if (eIdx < 0) break;
           var en = this.enemies[eIdx];
-          if (!en || en.hp <= 0 || pr.hitIds[en.uid] || (pr.way && pr.style === 'orb')) continue; // a ball of lightning strikes around, see _guideShell
+          if (!en || en.hp <= 0 || pr.hitIds[en.uid] || this._offGround(en) || (pr.way && pr.style === 'orb')) continue; // a ball of lightning strikes around, see _guideShell
           if (U.dist(pr.x, pr.y, en.x, en.y) < en.radius + pr.radius) {
             if (en.trick === 'absorb' && en.trickOn === 'act') {
               en.swallowed++;
@@ -7434,6 +7253,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.meta.totalBossesKilled = (this.meta.totalBossesKilled || 0) + 1;
       this.saveMeta();
       this.activeBoss = null;
+      this.spills = [];
       this.map.portalOpen = true;
       this._openPortal(en.x, en.y);
       this.portalGraceTimer = 2.6;
@@ -8077,6 +7897,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       dailyShareText: this.isDailyRun ? this.formatDailyShareText({ victory: false, floor: this.map.floor, dailyScore: dailySummary.score }) : ''
     });
   };
+
+  IS.Game = Game;
 
   // Boot game when DOM is ready
   window.addEventListener('DOMContentLoaded', function () {

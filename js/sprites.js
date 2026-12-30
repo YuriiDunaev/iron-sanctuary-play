@@ -177,6 +177,20 @@ window.IronSanctuary = window.IronSanctuary || {};
     shot_shard: [22, 0.5, 0.5],
     shot_harpoon: [30, 0.5, 0.5],
     shot_enemy: [22, 0.5, 0.5],
+    shot_charge: [30, 0.5, 0.5],
+    shot_flask: [30, 0.5, 0.5],
+    shot_boss_iron_lord: [22, 0.5, 0.5],
+    shot_boss_crimson_cardinal: [22, 0.5, 0.5],
+    shot_boss_dune_scorpion: [22, 0.5, 0.5],
+    shot_boss_drowned_admiral: [22, 0.5, 0.5],
+    shot_boss_behemoth: [22, 0.5, 0.5],
+    shot_boss_leviathan: [22, 0.5, 0.5],
+    shot_boss_moloch: [22, 0.5, 0.5],
+    shot_saw: [36, 0.5, 0.5],
+    shot_cog: [36, 0.5, 0.5],
+    shot_boss_gear_juggernaut: [22, 0.5, 0.5],
+    shot_boss_archon_tesla: [22, 0.5, 0.5],
+    shot_boss_crusher: [22, 0.5, 0.5],
     shot_flame: [22, 0.5, 0.5],
     shot_frost: [22, 0.5, 0.5],
     shot_gatling: [22, 0.5, 0.5],
@@ -416,6 +430,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (!im || !im.width) return 25;
       return m[0] * (im.width / Math.max(im.width, im.height)) * (1 - m[1]);
     },
+
+    // The longer side on the field, px
+    size: function (name) { return MANIFEST[name] ? MANIFEST[name][0] : 0; },
 
     // Distance from the pivot to the left edge: where the tank ends
     tail: function (name) {

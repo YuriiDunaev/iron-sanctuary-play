@@ -108,9 +108,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (typeof Image === 'undefined' || !document.images) return;
     var self = this, scene = new Image();
     scene.src = IS.Icons.path('menu_scene');
-    // The keys and the table are painted by the styles, so they are asked for here
-    var parts = ['btn_up', 'btn_down', 'ui_table'].map(function (name) { var im = new Image(); im.src = 'assets/icons/' + name + '.webp'; return im; });
-    var pics = [scene].concat(parts, Array.prototype.filter.call(document.images, function (im) { return im.closest('#menu-main'); }));
+    // The windows of a run have metal keys: asked for in advance, but the menu does not wait for them
+    ['btn_up', 'btn_down'].forEach(function (name) { new Image().src = 'assets/icons/' + name + '.webp'; });
+    var pics = [scene].concat(Array.prototype.filter.call(document.images, function (im) { return im.closest('#menu-main'); }));
     var come = function () { return pics.filter(function (im) { return im.complete; }).length; };
     this._cover(function () { return come() === pics.length; }, function () { return come() / pics.length; }, function () { self.menuCame = true; IS.Update.menuHere(); });
   };
@@ -455,35 +455,46 @@ window.IronSanctuary = window.IronSanctuary || {};
     // Step 1. Before the first finished run there is nothing to choose from
     var saved = g.getSavedRun();
     var resumable = !!(saved && saved.player);
-    var resumeBtn = document.getElementById('btn-resume-saved');
+    var byId = function (id) { return document.getElementById(id); };
+    // A row of the menu: its word and one quiet line, which goes away when there is nothing to say
+    var row = function (id, word, note) {
+      byId(id).querySelector('b').textContent = word;
+      byId(id).querySelector('small').textContent = note || '';
+    };
+    var resumeBtn = byId('btn-resume-saved'), startBtn = byId('btn-start-game');
     resumeBtn.classList.toggle('hidden', !resumable);
     if (resumable) {
-      resumeBtn.innerHTML = 'Продолжить<small>' + (saved.isDailyRun ? 'Рейд дня · ' : '') + g.floorLabel(saved.floor, saved.circle || 1) + '</small>';
+      var tank = IS.TANK_CLASSES.find(function (c) { return c.id === saved.player.classId; });
+      row('btn-resume-saved', 'Продолжить', (saved.isDailyRun ? 'Рейд дня · ' : '') + g.floorLabel(saved.floor, saved.circle || 1) + (tank && !saved.isDailyRun ? ' · ' + tank.short : ''));
       resumeBtn.title = saved.isDailyRun ? 'Рейд дня' : 'Сложность: ' + g.difficultyLabel(saved.runDifficulty, saved.activeAscension || 0);
     }
-    var startBtn = document.getElementById('btn-start-game');
-    startBtn.innerHTML = (resumable ? 'Новый рейд' : 'В бой') + (meta.bestFloor > 0 ? '<small>Рекорд: этаж ' + meta.bestFloor + '</small>' : '');
+    var first = !started && !resumable;
+    row('btn-start-game', first ? 'В бой' : 'Новый рейд', meta.bestFloor > 0 ? 'Рекорд: этаж ' + meta.bestFloor : first ? 'Берегите Орла' : '');
+    startBtn.querySelector('img').src = 'assets/icons/' + (first ? 'crest' : 'item_gun_twin') + '.png';
     startBtn.classList.toggle('primary-btn', !resumable);
-    document.getElementById('menu-more').classList.toggle('hidden', !started);
-    document.getElementById('menu-goal').classList.toggle('hidden', started || resumable);
-    var bar = document.getElementById('menu-bar');
-    bar.classList.toggle('with-tiles', started);
-    var home = started && IS.Lessons.homeOpen(meta);
-    bar.classList.toggle('with-home', home);
-    document.getElementById('btn-home').classList.toggle('hidden', !home);
+    this.els.titleScreen.setAttribute('data-first', String(!started));
+    ['menu-more', 'group-raid', 'btn-daily-run', 'menu-glory'].forEach(function (id) { byId(id).classList.toggle('hidden', !started); });
+    byId('btn-home').classList.toggle('hidden', !(started && IS.Lessons.homeOpen(meta)));
     ['btn-home-next', 'btn-contracts-next', 'btn-bestiary-next', 'btn-settings-next'].forEach(function (id) {
-      document.getElementById(id).textContent = resumable ? 'Новый рейд' : 'В бой';
+      byId(id).textContent = resumable ? 'Новый рейд' : 'В бой';
     });
-    document.getElementById('menu-glory').classList.toggle('hidden', !started);
-    document.getElementById('meta-glory-val').textContent = meta.glory;
+    byId('meta-glory-val').textContent = meta.glory;
 
     var dSeed = IS.RNG.getDailySeed();
     var dClsId = g.getDailyClassId('DAILY-' + dSeed);
     var dCls = IS.TANK_CLASSES.find(function (c) { return c.id === dClsId; }) || IS.TANK_CLASSES[0];
     var dBest = meta.dailyBest && meta.dailyBest[dSeed];
-    var dBestTxt = !dBest ? '' : (dBest.score ? ' · рекорд ' + dBest.score : (dBest > 0 ? ' · этаж ' + dBest : ''));
-    var dailyBtn = document.getElementById('btn-daily-run');
-    dailyBtn.title = dCls.name + dBestTxt + '. Равные условия для всех: одна карта, «Обычная» сложность, без сейфа и улучшений базы';
+    var tried = !dBest ? '' : dBest.score ? 'Рекорд: ' + dBest.score : dBest > 0 ? 'Рекорд: этаж ' + dBest : '';
+    row('btn-daily-run', 'Рейд дня', tried || new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }));
+    byId('daily-new').classList.toggle('hidden', !!tried);
+    byId('btn-daily-run').title = dCls.name + '. Равные условия для всех: одна карта, «Обычная» сложность, без сейфа и улучшений базы';
+
+    var deals = IS.CONTRACTS.filter(function (c) { return IS.Contracts.isDone(g, c); }).length;
+    row('btn-contracts', 'Контракты', deals + ' из ' + IS.CONTRACTS.length);
+    var left = IS.BASE_UPGRADES.map(function (u) { return u.gloryCost[meta.baseUpgrades[u.id] || 0]; }).filter(function (price, i) { return (meta.baseUpgrades[IS.BASE_UPGRADES[i].id] || 0) < IS.BASE_UPGRADES[i].maxLevel; });
+    row('btn-home', 'База', !left.length ? 'Всё построено' : Math.min.apply(null, left) <= meta.glory ? 'Хватает на улучшение' : '');
+    var foes = [].concat.apply([], IS.Bestiary.groups().map(function (q) { return q.ids; }));
+    row('btn-bestiary', 'Бестиарий', foes.filter(function (id) { return meta.met[id]; }).length + ' из ' + foes.length);
 
     this._renderHome();
     this._renderContracts(saved);
@@ -550,8 +561,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       btn.setAttribute('data-diff', d.id);
       btn.setAttribute('aria-pressed', d.id === curDiff ? 'true' : 'false');
       btn.innerHTML = '<div class="diff-art">' + (ladder ? IS.Icons.boss('iron_lord') : '<canvas width="680" height="680"></canvas>') + '</div>' +
-        '<div class="diff-text"><b>' + d.name + '</b><span>' + (ladder && !locked ? 'Каждая ступень труднее прежней.' : d.desc) + '</span>' +
-        (locked ? '' : '<i>' + (ladder ? 'Славы больше всего.' : d.reward || '') + '</i>') + '</div>';
+        '<div class="diff-text"><b>' + d.name + '</b><span>' + (ladder && !locked ? 'Каждая ступень труднее' : d.desc) + '</span></div>';
+      if (d.id === curDiff) document.getElementById('diff-show').innerHTML = IS.Icons.boss(d.boss);
       btn.disabled = locked;
       btn.onclick = function () {
         g.selectDifficulty(d.id);
@@ -1065,7 +1076,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (thing) {
       box.innerHTML = thing.pic + '<div class="deal-text"><b>' + thing.text + '</b>' +
         (typeof thing.part === 'number' ? '<div class="deal-progress"><div class="deal-bar"><i style="width:' + Math.round(thing.part * 100) + '%"></i></div><span>' + thing.count + '</span></div>' : '') +
-        (thing.sub ? '<em>' + thing.sub + '</em>' : '') + (deals.length && !thing.deals ? '<em class="also">' + dealsText(deals) + '</em>' : '') + '</div>' + (thing.button ? '<button class="gothic-btn">' + thing.button + '</button>' : '');
+        (thing.sub ? '<em>' + thing.sub + '</em>' : '') + (deals.length && !thing.deals ? '<em class="also">' + dealsText(deals) + '</em>' : '') + '</div>' + (thing.button ? '<button class="row-btn">' + thing.button + '</button>' : '');
       box.title = [thing.more].concat(thing.deals ? [] : dealsMore(deals)).filter(Boolean).join('\n');
       if (thing.button) box.querySelector('button').onclick = function () { thing.press(box); };
       if (box.querySelector('canvas')) {
@@ -3034,12 +3045,13 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (lvl >= def.maxLevel) card.insertAdjacentHTML('beforeend', '<span class="home-done">Построено</span>');
       else {
         var price = def.gloryCost[lvl];
-        var btn = gearButton('home-buy', '<span class="home-word">Улучшить</span><span class="home-price">' + price + '<img src="assets/icons/ui_glory.png" alt="Слава"></span>', function () {
+        var btn = gearButton('', price + '<img src="assets/icons/ui_glory.png" alt="Слава">', function () {
           if (!g.upgradeBasePart(def.id)) return;
           self.renderTitleScreen();
           var again = document.querySelector('[data-base="' + def.id + '"]');
           if (again) again.focus({ preventScroll: true });
         });
+        btn.className = 'home-buy';
         btn.setAttribute('data-base', def.id);
         btn.setAttribute('aria-label', 'Улучшить: ' + def.name + ', цена: ' + price);
         btn.disabled = meta.glory < price;

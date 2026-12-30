@@ -413,7 +413,35 @@ window.IronSanctuary = window.IronSanctuary || {};
     } else if (role === 'support') {
       this._tone(330 * f, 330 * f, 0.08, 'triangle', 0.07 * v);
       this._tone(495 * f, 495 * f, 0.09, 'triangle', 0.06 * v, 0.06);
-    } else if (role === 'boss') {
+    } else if (role === 'crusher') { // a fat slug
+      this._tone(74 * f, 26, 0.3, 'square', 0.1 * v);
+      this._noise(0.2, 420, 0.15 * v, 'lowpass');
+    } else if (role === 'archon_tesla') {
+      this._tone(1250 * f, 190, 0.13, 'sawtooth', 0.05 * v);
+      this._noise(0.09, 3600, 0.09 * v, 'highpass');
+    } else if (role === 'gear_juggernaut') { // two barrels
+      this._tone(150 * f, 48, 0.13, 'triangle', 0.14 * v);
+      this._tone(620 * f, 300, 0.06, 'square', 0.03 * v);
+      this._tone(150 * f, 48, 0.13, 'triangle', 0.12 * v, 0.07);
+    } else if (role === 'moloch') { // a lump of slag is spat out
+      this._noise(0.22, 800, 0.15 * v, 'lowpass');
+      this._tone(130 * f, 62, 0.18, 'sawtooth', 0.07 * v);
+    } else if (role === 'leviathan') {
+      this._tone(1500 * f, 620, 0.12, 'triangle', 0.07 * v);
+      this._noise(0.1, 4200, 0.09 * v, 'highpass');
+    } else if (role === 'behemoth') {
+      this._tone(210 * f, 82, 0.16, 'sine', 0.15 * v);
+      this._noise(0.12, 500, 0.09 * v, 'bandpass');
+    } else if (role === 'drowned_admiral') {
+      this._tone(92 * f, 30, 0.32, 'triangle', 0.17 * v);
+      this._noise(0.26, 480, 0.14 * v, 'lowpass');
+    } else if (role === 'dune_scorpion') {
+      this._tone(1700 * f, 420, 0.07, 'sawtooth', 0.05 * v);
+      this._noise(0.05, 3200, 0.09 * v, 'highpass');
+    } else if (role === 'crimson_cardinal') {
+      this._tone(330 * f, 165, 0.1, 'square', 0.05 * v);
+      this._tone(660 * f, 640, 0.14, 'sine', 0.05 * v);
+    } else if (role === 'iron_lord') {
       this._tone(112 * f, 36, 0.2, 'sawtooth', 0.1 * v);
       this._noise(0.14, 700, 0.1 * v, 'lowpass');
     } else {
@@ -428,7 +456,78 @@ window.IronSanctuary = window.IronSanctuary || {};
     else if (kind === 'aim') this._tone(700, 1500, 0.8, 'sine', 0.04);
     else if (kind === 'rush') this._tone(90, 260, 0.55, 'sawtooth', 0.07);
     else if (kind === 'slam') this._tone(60, 130, 0.85, 'square', 0.06);
+    else if (kind === 'ram' || kind === 'saws') { // the saw spins up
+      this._tone(120, 940, 0.8, 'sawtooth', 0.05);
+      this._tone(60, 180, 0.8, 'square', 0.05);
+    } else if (kind === 'line' || kind === 'arms') { // the coils load
+      this._tone(210, 1700, 0.75, 'triangle', 0.06);
+      this._noise(0.7, 4200, 0.03, 'highpass');
+    } else if (kind === 'fire') { // the furnace draws air
+      this._noise(0.85, 520, 0.13, 'lowpass');
+      this._tone(70, 150, 0.85, 'sawtooth', 0.05);
+    } else if (kind === 'ice') {
+      this._tone(1900, 2600, 0.12, 'triangle', 0.05);
+      this._tone(1500, 2300, 0.16, 'triangle', 0.05, 0.25);
+      this._noise(0.6, 5200, 0.05, 'highpass', 0.1);
+    } else if (kind === 'poison') {
+      for (var q = 0; q < 4; q++) this._tone(150 + q * 30, 330 + q * 40, 0.11, 'sine', 0.09, q * 0.18);
+    } else if (kind === 'balls') { // a ship's whistle, then the ports open
+      this._tone(1250, 1650, 0.3, 'sine', 0.05);
+      this._tone(1650, 1250, 0.3, 'sine', 0.05, 0.32);
+    } else if (kind === 'blast') this._tone(1100, 300, 0.95, 'sine', 0.06);
+    else if (kind === 'sting') this._tone(420, 1900, 0.85, 'triangle', 0.06);
+    else if (kind === 'claws' || kind === 'leap') {
+      for (var c = 0; c < 4; c++) this._tone(900, 500, 0.04, 'square', 0.05, c * 0.09);
+    } else if (kind === 'dig') {
+      this._noise(1.5, 260, 0.2, 'lowpass');
+      this._tone(46, 80, 1.5, 'square', 0.04);
+    } else if (kind === 'bell' || kind === 'holy') this._tone(196, 196, 0.8, 'sine', 0.1);
+    else if (kind === 'cogs') { // a ratchet
+      for (var r = 0; r < 7; r++) this._tone(340 + r * 45, 240, 0.045, 'square', 0.05, r * 0.1);
+    } else if (kind === 'steam') this._noise(0.85, 2400, 0.09, 'bandpass');
     else this._tone(1500, 340, 1.05, 'sine', 0.055);
+  };
+
+  // The warning of a boss is over: the blow itself
+  SoundEngine.prototype.playBossBlow = function (kind) {
+    if (this._tooSoon('blow-' + kind, 0.2)) return;
+    if (kind === 'ram') {
+      this._tone(150, 420, 0.6, 'sawtooth', 0.09);
+      this._noise(0.6, 900, 0.12, 'bandpass');
+    } else if (kind === 'saws') {
+      this._tone(880, 520, 0.7, 'sawtooth', 0.05);
+      this._noise(0.3, 3000, 0.08, 'highpass');
+    } else if (kind === 'steam') {
+      this._noise(0.6, 1700, 0.2, 'bandpass');
+      this._tone(90, 40, 0.25, 'triangle', 0.14);
+    } else if (kind === 'fire') {
+      this._noise(0.8, 950, 0.2, 'lowpass');
+      this._tone(110, 60, 0.5, 'sawtooth', 0.07);
+    } else if (kind === 'ice') {
+      this._noise(0.35, 4200, 0.16, 'highpass');
+      this._tone(2300, 700, 0.18, 'triangle', 0.08);
+    } else if (kind === 'poison') {
+      this._noise(0.4, 800, 0.14, 'bandpass');
+      this._tone(260, 70, 0.25, 'sine', 0.14);
+    } else if (kind === 'balls' || kind === 'blast') {
+      for (var b = 0; b < (kind === 'balls' ? 4 : 1); b++) {
+        this._tone(105, 34, 0.24, 'triangle', 0.16, b * 0.05);
+        this._noise(0.2, 600, 0.12, 'lowpass', b * 0.05);
+      }
+    } else if (kind === 'sting' || kind === 'claws') {
+      this._tone(2100, 260, 0.14, 'sawtooth', 0.08);
+      this._noise(0.12, 3400, 0.14, 'highpass');
+    } else if (kind === 'leap' || kind === 'dig') {
+      this._noise(0.4, 700, 0.16, 'bandpass');
+    } else if (kind === 'bell' || kind === 'holy') { // the tones of a real bell
+      [[196, 1.5, 0.13], [233, 1.1, 0.07], [392, 0.9, 0.07], [590, 0.5, 0.04]].forEach(function (n) { this._tone(n[0], n[0], n[1], 'sine', n[2]); }, this);
+    } else if (kind === 'cogs') {
+      this._tone(190, 70, 0.22, 'square', 0.09);
+      this._tone(1400, 900, 0.12, 'triangle', 0.06, 0.03);
+    } else {
+      this._noise(0.28, 2600, 0.18, 'highpass');
+      this._tone(1700, 90, 0.22, 'sawtooth', 0.09);
+    }
   };
 
   // The tank is hit. share: damage of the whole strength

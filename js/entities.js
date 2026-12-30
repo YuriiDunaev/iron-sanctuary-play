@@ -1206,6 +1206,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.drill = opts.drill || 0;
     this.way = opts.way || null; // see IS.GUN_WAYS
     this.bit = !!opts.bit; // a piece of a burst shell
+    this.rolls = opts.rolls || 0; // a cogwheel of a boss: how many times it comes off a wall
     this.lob = opts.lob || null; // where a pot flies: { x0, y0, x, y }
     this.reach = opts.reach || 0; // a burst shell opens here
     this.knockback = opts.knockback || 0;

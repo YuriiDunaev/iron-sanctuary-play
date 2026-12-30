@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
   <link rel="apple-touch-icon" href="assets/icons/app_icon.png" />
   <title>TANKONAUT</title>
-  <link rel="stylesheet" href="styles.css?v=c35bf45c" />
+  <link rel="stylesheet" href="styles.css?v=7353e814" />
 </head>
 <body>
   <!-- Over everything until the menu can be shown, and before a fight whose pictures are still on the way -->
@@ -376,12 +376,12 @@
     <!-- Pause Overlay (Esc) -->
     <div id="pause-modal" class="modal-overlay hidden">
       <div class="pause-window">
-        <div class="route-head"><h2>Пауза</h2><span id="pause-run"></span><button class="gothic-btn menu-gear full-btn hidden" id="btn-pause-full"></button></div>
+        <div class="route-head"><h2>Пауза</h2><span id="pause-run"></span><button class="menu-gear full-btn hidden" id="btn-pause-full"></button></div>
         <div class="pause-actions">
-          <button class="gothic-btn primary-btn" id="btn-resume-game">Продолжить</button>
-          <button class="gothic-btn word-btn" id="btn-pause-settings">Настройки</button>
-          <button class="gothic-btn word-btn" id="btn-save-menu">В меню, рейд сохранится</button>
-          <button class="gothic-btn word-btn" id="btn-pause-restart">Начать заново</button>
+          <button class="row-btn primary-btn" id="btn-resume-game">Продолжить</button>
+          <button class="row-btn" id="btn-pause-settings">Настройки</button>
+          <button class="row-btn" id="btn-save-menu">В меню, рейд сохранится</button>
+          <button class="row-btn" id="btn-pause-restart">Начать заново</button>
         </div>
       </div>
     </div>
@@ -399,25 +399,26 @@
       <div class="title-card wide-title-card">
         <!-- Step 1: what to do now -->
         <div class="menu-step menu-full" id="menu-main">
-          <div class="game-logo-lockup">
-            <img class="logo-eagle-bg" src="assets/icons/crest.png" alt="" draggable="false">
-            <img class="game-logo-img" src="assets/icons/logo.png" alt="TANKONAUT" draggable="false">
-          </div>
-          <div class="menu-goal" id="menu-goal">Берегите Орла, пройдите 10 этажей</div>
-          <div class="menu-bar" id="menu-bar">
-            <div class="menu-tiles" id="menu-more">
-              <button class="gothic-btn menu-tile" id="btn-daily-run"><img src="assets/icons/tile_rift.png" alt="">Рейд дня</button>
-              <button class="gothic-btn menu-tile" id="btn-contracts"><img src="assets/icons/tile_contracts.png" alt="">Контракты</button>
-              <button class="gothic-btn menu-tile" id="btn-home"><img src="assets/icons/tile_home.png" alt="">База</button>
-              <button class="gothic-btn menu-tile" id="btn-bestiary"><img src="assets/icons/tile_bestiary.png" alt="">Бестиарий</button>
+          <img class="game-logo-img" src="assets/icons/logo.png" alt="TANKONAUT" draggable="false">
+          <div class="menu-cols">
+            <div class="menu-col">
+              <div class="menu-group" id="group-raid">Рейд</div>
+              <button class="row-btn primary-btn hidden" id="btn-resume-saved"><img src="assets/icons/crest.png" alt="" draggable="false"><span class="row-text"><b>Продолжить</b><small></small></span></button>
+              <button class="row-btn primary-btn" id="btn-start-game"><img src="assets/icons/item_gun_twin.png" alt="" draggable="false"><span class="row-text"><b>В бой</b><small></small></span></button>
+              <button class="row-btn" id="btn-daily-run"><img src="assets/icons/tile_rift.png" alt="" draggable="false"><span class="row-text"><b>Рейд дня</b><small></small></span><i class="row-tag hidden" id="daily-new">Новый</i></button>
             </div>
-            <button class="gothic-btn primary-btn menu-big hidden" id="btn-resume-saved">Продолжить</button>
-            <button class="gothic-btn primary-btn menu-big" id="btn-start-game">В бой</button>
+            <div class="menu-col" id="menu-more">
+              <div class="menu-group">Крепость</div>
+              <button class="row-btn" id="btn-contracts"><img src="assets/icons/tile_contracts.png" alt="" draggable="false"><span class="row-text"><b>Контракты</b><small></small></span></button>
+              <button class="row-btn" id="btn-home"><img src="assets/icons/tile_home.png" alt="" draggable="false"><span class="row-text"><b>База</b><small></small></span></button>
+              <button class="row-btn" id="btn-bestiary"><img src="assets/icons/tile_bestiary.png" alt="" draggable="false"><span class="row-text"><b>Бестиарий</b><small></small></span></button>
+            </div>
           </div>
         </div>
 
         <!-- Step 2: the tank -->
         <div class="menu-step menu-full hidden" id="menu-tank">
+          <div class="menu-head"><h2 class="menu-title">Танк</h2></div>
           <div class="tank-show">
             <div class="tank-stage" id="tank-stage"></div>
             <div class="tank-about">
@@ -440,8 +441,8 @@
           </div>
           <div class="class-grid" id="class-grid"></div>
           <div class="menu-actions">
-            <button class="gothic-btn menu-big word-btn" id="btn-tank-back">Назад</button>
-            <button class="gothic-btn primary-btn menu-big" id="btn-tank-next">Далее</button>
+            <button class="row-btn word-btn" id="btn-tank-back">Назад</button>
+            <button class="row-btn primary-btn" id="btn-tank-next">Далее</button>
           </div>
         </div>
 
@@ -451,8 +452,8 @@
           <div class="home-base" id="home-base"></div>
           <div class="home-vault" id="home-vault"></div>
           <div class="menu-actions">
-            <button class="gothic-btn menu-big word-btn" id="btn-home-back">Назад</button>
-            <button class="gothic-btn primary-btn menu-big" id="btn-home-next">В бой</button>
+            <button class="row-btn word-btn" id="btn-home-back">Назад</button>
+            <button class="row-btn primary-btn" id="btn-home-next">В бой</button>
           </div>
         </div>
 
@@ -461,8 +462,8 @@
           <div class="deal-grid" id="deal-grid"></div>
           <div class="deal-card" id="deal-card" aria-live="polite"></div>
           <div class="menu-actions">
-            <button class="gothic-btn menu-big word-btn" id="btn-contracts-back">Назад</button>
-            <button class="gothic-btn primary-btn menu-big" id="btn-contracts-next">В бой</button>
+            <button class="row-btn word-btn" id="btn-contracts-back">Назад</button>
+            <button class="row-btn primary-btn" id="btn-contracts-next">В бой</button>
           </div>
         </div>
 
@@ -471,8 +472,8 @@
           <div class="deal-grid foe-grid" id="foe-grid"></div>
           <div class="deal-card" id="foe-card" aria-live="polite"></div>
           <div class="menu-actions">
-            <button class="gothic-btn menu-big word-btn" id="btn-bestiary-back">Назад</button>
-            <button class="gothic-btn primary-btn menu-big" id="btn-bestiary-next">В бой</button>
+            <button class="row-btn word-btn" id="btn-bestiary-back">Назад</button>
+            <button class="row-btn primary-btn" id="btn-bestiary-next">В бой</button>
           </div>
         </div>
 
@@ -482,22 +483,23 @@
             <div class="menu-warning hidden" id="menu-warning">Сохранённый рейд пропадёт</div>
           </div>
           <div class="diff-row" id="diff-row"></div>
+          <div class="menu-show" id="diff-show"></div>
           <div class="asc-ctrl hidden" id="asc-ctrl">
-            <button class="gothic-btn menu-big" id="btn-asc-prev" aria-label="Ступень ниже">◀</button>
+            <button class="row-btn" id="btn-asc-prev" aria-label="Ступень ниже">◀</button>
             <div class="asc-text"><div class="asc-label" id="asc-label"></div><div class="asc-desc" id="asc-desc"></div></div>
-            <button class="gothic-btn menu-big" id="btn-asc-next" aria-label="Ступень выше">▶</button>
+            <button class="row-btn" id="btn-asc-next" aria-label="Ступень выше">▶</button>
           </div>
           <div class="menu-actions">
-            <button class="gothic-btn menu-big word-btn" id="btn-diff-back">Назад</button>
-            <button class="gothic-btn primary-btn menu-big" id="btn-to-battle">В бой</button>
+            <button class="row-btn word-btn" id="btn-diff-back">Назад</button>
+            <button class="row-btn primary-btn" id="btn-to-battle">В бой</button>
           </div>
         </div>
 
         <!-- Over the first two steps; the settings only on the first -->
         <div class="menu-corner">
           <span class="menu-glory" id="menu-glory" title="Слава"><img src="assets/icons/ui_glory.png" alt="Слава"><b id="meta-glory-val">0</b></span>
-          <button class="gothic-btn menu-gear full-btn hidden" id="btn-full"></button>
-          <button class="gothic-btn menu-gear" id="btn-settings" aria-label="Настройки" title="Настройки">
+          <button class="menu-gear full-btn hidden" id="btn-full"></button>
+          <button class="menu-gear" id="btn-settings" aria-label="Настройки" title="Настройки">
             <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width=".8" stroke-linejoin="round"><path d="M10.3 4.5L10.5 1.7L13.5 1.7L13.7 4.5L16.1 5.5L18.2 3.6L20.4 5.8L18.5 7.9L19.5 10.3L22.3 10.5L22.3 13.5L19.5 13.7L18.5 16.1L20.4 18.2L18.2 20.4L16.1 18.5L13.7 19.5L13.5 22.3L10.5 22.3L10.3 19.5L7.9 18.5L5.8 20.4L3.6 18.2L5.5 16.1L4.5 13.7L1.7 13.5L1.7 10.5L4.5 10.3L5.5 7.9L3.6 5.8L5.8 3.6L7.9 5.5zM12 8.4a3.6 3.6 0 1 0 0 7.2a3.6 3.6 0 1 0 0-7.2z"/></svg>
           </button>
         </div>
@@ -548,8 +550,8 @@
           </div>
         </div>
         <div class="menu-actions">
-          <button class="gothic-btn menu-big word-btn" id="btn-settings-close">Назад</button>
-          <button class="gothic-btn primary-btn menu-big" id="btn-settings-next">В бой</button>
+          <button class="row-btn word-btn" id="btn-settings-close">Назад</button>
+          <button class="row-btn primary-btn" id="btn-settings-next">В бой</button>
         </div>
       </div>
       <!-- An iPhone gives the full screen only to a game opened from its home screen: three steps -->
@@ -560,7 +562,7 @@
           <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg><span><b>На экран «Домой»</b>Пункт в списке</span></li>
           <li><img src="assets/icons/app_icon.png" alt="" draggable="false"><span><b>Откройте значок</b><i id="home-way-progress">Прогресс там начнётся заново</i></span></li>
         </ol>
-        <div class="menu-actions"><button class="gothic-btn primary-btn menu-big" id="btn-home-way-close">Понятно</button></div>
+        <div class="menu-actions"><button class="row-btn primary-btn" id="btn-home-way-close">Понятно</button></div>
       </div>
     </div>
 
@@ -570,9 +572,9 @@
         <div class="end-head"><h1 class="end-title">Цитадель выстояла</h1><div class="end-sub" id="vic-subtitle"></div></div>
         <div class="end-panels"><div class="deal-card end-next" id="vic-next"></div><div class="end-facts" id="vic-stats"></div></div>
         <div class="menu-actions" id="vic-actions">
-          <button class="gothic-btn menu-big word-btn" id="btn-victory-finish">Закончить</button>
-          <button class="gothic-btn primary-btn menu-big" id="btn-victory-circle">Новый круг<small>Враги сильнее, без трофеев</small></button>
-          <button class="gothic-btn menu-big word-btn" id="btn-victory-abyss">В Бездну<small>Этажи без конца</small></button>
+          <button class="row-btn" id="btn-victory-finish">Закончить</button>
+          <button class="row-btn primary-btn" id="btn-victory-circle">Новый круг<small>Труднее, без трофеев</small></button>
+          <button class="row-btn" id="btn-victory-abyss">В Бездну<small>Этажи без конца</small></button>
         </div>
       </div>
     </div>
@@ -582,31 +584,32 @@
         <div class="end-head"><h1 class="end-title">Святилище пало</h1><div class="end-sub" id="go-reason"></div></div>
         <div class="end-panels"><div class="deal-card end-next" id="go-next"></div><div class="end-facts" id="go-stats"></div></div>
         <div class="menu-actions">
-          <button class="gothic-btn menu-big word-btn" id="btn-go-menu">Сменить танк</button>
-          <button class="gothic-btn primary-btn menu-big" id="btn-restart-game"><span>Ещё раз<kbd class="keys-only">Enter</kbd></span></button>
+          <button class="row-btn" id="btn-go-menu">Сменить танк</button>
+          <button class="row-btn primary-btn" id="btn-restart-game"><span>Ещё раз<kbd class="keys-only">Enter</kbd></span></button>
         </div>
       </div>
     </div>
   </div>
 
   <!-- Game Scripts -->
-  <script src="js/constants.js?v=11d48995"></script>
+  <script src="js/constants.js?v=dc47aaa8"></script>
   <script src="js/tree.js?v=39c2ac41"></script>
-  <script src="js/audio.js?v=8d7c46f8"></script>
+  <script src="js/audio.js?v=4c124b5d"></script>
   <script src="js/loot.js?v=cde13350"></script>
   <script src="js/map.js?v=ee2bd3f2"></script>
-  <script src="js/entities.js?v=873dc141"></script>
+  <script src="js/entities.js?v=18ebc67a"></script>
   <script src="js/contracts.js?v=65e84f91"></script>
   <script src="js/lessons.js?v=b218cb64"></script>
-  <script src="js/sprites.js?v=0db0385e"></script>
-  <script src="js/renderer.js?v=27322487"></script>
+  <script src="js/sprites.js?v=8e7b1399"></script>
+  <script src="js/renderer.js?v=4401d35e"></script>
   <script src="js/touch.js?v=07e3751e"></script>
   <script src="js/gamepad.js?v=858d3c63"></script>
   <script src="js/padmenu.js?v=0436244d"></script>
   <script src="js/padsigns.js?v=e28fd04c"></script>
   <script src="js/update.js?v=80a54e63"></script>
   <script src="js/homescreen.js?v=0d89060a"></script>
-  <script src="js/ui.js?v=4ffaa25f"></script>
-  <script src="js/game.js?v=5a977f1b"></script>
+  <script src="js/ui.js?v=d3a1215c"></script>
+  <script src="js/game.js?v=c2216350"></script>
+  <script src="js/bosses.js?v=25c310eb"></script>
 </body>
 </html>

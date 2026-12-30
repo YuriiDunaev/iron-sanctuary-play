@@ -159,7 +159,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   var cache = {};
 
-  var loaded = 0;
+  var loaded = 0, asked = 0, settled = 0; // settled: loaded or failed, there is nothing more to wait for
 
   function load(name) {
     var e = cache[name];
@@ -169,7 +169,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     if ((!MANIFEST[name] && !isTexture) || typeof Image === 'undefined') return e;
     var im = new Image();
     e.img = im;
-    im.onload = function () { e.ready = true; loaded++; };
+    asked++;
+    im.onload = function () { e.ready = true; loaded++; settled++; };
+    im.onerror = function () { settled++; };
     im.src = 'assets/sprites/' + name + (isTexture ? '.jpg' : '.png');
     return e;
   }
@@ -273,6 +275,9 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // Grows with every loaded picture: ready tiles are rebuilt when it changes.
     loadedCount: function () { return loaded; },
+
+    // How much of the field has come from the network, 0..1. A file that failed is not waited for
+    progress: function () { return asked ? settled / asked : 1; },
 
     // The picture itself (sprite or texture), or null while it is not available.
     image: function (name) {

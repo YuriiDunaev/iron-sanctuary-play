@@ -8,11 +8,18 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Iron Sanctuary" />
-  <link rel="apple-touch-icon" href="assets/icons/crest.png" />
+  <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/icons/app_icon.png" />
   <title>IRON SANCTUARY</title>
-  <link rel="stylesheet" href="styles.css?v=8e85a66f" />
+  <link rel="stylesheet" href="styles.css?v=af9f9c11" />
 </head>
 <body>
+  <!-- Over everything until the menu can be shown, and before a fight whose pictures are still on the way -->
+  <div id="loader" role="progressbar" aria-label="Загрузка">
+    <img class="loader-crest" src="assets/icons/crest.png" alt="" draggable="false">
+    <img class="loader-name" src="assets/icons/logo.png" alt="IRON SANCTUARY" draggable="false">
+    <div class="loader-bar"><i id="loader-fill"></i></div>
+  </div>
   <div id="game-root">
     <!-- Main Game Canvas -->
     <canvas id="game-canvas"></canvas>
@@ -568,10 +575,10 @@
   <script src="js/entities.js?v=75d8d33a"></script>
   <script src="js/contracts.js?v=656eb6f1"></script>
   <script src="js/lessons.js?v=8c15e829"></script>
-  <script src="js/sprites.js?v=61abbc99"></script>
+  <script src="js/sprites.js?v=f9d500d0"></script>
   <script src="js/renderer.js?v=689e6767"></script>
   <script src="js/touch.js?v=4d1d9c16"></script>
-  <script src="js/ui.js?v=87c4bc04"></script>
+  <script src="js/ui.js?v=1c03d58e"></script>
   <script src="js/game.js?v=0ae0f140"></script>
 </body>
 </html>

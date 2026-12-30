@@ -80,7 +80,44 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     this._bindEvents();
     this.showMenuStep('main');
+    this._waitForMenu();
   }
+
+  // ==================== LOADING ====================
+  // The cover of index.html is over the game from the first moment. It goes when what the menu shows has come,
+  // and returns only if a fight is started before the pictures of the field are here: no invisible enemies.
+  var LONGEST_WAIT = 45000; // a file that hangs must not lock the game
+
+  // Calls done when check() says so, on the same moment if it already does
+  UIManager.prototype._cover = function (check, share, done) {
+    var cover = document.getElementById('loader'), bar = document.getElementById('loader-fill'), from = Date.now();
+    if (check()) { cover.classList.add('hidden'); done(); return; }
+    cover.classList.remove('hidden');
+    this.covered = true;
+    var self = this, timer = setInterval(function () {
+      bar.style.transform = 'scaleX(' + Math.max(0.03, share()) + ')';
+      if (!check() && Date.now() - from < LONGEST_WAIT) return;
+      clearInterval(timer);
+      self.covered = false;
+      cover.classList.add('hidden');
+      done();
+    }, 60);
+  };
+
+  UIManager.prototype._waitForMenu = function () {
+    if (typeof Image === 'undefined' || !document.images) return;
+    var scene = new Image();
+    scene.src = IS.Icons.path('menu_scene');
+    var pics = [scene].concat(Array.prototype.filter.call(document.images, function (im) { return im.closest('#menu-main'); }));
+    var come = function () { return pics.filter(function (im) { return im.complete; }).length; };
+    this._cover(function () { return come() === pics.length; }, function () { return come() / pics.length; }, function () {});
+  };
+
+  // Starts a fight from the menu
+  UIManager.prototype._whenFieldIsHere = function (start) {
+    if (this.covered) return;
+    this._cover(function () { return IS.Sprites.progress() >= 1; }, IS.Sprites.progress, start);
+  };
 
   UIManager.prototype._bindEvents = function () {
     var self = this;
@@ -90,7 +127,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     document.getElementById('btn-start-game').addEventListener('click', function () {
       IS.Sound.init();
       if (g.meta.runsDone > 0) self.showMenuStep('tank');
-      else g.startNewRun();
+      else self._whenFieldIsHere(function () { g.startNewRun(); });
     });
     document.getElementById('btn-home').addEventListener('click', function () { self.showMenuStep('home'); });
     document.getElementById('btn-home-back').addEventListener('click', function () { self.showMenuStep('main'); });
@@ -103,14 +140,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     document.getElementById('btn-diff-back').addEventListener('click', function () { self.showMenuStep('tank'); });
     document.getElementById('btn-to-battle').addEventListener('click', function () {
       IS.Sound.init();
-      g.startNewRun();
+      self._whenFieldIsHere(function () { g.startNewRun(); });
     });
 
     var dailyBtn = document.getElementById('btn-daily-run');
     if (dailyBtn) {
       dailyBtn.addEventListener('click', function () {
         IS.Sound.init();
-        g.startNewRun({ daily: true });
+        self._whenFieldIsHere(function () { g.startNewRun({ daily: true }); });
       });
     }
 
@@ -165,7 +202,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     });
     document.getElementById('btn-resume-saved').addEventListener('click', function () {
       IS.Sound.init();
-      g.resumeSavedRun();
+      self._whenFieldIsHere(function () { g.resumeSavedRun(); });
     });
 
     document.getElementById('btn-restart-game').addEventListener('click', function () {

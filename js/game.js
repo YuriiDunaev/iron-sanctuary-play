@@ -126,6 +126,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this._onResize();
     window.addEventListener('resize', this._onResize.bind(this));
     IS.Touch.init(this);
+    IS.Update.init(this);
   }
 
   Game.prototype._onResize = function () {
@@ -1053,6 +1054,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         floorState: this._captureFloorState()
       };
       localStorage.setItem('iron_sanctuary_run', JSON.stringify(data));
+      return true; // only when it is really written
     } catch (e) {}
   };
 

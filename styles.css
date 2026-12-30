@@ -1641,7 +1641,13 @@ body:has(#settings-screen:not(.hidden)) :is(#pause-modal, .menu-step, .menu-corn
   border-radius: 4px;
 }
 .set-row.hidden { display: none; }
-#set-shake:has(+ .hidden) { grid-column: 1 / -1; } /* no full screen on some phones: the row stays full */
+.set-way { display: flex; align-items: center; gap: 8px; color: #ffe299; }
+.set-way svg { flex: none; width: 24px; height: 24px; }
+@media (max-width: 720px) {
+  #set-home-screen { gap: 6px; padding-right: 8px; }
+  .set-way { gap: 6px; }
+}
+#set-shake:has(+ .hidden + .hidden) { grid-column: 1 / -1; } /* no full screen on some phones: the row stays full */
 button.set-row { cursor: pointer; }
 button.set-row:hover { border-color: #c79a4e; }
 .set-row label { flex: none; width: 36%; }
@@ -3875,6 +3881,18 @@ body.touch .forge-cell > i { top: 4px; right: 5px; font-size: 15px; }
   .end-screen .menu-big small { line-height: 1; }
   .forge-stop { grid-template-rows: 84px minmax(0, 1fr) 46px; gap: 8px; padding-top: 8px; padding-bottom: 8px; }
   .forge-stop .gp-picture { width: 60px; height: 60px; }
+}
+/* The same for an upright phone */
+@media (max-height: 680px) and (max-width: 500px) and (orientation: portrait) {
+  .set-drive { padding: 4px 12px; }
+  body.touch .set-drive .set-hands { gap: 6px; }
+  .set-hands div { gap: 14px; }
+  .set-hands svg { width: 38px; height: 38px; }
+  .set-hands span { gap: 0; font-size: 14px; line-height: 1.15; }
+  .set-hands b { font-size: 16px; }
+}
+@media (max-height: 620px) and (max-width: 500px) and (orientation: portrait) {
+  .set-drive { display: none; }
 }
 @media (max-height: 310px) {
   .home-card { grid-template-rows: 34px 7px 44px; grid-template-areas: "pic name" "pips pips" "buy buy"; }

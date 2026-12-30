@@ -106,11 +106,11 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   UIManager.prototype._waitForMenu = function () {
     if (typeof Image === 'undefined' || !document.images) return;
-    var scene = new Image();
+    var self = this, scene = new Image();
     scene.src = IS.Icons.path('menu_scene');
     var pics = [scene].concat(Array.prototype.filter.call(document.images, function (im) { return im.closest('#menu-main'); }));
     var come = function () { return pics.filter(function (im) { return im.complete; }).length; };
-    this._cover(function () { return come() === pics.length; }, function () { return come() / pics.length; }, function () {});
+    this._cover(function () { return come() === pics.length; }, function () { return come() / pics.length; }, function () { self.menuCame = true; IS.Update.menuHere(); });
   };
 
   // Starts a fight from the menu
@@ -443,6 +443,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var saved = !document.getElementById('btn-resume-saved').classList.contains('hidden');
     var main = document.getElementById({ main: saved ? 'btn-resume-saved' : 'btn-start-game', home: 'btn-home-next', contracts: 'btn-contracts-next', bestiary: 'btn-bestiary-next', tank: 'btn-tank-next', difficulty: 'btn-to-battle' }[step]);
     if (main.focus) main.focus({ preventScroll: true });
+    if (step === 'main') IS.Update.moment();
   };
 
   UIManager.prototype.renderTitleScreen = function () {
@@ -831,7 +832,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     ['btn-settings', 'btn-pause-settings'].forEach(function (id) {
       byId(id).addEventListener('click', function () { self.openSettings(byId(id)); });
     });
-    byId('btn-settings-close').addEventListener('click', function () { self.closeSettings(); });
+    byId('btn-settings-close').addEventListener('click', function () { self.closeSettings(); IS.Update.moment(); });
     byId('btn-settings-next').addEventListener('click', function () { // goes on with what the settings were opened from
       self.closeSettings();
       if (self.paused) self.togglePause();
@@ -855,7 +856,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     window.addEventListener('keydown', function (ev) {
       if (byId('settings-screen').classList.contains('hidden')) return;
       ev.stopPropagation();
-      if (ev.code === 'Escape') self.closeSettings();
+      if (ev.code === 'Escape') { self.closeSettings(); IS.Update.moment(); }
       else if (ev.code === 'KeyM') IS.Sound.toggleMute();
       else if (ev.code === 'KeyN') IS.Sound.toggleMusicMute();
       else if (ev.code === 'KeyT') g.setAutoFire(!g.autoFire);
@@ -903,6 +904,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     flip('set-shake', !this.game.meta.noShake);
     flip('set-fullscreen', !!document.fullscreenElement);
     document.getElementById('set-fullscreen').classList.toggle('hidden', !document.fullscreenEnabled);
+    // An iPhone gives the full screen only to videos. From its home screen the game opens without the bars
+    document.getElementById('set-home-screen').classList.toggle('hidden', !!document.fullscreenEnabled || navigator.standalone !== false);
   };
 
   UIManager.prototype.showGameHud = function () {
@@ -1459,6 +1462,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._askRestart(false);
       document.getElementById('pause-run').textContent = 'Этаж ' + this.game.map.floor + ' · ' + this._runRules();
       this.els.pauseModal.classList.remove('hidden');
+      IS.Update.moment();
     }
   };
 

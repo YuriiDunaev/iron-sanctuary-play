@@ -286,6 +286,7 @@
       if (!p.dead && U.dist(e.x, e.y, p.x, p.y) < e.radius + p.radius + 4) {
         g._bossBlow(e, rule);
         g.shakeScreen(0.4);
+        flash(m);
         g._againBossMove(e, m, rule);
       } else if (m.stuck >= 4) {
         IS.Sound.playExplosion(false);
@@ -293,10 +294,16 @@
         g.spawnParticles(bow.x, bow.y, '#c8d8f0', 18, 190);
         g._endBossMove(e);
         e.stunTimer = Math.max(e.stunTimer || 0, rule.stun);
-      } else if (m.far >= rule.far) g._againBossMove(e, m, rule);
+      } else if (m.far >= rule.far) {
+        flash(m);
+        g._againBossMove(e, m, rule);
+      }
+    },
+    after: function (r, ctx, e, m, rule, t) {
+      m.marks.forEach(function (s) { r._drawLane(ctx, s, e.radius + 5, 1, false, 0.45 * (1 - t), e.radius + U.dist(s.x, s.y, e.x, e.y)); });
     },
     draw: function (r, ctx, e, m, rule, v) {
-      m.spots.forEach(function (s) { r._drawLane(ctx, s, e.radius + 5, v.k, v.still, v.warn ? 1 : 0.45, e.radius); });
+      m.spots.forEach(function (s) { r._drawLane(ctx, s, e.radius + 5, v.k, v.still, v.warn ? 1 : 0.45, e.radius + (v.warn ? 0 : U.dist(s.x, s.y, e.x, e.y))); });
       if (e.typeId === 'crusher') return r._drawBowSaw(ctx, e, v.now * (6 + 22 * v.k), v.k);
       ctx.translate(e.x + Math.cos(e.hullAngle) * e.radius * 1.3, e.y + Math.sin(e.hullAngle) * e.radius * 1.3);
       r._drawSoftGlow(ctx, '#ff8a3c', 16 + 16 * v.k);
@@ -387,7 +394,7 @@
     draw: function (r, ctx, e, m, rule, v) {
       m.spots.forEach(function (s) {
         if (rule.look === 'holy') return r._drawLane(ctx, s, rule.width, v.k, v.still, 1, 0);
-        r._drawDangerLine(ctx, s, v.still);
+        r._drawDangerLine(ctx, s, v.still, U.dist(s.x, s.y, e.x, e.y) < e.radius * 0.5 ? e.radius : 0);
         if (!rule.look) r._drawBolt(ctx, s.x, s.y, s.x + (s.x2 - s.x) * v.k, s.y + (s.y2 - s.y) * v.k, '#b48cff', 1.5 + 2 * v.k, 0.35 + 0.4 * v.k);
       });
       if (rule.look !== 'sting') return;
@@ -419,15 +426,22 @@
         g._bossBlow(e, rule, rule.look ? null : '#c9b8ff');
       }
       if (m.t > 0) return;
-      if (rule.look === 'fire') flash(m);
+      flash(m);
       g._againBossMove(e, m, rule);
     },
-    after: function (r, ctx, e, m, rule, t, now) { lastFire(r, ctx, e, m, rule, t, now); },
+    // The last of the fire flies on, the current dies out
+    after: function (r, ctx, e, m, rule, t, now) {
+      m.marks.forEach(function (s) {
+        if (rule.look === 'fire') return r._drawJet(ctx, s, rule.width, now, e.radius * 0.8, 1, t);
+        r._drawBeam(ctx, s.x, s.y, s.x2, s.y2, IS.SIGNS.danger, rule.width * 0.9 * (1 - t), 0.55 * (1 - t));
+        r._drawBolt(ctx, s.x, s.y, s.x2, s.y2, '#c9a6ff', 5 * (1 - t), 1 - t);
+      });
+    },
     draw: function (r, ctx, e, m, rule, v) {
       m.spots.forEach(function (s) {
         if (v.warn) {
           if (rule.look === 'fire') r._drawLane(ctx, s, rule.width, v.k, v.still, 0.8, e.radius);
-          else r._drawDangerLine(ctx, s, v.still);
+          else r._drawDangerLine(ctx, s, v.still, U.dist(s.x, s.y, e.x, e.y) < e.radius * 0.5 ? e.radius : 0);
           r._drawTurnArrow(ctx, e, s.a, m.turn, v.k);
         } else if (rule.look === 'fire') r._drawJet(ctx, s, rule.width, v.now, e.radius * 0.8, Math.min(1, (rule.act - m.t) / 0.12));
         else {
@@ -464,7 +478,7 @@
     },
     draw: function (r, ctx, e, m, rule, v) {
       m.spots.forEach(function (s) {
-        if (v.warn) r._drawLane(ctx, s, rule.width, v.k, v.still, 1, e.radius, true);
+        if (v.warn) r._drawLane(ctx, s, rule.width, v.k, v.still, 1, e.radius);
         else r._drawJet(ctx, s, rule.width, v.now, e.radius * 0.8, Math.min(1, (rule.act - m.t) / 0.12));
       });
     },
@@ -556,7 +570,18 @@
         m.wait = rule.gap;
         g._bossBlow(e, rule, '#ff6a5a');
       }
-      if (m.t <= 0) g._againBossMove(e, m, rule);
+      if (m.t > 0) return;
+      flash(m);
+      g._againBossMove(e, m, rule);
+    },
+    after: function (r, ctx, e, m, rule, t) { // the eyes close
+      m.marks.forEach(function (s) {
+        r._drawBeam(ctx, s.x, s.y, s.x2, s.y2, IS.SIGNS.danger, rule.width * 1.25 * (1 - t), 1 - t, true);
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        r._drawSoftGlow(ctx, '#ff3a24', 19 * (1 - t));
+        ctx.restore();
+      });
     },
     draw: function (r, ctx, e, m, rule, v) {
       if (v.warn) r._drawSector(ctx, { x: e.x, y: e.y, a: m.angle }, rule.far, m.half, v.k, v.still ? 1 : 0.7);
@@ -607,7 +632,20 @@
       g.spawnBlast(c.x, c.y, c.r * 1.05);
       g.spawnShockRing(c.x, c.y, c.r, '#ffb87a');
       if (d < c.r) g._bossBlow(e, rule);
+      flash(m);
       g._againBossMove(e, m, rule);
+    },
+    after: function (r, ctx, e, m, rule, t) { // the blast throws the pikes away
+      var c = m.ring;
+      m.marks.forEach(function (s, i) {
+        var out = 1 + 0.9 * (1 - (1 - t) * (1 - t));
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, 2 - 2 * t);
+        ctx.translate(c.x + (s.x - c.x) * out, c.y + (s.y - c.y) * out - 40 * Math.sin(t * Math.PI));
+        ctx.rotate((i % 2 ? 1 : -1) * t * 2.6);
+        IS.Sprites.draw(ctx, 'shot_pike');
+        ctx.restore();
+      });
     },
     draw: function (r, ctx, e, m, rule, v) {
       var c = m.ring, k = v.warn ? 0 : 1 - Math.max(0, m.t / rule.act);
@@ -701,17 +739,21 @@
       }
       if (m.t > 0) return;
       if (rule.spill) g._spill(e, rule.look, e.x + Math.cos(m.angle) * rule.far * 0.6, e.y + Math.sin(m.angle) * rule.far * 0.6, 46, rule.spill);
+      flash(m);
       g._againBossMove(e, m, rule);
     },
     draw: function (r, ctx, e, m, rule, v) {
       m.spots.forEach(function (s) {
-        r._drawSector(ctx, s, rule.far, rule.half, v.k, v.warn ? 1 : 0.5);
+        r._drawSector(ctx, s, rule.far, rule.half, v.k, v.warn ? 1 : 0.5, e.radius);
         if (!v.warn) r._drawPuffs(ctx, s, rule, v.now, 0.75);
       });
     },
-    after: function (r, ctx, e, m, rule, t) {
+    after: function (r, ctx, e, m, rule, t, now) {
       m.marks.forEach(function (s) {
-        if (rule.look === 'claws') r._drawClaws(ctx, s, rule.far, t);
+        if (rule.act) { // it rolls on where it was and thins out
+          r._drawSector(ctx, s, rule.far, rule.half, 1, 0.5 * (1 - t), e.radius);
+          r._drawPuffs(ctx, s, rule, now, 0.75 * (1 - t));
+        } else if (rule.look === 'claws') r._drawClaws(ctx, s, rule.far, t);
         else r._drawPuffs(ctx, s, rule, t * 0.6, 0.85 * (1 - t));
       });
     }
@@ -1084,21 +1126,56 @@
     ctx.restore();
   };
 
-  Renderer.prototype._drawSector = function (ctx, s, far, half, k, alpha) {
+  // A piece of a circle that will be hit. from: it begins at the edge of the machine, not on it
+  Renderer.prototype._drawSector = function (ctx, s, far, half, k, alpha, from) {
+    from = from || 0;
     var piece = function (r) {
-      ctx.moveTo(s.x, s.y);
       ctx.arc(s.x, s.y, r, s.a - half, s.a + half);
+      ctx.arc(s.x, s.y, from, s.a + half, s.a - half, true);
       ctx.closePath();
     };
     ctx.save();
     ctx.globalAlpha = alpha;
-    [[far, 0.13], [far * k, 0.2]].forEach(function (part) {
-      ctx.fillStyle = 'rgba(255, 45, 35, ' + part[1] + ')';
+    // Light on the floor: weak at the machine, strong at the far edge; the inner part runs out to it
+    [[far, 0.05, 0.3], [from + (far - from) * k, 0, 0.32]].forEach(function (part) {
+      if (part[0] < 2) return;
+      var g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, part[0]);
+      g.addColorStop(0, 'rgba(255, 45, 35, ' + part[1] + ')');
+      g.addColorStop(0.92, 'rgba(255, 45, 35, ' + part[2] + ')');
+      g.addColorStop(1, 'rgba(255, 45, 35, 0)');
+      ctx.fillStyle = g;
       ctx.beginPath();
       piece(part[0]);
       ctx.fill();
     });
-    edge(ctx, 2, function () { piece(far); });
+    [-1, 1].forEach(function (side) { // the sides melt away at both ends
+      var a = s.a + half * side;
+      this._drawBeam(ctx, s.x + Math.cos(a) * from, s.y + Math.sin(a) * from, s.x + Math.cos(a) * far, s.y + Math.sin(a) * far, IS.SIGNS.danger, 2.6, 0.7 * alpha, true);
+    }, this);
+    ctx.restore();
+  };
+
+  // The valves of the Juggernaut are open: red-hot slots along his sides, steam beats out of them. ctx stands in his middle
+  Renderer.prototype._drawOpenValves = function (ctx, e, body, now) {
+    var k = Math.min(1, e.steamVulnerableTimer * 2.5);
+    ctx.save();
+    ctx.rotate(e.hullAngle);
+    for (var i = 0; i < 6; i++) {
+      var side = i % 2 ? 1 : -1, x = ((i >> 1) - 1) * body * 0.52, y = side * body * 0.62;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.save();
+      ctx.scale(1, 0.5);
+      this._drawSoftGlow(ctx, '#ff7a1e', body * 0.42 * k);
+      this._drawSoftGlow(ctx, '#ffe2a0', body * 0.24 * k);
+      ctx.restore();
+      for (var j = 0; j < 4; j++) {
+        var t = (now * 1.9 + j / 4 + i * 0.23) % 1;
+        ctx.globalAlpha = 0.62 * k * Math.sin(Math.min(1, t + 0.18) * Math.PI);
+        this._drawAt(ctx, 'fx_smoke', ((i >> 1) - 1) * t * body * 0.25, side * t * body * 0.95, i + j * 1.7 + now, body * (0.2 + 0.5 * t));
+      }
+      ctx.restore();
+    }
     ctx.restore();
   };
 
@@ -1204,44 +1281,36 @@
   };
 
   // A lane that will be hit from side to side. from: it begins at the edge of the machine
-  Renderer.prototype._drawLane = function (ctx, s, half, k, still, alpha, from, round) {
-    var len = U.dist(s.x, s.y, s.x2, s.y2) - from, c;
+  Renderer.prototype._drawLane = function (ctx, s, half, k, still, alpha, from) {
+    var len = U.dist(s.x, s.y, s.x2, s.y2) - from, self = this;
     if (len <= 0) return;
-    // round: the end of a jet, others run on to a wall
-    var bar = function (to) {
-      var straight = round ? Math.max(0, to - half) : to;
-      ctx.moveTo(0, -half); ctx.lineTo(straight, -half);
-      if (round) ctx.arc(straight, 0, half, -Math.PI / 2, Math.PI / 2);
-      else ctx.moveTo(straight, half);
-      ctx.lineTo(0, half);
+    var strip = function (kind, color, long, wide, a) {
+      if (long < 2) return;
+      ctx.globalAlpha = alpha * a;
+      ctx.drawImage(self._softArt(kind, color), 0, -wide, long, wide * 2);
     };
     ctx.save();
-    ctx.globalAlpha = alpha;
     ctx.translate(s.x, s.y);
     ctx.rotate(s.a);
     ctx.translate(from, 0);
-    [[len, still ? 'rgba(255, 35, 35, 0.22)' : 'rgba(255, 35, 35, 0.13)'], [len * k, 'rgba(255, 60, 50, 0.26)']].forEach(function (part) {
-      ctx.fillStyle = part[1];
-      if (!round) return ctx.fillRect(0, -half, part[0], half * 2);
-      ctx.beginPath();
-      bar(part[0]);
-      ctx.fill();
-    });
-    edge(ctx, still ? 3 : 1.6, function () {
-      bar(len);
-      for (c = 56; c < len - (round ? half : 0); c += 52) { ctx.moveTo(c - 8, -half * 0.45); ctx.lineTo(c + 5, 0); ctx.lineTo(c - 8, half * 0.45); }
-    });
+    strip('lane', '#000000', len, half * 1.3, 0.35); // on a red floor too
+    strip('lane', IS.SIGNS.danger, len, half * 1.12, still ? 1 : 0.6);
+    ctx.globalCompositeOperation = 'lighter';
+    strip('wave', '#ff4a30', len * Math.min(1, k * 1.1), half, still ? 0.6 : 0.45); // runs to the end as the blow comes
     ctx.restore();
   };
 
-  Renderer.prototype._drawDangerLine = function (ctx, s, still) {
-    ctx.beginPath();
-    ctx.moveTo(s.x, s.y);
-    ctx.lineTo(s.x2, s.y2);
-    (still ? [[9, 'rgba(0, 0, 0, 0.5)'], [5, IS.SIGNS.danger], [1.6, '#ffe9e4']] : [[4, 'rgba(0, 0, 0, 0.5)'], [1.8, IS.SIGNS.danger]]).forEach(function (line) {
-      ctx.lineWidth = line[0];
-      ctx.strokeStyle = line[1];
-      ctx.stroke();
-    });
+  // The way of a shot, thin; still: it will not move any more
+  Renderer.prototype._drawDangerLine = function (ctx, s, still, from) {
+    var a = Math.atan2(s.y2 - s.y, s.x2 - s.x), x = s.x + Math.cos(a) * (from || 0), y = s.y + Math.sin(a) * (from || 0);
+    var red = IS.SIGNS.danger, len = U.dist(s.x, s.y, s.x2, s.y2) - (from || 0), wide = still ? 8 : 5;
+    if (len <= 0) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(a);
+    ctx.globalAlpha = 0.45;
+    ctx.drawImage(this._softArt('beam', '#000000'), 0, -wide * 1.5, len, wide * 3);
+    ctx.restore();
+    this._drawBeam(ctx, x, y, s.x2, s.y2, red, still ? 4.5 : 2.4, still ? 1 : 0.75, true);
   };
 })(window.IronSanctuary);

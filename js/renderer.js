@@ -2954,7 +2954,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // The warning of an attack (IS.STRIKES): the line of a sniper, the lane of a scout, the circle of a heavy
   Renderer.prototype._drawStrike = function (ctx, game, e) {
-    var rule = IS.STRIKES[e.typeId], red = IS.SIGNS.danger, i;
+    var rule = IS.STRIKES[e.typeId], i;
     var k = Math.max(0, Math.min(1, 1 - e.strikeTimer / rule.warn));
     ctx.save();
     if (e.strikeOn === 'warn' && e.typeId === 'sniper') {
@@ -2962,48 +2962,33 @@ window.IronSanctuary = window.IronSanctuary || {};
       for (i = spread ? -1 : 0; i <= (spread ? 1 : 0); i++) {
         var a = e.strikeAngle + i * spread, x = e.x + Math.cos(a) * (e.radius + 8), y = e.y + Math.sin(a) * (e.radius + 8);
         var end = game._lineEnd(x, y, a);
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(end.x, end.y);
-        (fixed ? [[6, 'rgba(0, 0, 0, 0.6)'], [3.4, red], [1.2, '#ffe9e4']] : [[3.4, 'rgba(0, 0, 0, 0.5)'], [1.4, red]]).forEach(function (line) {
-          ctx.lineWidth = line[0];
-          ctx.strokeStyle = line[1];
-          ctx.stroke();
-        });
+        this._drawDangerLine(ctx, { x: x, y: y, x2: end.x, y2: end.y }, fixed);
       }
     } else if (e.strikeOn === 'warn' && e.typeId === 'scout') {
-      var len = rule.speed * rule.act, half = e.radius + 5;
+      var len = rule.speed * rule.act, sa = e.strikeAngle;
+      this._drawLane(ctx, { x: e.x, y: e.y, x2: e.x + Math.cos(sa) * len, y2: e.y + Math.sin(sa) * len, a: sa }, e.radius + 5, k, k > 0.4, 1, e.radius);
+    } else if (e.strikeOn === 'warn' && e.typeId === 'heavy') {
       ctx.translate(e.x, e.y);
-      ctx.rotate(e.strikeAngle);
-      ctx.fillStyle = 'rgba(255, 35, 35, 0.16)';
-      ctx.fillRect(0, -half, len, half * 2);
-      ctx.fillStyle = 'rgba(255, 60, 50, 0.3)';
-      ctx.fillRect(0, -half, len * k, half * 2);
-      [[4, 'rgba(0, 0, 0, 0.55)'], [2, red]].forEach(function (line) {
-        ctx.lineWidth = line[0];
-        ctx.strokeStyle = line[1];
+      // Light on the floor, strong at the far edge; the inner light runs out to it and comes with the blow
+      [[rule.radius, 0.05, 0.38, 0.93], [e.radius + (rule.radius - e.radius) * k, 0, 0.26, 0.6 + 0.32 * k * k]].forEach(function (part) {
+        var g = ctx.createRadialGradient(0, 0, 0, 0, 0, part[0]);
+        g.addColorStop(0, 'rgba(255, 45, 35, ' + part[1] + ')');
+        g.addColorStop(part[3] * 0.6, 'rgba(255, 45, 35, ' + (part[1] + part[2]) / 2.6 + ')');
+        g.addColorStop(part[3], 'rgba(255, 45, 35, ' + part[2] + ')');
+        g.addColorStop(1, 'rgba(255, 45, 35, 0)');
+        ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.moveTo(e.radius, -half); ctx.lineTo(len, -half);
-        ctx.moveTo(e.radius, half); ctx.lineTo(len, half);
-        for (var c = 50; c < len; c += 50) { ctx.moveTo(c - 7, -9); ctx.lineTo(c + 5, 0); ctx.lineTo(c - 7, 9); }
-        ctx.stroke();
+        ctx.arc(0, 0, part[0], 0, Math.PI * 2);
+        ctx.fill();
       });
     } else if (e.typeId === 'flamer') {
       var lane = game._strip(e, rule);
-      if (e.strikeOn === 'warn') this._drawLane(ctx, lane, rule.width, k, true, 1, e.radius, true);
+      if (e.strikeOn === 'warn') this._drawLane(ctx, lane, rule.width, k, true, 1, e.radius);
       else if (e.strikeOn === 'act') this._drawJet(ctx, lane, rule.width, game.time, e.radius * 0.8, Math.min(1, (rule.act - e.strikeTimer) / rule.act * 1.3));
       else if (e.strikeOn === 'rest' && e.strikeTimer > rule.rest - 0.35) this._drawJet(ctx, lane, rule.width, game.time, e.radius * 0.8, 1, (rule.rest - e.strikeTimer) / 0.35);
     } else if (e.typeId === 'shieldbearer') {
       ctx.restore(); // its wings are drawn with its hull
       return;
-    } else if (e.strikeOn === 'warn') {
-      ctx.translate(e.x, e.y);
-      ctx.fillStyle = 'rgba(255, 35, 35, 0.14)';
-      ctx.beginPath();
-      ctx.arc(0, 0, rule.radius, 0, Math.PI * 2);
-      ctx.fill();
-      this._drawSoft(ctx, 'ring', red, rule.radius / 0.93, 1);
-      this._drawSoft(ctx, 'bubble', red, Math.max(4, rule.radius * k), 0.6);
     } else if (e.strikeOn === 'act') {
       ctx.translate(e.x, e.y);
       ctx.rotate(e.strikeAngle);
@@ -3257,9 +3242,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (e.teslaWardActive) {
       this._drawSoft(ctx, boss ? 'ring' : 'bubble', '#6cc8ff', body + 14, 0.85 + 0.12 * Math.sin(now * 5));
     }
-    if (e.steamVulnerableTimer > 0) {
-      this._drawSoft(ctx, 'ring', '#ffd65c', body + 9 + Math.sin(now * 6) * 2, 0.8);
-    }
+    if (e.steamVulnerableTimer > 0) this._drawOpenValves(ctx, e, body, now);
     if (e.shieldHp > 0) {
       this._drawSoft(ctx, boss ? 'ring' : 'bubble', '#7ea6ff', body + 7, 0.8);
     }
@@ -3317,7 +3300,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // Soft light shapes, made once per colour: no flat circles and lines.
   // glow, trail, ring, bubble (dome), arc (front part of a ring), beam (across its width),
   // star, tread, casing.
-  var SOFT_SIZE = { trail: [128, 32], ring: [256, 256], bubble: [160, 160], arc: [160, 160], beam: [8, 64], tread: [32, 104], casing: [32, 16] };
+  var SOFT_SIZE = { trail: [128, 32], ring: [256, 256], bubble: [160, 160], arc: [160, 160], beam: [8, 64], lane: [256, 64], wave: [256, 64], tread: [32, 104], casing: [32, 16] };
   function radialStops(c, r, stops) {
     var g = c.createRadialGradient(r, r, 0, r, r, r);
     for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], 'rgba(255,255,255,' + stops[i][1] + ')');
@@ -3358,6 +3341,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       g.addColorStop(0.5, 'rgba(255,255,255,1)');
       g.addColorStop(0.65, 'rgba(255,255,255,0.35)');
       g.addColorStop(1, 'rgba(255,255,255,0)');
+    } else if (kind === 'lane' || kind === 'wave') {
+      g = c.createLinearGradient(0, 0, 0, H);
+      (kind === 'lane' ? [[0, 0], [0.09, 0.5], [0.15, 1], [0.24, 0.5], [0.5, 0.26], [0.76, 0.5], [0.85, 1], [0.91, 0.5], [1, 0]] : [[0, 0], [0.2, 0.3], [0.5, 1], [0.8, 0.3], [1, 0]]).forEach(function (stop) {
+        g.addColorStop(stop[0], 'rgba(255,255,255,' + stop[1] + ')');
+      });
     } else if (kind === 'ring') {
       g = radialStops(c, W / 2, [[0, 0], [0.72, 0], [0.86, 0.25], [0.93, 1], [0.97, 0.35], [1, 0]]);
     } else if (kind === 'arc') {
@@ -3393,6 +3381,17 @@ window.IronSanctuary = window.IronSanctuary || {};
     } else {
       c.fillStyle = g;
       c.fillRect(0, 0, W, H);
+    }
+    if (kind === 'lane' || kind === 'wave') {
+      // Light on the floor along x: soft sides; a lane melts away at its end, a wave is hot in front and has a long tail
+      c.globalCompositeOperation = 'destination-in';
+      var lg = c.createLinearGradient(0, 0, W, 0);
+      (kind === 'lane' ? [[0, 0], [0.06, 0.8], [0.5, 1], [0.8, 0.55], [1, 0]] : [[0, 0], [0.4, 0.12], [0.72, 0.7], [0.82, 1], [0.9, 0.6], [1, 0]]).forEach(function (stop) {
+        lg.addColorStop(stop[0], 'rgba(255,255,255,' + stop[1] + ')');
+      });
+      c.fillStyle = lg;
+      c.fillRect(0, 0, W, H);
+      c.globalCompositeOperation = 'source-over';
     }
     if (kind === 'arc') {
       // Only the part turned to the right remains
@@ -3434,7 +3433,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.globalAlpha = was;
   };
 
-  // Glowing beam: wide coloured light and a white core. caps: glowing round ends.
+  // Glowing beam: wide coloured light and a white core. caps: the ends taper off in a round glow, without a straight cut.
   Renderer.prototype._drawBeam = function (ctx, x1, y1, x2, y2, color, width, alpha, caps) {
     var dx = x2 - x1, dy = y2 - y1;
     var len = Math.sqrt(dx * dx + dy * dy);
@@ -3443,16 +3442,27 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.globalCompositeOperation = 'lighter';
     ctx.translate(x1, y1);
     ctx.rotate(Math.atan2(dy, dx));
-    ctx.globalAlpha = Math.min(1, alpha) * 0.85;
-    ctx.drawImage(this._softArt('beam', color), 0, -width * 1.6, len, width * 3.2);
-    ctx.globalAlpha = Math.min(1, alpha);
-    ctx.drawImage(this._softArt('beam', '#ffffff'), 0, -width * 0.55, len, width * 1.1);
+    this._beamStrip(ctx, color, len, width * 1.6, Math.min(1, alpha) * 0.85, caps ? width * 2.4 : 0);
+    this._beamStrip(ctx, '#ffffff', len, width * 0.55, Math.min(1, alpha), caps ? width * 1.6 : 0);
     if (caps) {
       this._drawSoftGlow(ctx, color, width * 2.2);
       ctx.translate(len, 0);
       this._drawSoftGlow(ctx, color, width * 2.2);
     }
     ctx.restore();
+  };
+
+  // One light of a beam along x. taper: so many px of each end fade out and grow thin
+  Renderer.prototype._beamStrip = function (ctx, color, len, half, alpha, taper) {
+    var art = this._softArt('beam', color), end = Math.min(taper, len * 0.4), n = 6;
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(art, end, -half, len - end * 2, half * 2);
+    for (var i = 0; end && i < n; i++) {
+      var k = (i + 0.5) / n, h = half * Math.sqrt(k), w = end / n;
+      ctx.globalAlpha = alpha * k;
+      ctx.drawImage(art, i * w, -h, w, h * 2);
+      ctx.drawImage(art, len - (i + 1) * w, -h, w, h * 2);
+    }
   };
 
   // Lightning: a broken beam. calm: do not shake (the game is paused).

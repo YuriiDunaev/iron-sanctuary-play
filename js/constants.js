@@ -2022,12 +2022,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     wpn_rail: 'wpn_rail', wpn_gatling: 'wpn_gatling', wpn_flame: 'tal_fire_aura', wpn_frost: 'skill_nova', wpn_acid: 'item_gun_acid',
     ui_repair: 'tab_repair', ui_rift: 'tile_rift', ui_glory: 'ui_glory', ui_chest: 'item_chest', base_walls: 'tile_home', base_towers: 'skill_turret', crest: 'item_eagle'
   };
-  var TRICK_ART = {
-    eagle_eye: 'wpn_rail', siege_tactician: 'ui_skull', eagle_blessing: 'crest', treasure_hunter: 'ui_chest',
-    evasion_drift: 'slot_tracks', bulldozer: 'skill_dash', nitro_leech: 'tal_vamp', iron_momentum: 'slot_hull',
-    ap_shells: 'trophy_core', ricochet_shot: 'ui_steel', cluster_rounds: 'tal_explosive', inferno_crits: 'wpn_flame',
-    rapid_cycle: 'trophy_clock', soul_siphon: 'tal_chain', auto_aegis: 'skill_shield', twin_mortar: 'tal_mortar'
-  };
   var CREW_ART = {
     commander: 'crew_commander',
     gunner: 'crew_gunner',
@@ -2053,28 +2047,21 @@ window.IronSanctuary = window.IronSanctuary || {};
     auto_mortar: 'tal_mortar',
     wallbreaker: 'tal_wallbreaker',
     overdrive: 'tal_overdrive',
-    ricochet_storm: 'wpn_rail',
+    ricochet_storm: 'tal_ricochet',
     vampiric_citadel: 'tal_vamp'
   };
   var TANK_UPG_ART = {
     gunBore: 'slot_cannon',
     cannon_caliber: 'slot_cannon',
-    plating: 'slot_hull',
-    reactive_armor: 'slot_hull',
-    autoloader: 'tal_overdrive',
-    engine: 'slot_tracks',
-    turbo_engine: 'slot_tracks',
-    reactor: 'slot_relic',
-    arcane_reactor: 'slot_relic',
+    plating: 'upg_plating',
+    reactive_armor: 'upg_plating',
+    autoloader: 'upg_autoloader',
+    engine: 'upg_engine',
+    turbo_engine: 'upg_engine',
+    reactor: 'upg_reactor',
+    arcane_reactor: 'upg_reactor',
     fieldRepair: 'ui_repair',
     citadel_ward: 'base_walls'
-  };
-  var RUNE_ART = {
-    inferno: 'wpn_flame',
-    frost: 'wpn_frost',
-    storm: 'wpn_plasma',
-    plague: 'wpn_acid',
-    blood: 'tal_vamp'
   };
   var RIFT_ART = {
     normal: 'ui_rift',
@@ -2153,7 +2140,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     slot: function (slotId, cls) { return IS.Icons.img(SLOT_ART[slotId] || 'slot_cannon', cls); },
     classPortrait: function (id, cls) { return IS.Icons.img(CLASS_ART[id] || 'class_paladin', cls); },
     crew: function (id, cls) { return IS.Icons.img(CREW_ART[id] || 'crew_commander', cls); },
-    trick: function (id, cls) { return IS.Icons.img(TRICK_ART[id], cls); },
+    trick: function (id, cls) { return IS.Icons.img('trick_' + id, cls + ' on-black'); },
     crewSrc: function (id) { return 'assets/icons/' + (CREW_ART[id] || 'crew_commander') + '.jpg'; },
     base: function (id, cls) { return IS.Icons.img(BASE_ART[id] || 'base_walls', cls); },
     talent: function (id, cls) { var art = TALENT_ART[id] || 'tal_' + id; return BARE_ART[art] ? IS.Icons.bare(art, cls) : IS.Icons.img(art, cls + ' on-black'); },
@@ -2166,7 +2153,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     boss: function (id, cls) { return IS.Icons.img('boss_' + id, cls); },
     trophy: function (id, cls) { return IS.Icons.img('trophy_' + id, cls, (IS.trophy(id) || {}).name); },
     tankUpgrade: function (id, cls) { return IS.Icons.bare(TANK_UPG_ART[id] || 'slot_cannon', cls); },
-    rune: function (id, cls) { return IS.Icons.img(RUNE_ART[id] || 'wpn_flame', cls); },
+    rune: function (id, cls) { return IS.Icons.img('rune_' + id, cls + ' on-black'); },
     rift: function (id, cls) { return IS.Icons.img(RIFT_ART[id] || 'ui_rift', cls); },
     mode: function (id, cls) { return IS.Icons.img(MODE_ART[id] || 'base_beacon', cls); },
     set: function (setId, cls) {

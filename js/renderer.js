@@ -1630,17 +1630,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.restore();
     }
 
-    // 3. Heirloom Vault Reliquary Chest beside Eagle (vaultLvl 1..4!)
+    // 3. The safe beside the Eagle, a golden one from the third level
     if (vaultLvl >= 1 && !game.map.eagleOverridePos) {
       ctx.save();
-      ctx.translate(32, 16);
-      ctx.fillStyle = vaultLvl >= 3 ? '#c99324' : '#785524';
-      ctx.strokeStyle = vaultLvl >= 3 ? '#fff0a6' : '#ffd54f';
-      ctx.lineWidth = 1.6;
-      ctx.fillRect(-9, -7, 18, 14);
-      ctx.strokeRect(-9, -7, 18, 14);
-      ctx.fillStyle = vaultLvl >= 3 ? '#ff70eb' : '#ffe066';
-      ctx.fillRect(-3, -2, 6, 4);
+      ctx.translate(34, 14);
+      this._drawPaintedProp(ctx, vaultLvl >= 3 ? 'prop_vault_gold' : 'prop_vault', 12, false);
       ctx.restore();
     }
 
@@ -2418,15 +2412,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     S.draw(ctx, armId, { large: big, paint: paint, flash: flash });
     S.draw(ctx, bodyId, { large: big, paint: paint, flash: flash });
     if (x.bulldozer) {
-      ctx.fillStyle = '#c8b48a';
-      for (var t = -9; t <= 9; t += 6) {
-        ctx.beginPath();
-        ctx.moveTo(20, t - 2.4);
-        ctx.lineTo(26, t);
-        ctx.lineTo(20, t + 2.4);
-        ctx.closePath();
-        ctx.fill();
-      }
+      ctx.save();
+      ctx.translate(23, 0);
+      S.draw(ctx, 'kit_teeth', { large: big, paint: paint, flash: flash });
+      ctx.restore();
     }
     ctx.restore();
 
@@ -2588,7 +2577,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   Renderer.prototype.wornParts = function (p) {
     return this._chassisParts(p).map(function (part) { return part[0]; }).concat(
       'gun_' + ((p.stats && p.stats.cannonStyle) || 'standard'),
-      'relic_' + (IS.Loot.getItemKind(p.equipment && p.equipment.relic) || 'seal'));
+      'relic_' + (IS.Loot.getItemKind(p.equipment && p.equipment.relic) || 'seal'), 'kit_pennant', 'kit_teeth');
   };
 
   // The worn tank for the window, gun up, the turret in the middle. size: side of the square canvas in its own pixels.
@@ -2753,34 +2742,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.stroke();
     }
 
-    // Commander Level 2+: Fluttering Golden Gothic Command Pennant on rear-left antenna!
+    // Commander of level 2 and more: his pennant on a short mast behind the hatch. It grows with him
     if (cmdLvl >= 2) {
-      var pLen = cmdLvl >= 4 ? 13.5 : 9.5;
-      var wave = Math.sin(now * 7.5) * 2.1;
-      var wave2 = Math.cos(now * 6.2) * 1.6;
-      // Antenna mast base
-      ctx.fillStyle = '#e0b85c';
-      ctx.beginPath();
-      ctx.arc(-8.6, -6.4, 1.5, 0, Math.PI * 2);
-      ctx.fill();
-      // Fluttering crimson-gold command banner
-      ctx.fillStyle = cmdLvl >= 4 ? '#b81d38' : '#8c2320';
-      ctx.beginPath();
-      ctx.moveTo(-8.6, -6.4);
-      ctx.quadraticCurveTo(-8.6 - pLen * 0.5, -8.4 + wave * 0.5, -8.6 - pLen, -7.2 + wave);
-      ctx.lineTo(-8.6 - pLen + 2.4, -5.2 + wave2);
-      ctx.lineTo(-8.6 - pLen, -3.6 + wave);
-      ctx.quadraticCurveTo(-8.6 - pLen * 0.5, -4.4 + wave * 0.5, -8.6, -4.6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#ffd85e';
-      ctx.lineWidth = 0.85;
-      ctx.stroke();
-      if (cmdLvl >= 4) {
-        // Golden command chevron on veteran pennant
-        ctx.fillStyle = '#ffe999';
-        ctx.fillRect(-13.8, -6.1 + wave * 0.3, 2.4, 1.3);
-      }
+      ctx.save();
+      ctx.translate(-8.6, -6.4);
+      ctx.rotate(Math.sin(now * 7.5) * 0.12);
+      ctx.scale(1, 1 + 0.12 * Math.cos(now * 6.2));
+      IS.Sprites.draw(ctx, 'kit_pennant', { large: isPreview === 'window', scale: cmdLvl >= 4 ? 1 : 0.75 });
+      ctx.restore();
     }
   };
 

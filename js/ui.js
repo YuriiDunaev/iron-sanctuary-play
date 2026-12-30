@@ -2548,7 +2548,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       chip.setAttribute('aria-label', rune.name);
       if (rune !== asked) chip.setAttribute('data-advice', 'rune:' + rune.id);
       chip.title = rune.name + ': ' + rune.desc;
-      chip.innerHTML = IS.Icons.rune(rune.id);
+      chip.innerHTML = IS.Icons.rune(rune.id, '');
       chip.onclick = function () {
         self.runeAsked = on || rune === asked ? null : rune.id;
         self.gearPick = 'cannon';
@@ -2805,7 +2805,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (item.slot === 'cannon') {
       if (item.rune) {
         var rm = IS.WEAPON_RUNES.find(function (r) { return r.id === item.rune; });
-        if (rm) html += '<div class="tt-affix" style="color:' + rm.color + '">' + IS.Icons.sign(IS.Icons.mapEmoji(rm.icon)) + ' ' + rm.name + '</div>';
+        if (rm) html += '<div class="tt-affix" style="color:' + rm.color + '">' + IS.Icons.rune(rm.id, 'xs') + ' ' + rm.name + '</div>';
       }
       if (item.stats.splash) html += '<div class="tt-affix">• Радиус взрыва: ' + item.stats.splash + '</div>';
       if (item.stats.pierce) html += '<div class="tt-affix">• Пробитие: +' + item.stats.pierce + '</div>';

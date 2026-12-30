@@ -1160,11 +1160,15 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.y = y;
     this.radius = 20;
     this.role = roleId || 'wrath';
-    this.roleMeta = (IS.ALTAR_ROLES && IS.ALTAR_ROLES[this.role]) || { id: 'wrath', name: 'Алтарь Тьмы', icon: '🔥', color: '#ff3864', desc: '' };
+    this.roleMeta = (this.role === 'hq' && IS.HQ_ROLE) || (IS.ALTAR_ROLES && IS.ALTAR_ROLES[this.role]) || { id: 'wrath', name: 'Алтарь Тьмы', icon: '🔥', color: '#ff3864', desc: '' };
     var altarCurve = [150, 260, 520, 860, 1400];
     var aIdx = Math.max(0, (floor || 1) - 1);
     this.maxHp = aIdx < altarCurve.length ? altarCurve[aIdx] : Math.round(1400 * Math.pow(1.38, aIdx - 4));
     if (circle > 1) this.maxHp = Math.round(7010 * IS.CIRCLE.hp * Math.pow(IS.CIRCLE.hpGrowth, (circle - 2) * IS.CIRCLE.levels + Math.min(9, aIdx)) * Math.pow(1.38, Math.max(0, aIdx - 9)));
+    if (this.role === 'hq') {
+      this.radius = IS.TASKS.hq.radius;
+      this.maxHp = Math.round(this.maxHp * IS.TASKS.hq.hp);
+    }
     this.hp = this.maxHp;
     this.spawnTimer = U.rand(4.5, 8.0);
     this.auraTimer = 2.0;

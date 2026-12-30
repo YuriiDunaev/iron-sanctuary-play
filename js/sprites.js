@@ -74,6 +74,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     raid_breach: [96, 0.2, 0.5],
     prop_barricade: [150, 0.5, 0.5],
     prop_forge: [84, 0.5, 0.5],
+    prop_hq: [95, 0.5, 0.5],
+    prop_hq_broken: [95, 0.5, 0.5],
     prop_cage: [76, 0.5, 0.47],
     prop_cage_open: [71.5, 0.5, 0.5],
     prop_forge_lit: [84, 0.5, 0.5],
@@ -93,6 +95,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     foe_cryo_hull: [42, 0.478, 0.494],
     foe_flamer_gun: [33, 0.262, 0.5],
     foe_flamer_hull: [39, 0.493, 0.497],
+    fort_gun: [54, 0.367, 0.5],
+    fort_base: [52, 0.5, 0.52],
     foe_heavy_gun: [38, 0.319, 0.5],
     foe_heavy_hull: [38, 0.499, 0.497],
     foe_kamikaze_hull: [42, 0.467, 0.5],
@@ -222,7 +226,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // Grey seamless textures of the floor and walls: assets/sprites/<name>.jpg
-  var TEXTURES = ['tex_lava', 'tex_liquid', 'tex_floor_stone', 'tex_wall_brick', 'tex_wall_core', 'tex_floor_cracked', 'tex_floor_sand', 'tex_floor_metal', 'tex_ice', 'tex_rock'];
+  var TEXTURES = ['tex_lava', 'tex_sea', 'tex_liquid', 'tex_floor_stone', 'tex_wall_brick', 'tex_wall_core', 'tex_floor_cracked', 'tex_floor_sand', 'tex_floor_metal', 'tex_ice', 'tex_rock'];
 
   var cache = {};
 

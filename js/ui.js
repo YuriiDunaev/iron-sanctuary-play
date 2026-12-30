@@ -1811,7 +1811,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           var bossObj = IS.BOSSES[(nextFl === finalFloor) ? 'iron_lord' : biome.bossId];
           var card = document.createElement('button');
           card.className = 'route-card';
-          card.innerHTML = routeCardHtml({ modeId: modeId, rift: rift, biome: biome, boss: bossObj, bonus: bonus, trophy: sameTrophy ? null : g.ownTrophyOf(nextFl, biome.bossId) });
+          card.innerHTML = routeCardHtml({ modeId: modeId, rift: rift, biome: biome, boss: modeId === 'run' ? null : bossObj, bonus: bonus, trophy: sameTrophy ? null : g.ownTrophyOf(nextFl, biome.bossId) });
           card.onclick = function () {
             self.riftOpen = false;
             self.els.riftModal.classList.add('hidden');
@@ -1833,8 +1833,14 @@ window.IronSanctuary = window.IronSanctuary || {};
           return { x: x, at: g.fairDaily ? IS.RNG.at(g.runSeed + '|route|' + nextFl + '|' + (x.id || x)) : Math.random() };
         }).sort(function (a, b) { return a.at - b.at; }).slice(0, count).map(function (d) { return d.x; });
       };
-      var chosenModes = deal(['siege', 'escort', 'forges', 'hunt', 'altars'].filter(function (m) { return m !== g.floorMode; }), 3);
+      var chosenModes = deal(['siege', 'escort', 'forges', 'hunt', 'altars', 'hq', 'run'].filter(function (m) { return m !== g.floorMode && !(m === 'run' && g.rareDone.run); }), 3);
       var picks = [IS.RIFT_MODIFIERS[0]].concat(deal(IS.RIFT_MODIFIERS.slice(1), 2));
+      // The run for the portal cannot start behind the enemy: it takes the path without a rule
+      var runAt = chosenModes.indexOf('run');
+      if (runAt > 0 && picks[runAt].id === 'breakout') {
+        chosenModes[runAt] = chosenModes[0];
+        chosenModes[0] = 'run';
+      }
       var curThemeId = (g.map && g.map.theme && g.map.theme.id) || 'catacombs';
       var chosenBiomes = deal(IS.FLOOR_THEMES.filter(function (th) { return th.id !== curThemeId; }), 3);
       this._riftCache = { floor: nextFl, picks: picks, chosenModes: chosenModes, availMuts: availMuts, chosenBiomes: chosenBiomes };
@@ -1896,7 +1902,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     var siegeBtn = document.getElementById('btn-siege');
     if (siegeBtn) {
-      var showEarly = IS.Lessons.open(g, 'early') && !map.portalOpen && !g.activeBoss && !g.siegeTriggered;
+      var showEarly = IS.Lessons.open(g, 'early') && !map.portalOpen && !g.activeBoss && !g.siegeTriggered && !g.lava;
       siegeBtn.classList.toggle('hidden', !showEarly);
     }
 

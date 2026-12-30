@@ -713,6 +713,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (id === 'rescue' && !self.joinsOn(floor)) return;
       var at = free.splice(Math.floor(IS.RNG.at((self.runSeed || 'RESUME') + '|rare|' + id + floor) * free.length), 1)[0];
       row[at] = Object.assign({}, row[at], { modeId: id, bonusId: id === 'rescue' ? null : row[at].bonusId });
+      // "Behind the enemy" starts at the portal, and there the run would be over at once
+      if (id === 'run' && row[at].riftId === 'breakout') {
+        var rules = IS.RIFT_MODIFIERS.filter(function (r) { return r.id !== 'normal' && r.id !== 'breakout'; });
+        row[at].riftId = rules[Math.floor(IS.RNG.at((self.runSeed || 'RESUME') + '|rare|rule' + floor) * rules.length)].id;
+      }
     });
     return row;
   };
@@ -734,7 +739,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype._spawnBaseDefenseTowers = function () {
     var tLvl = this.getBaseUpgradeLevel('towers');
-    if (tLvl <= 0 || !this.map || this.floorMode === 'escort') return;
+    if (tLvl <= 0 || !this.map || this.floorMode === 'escort' || this.floorMode === 'run') return;
     for (var i = this.turrets.length - 1; i >= 0; i--) {
       if (this.turrets[i].isBaseTower) this.turrets.splice(i, 1);
     }
@@ -909,7 +914,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     'huntTargetsTotal', 'huntTargetsKilled', 'huntEnrageTimer', 'eventSpawnTimer', 'cataclysmTimer', 'patrolTimer',
     'freezeTimer', 'bossEclipseTimer', 'crewOrderCd', 'driverSurgeTimer', 'entitySeq',
     'fireSeq', 'suiteTimer', 'mateTimer', 'waveCd', 'rewardWait', 'findDebt', 'promises', 'emptyTimer', 'emptyGroups', 'altarsTotal', 'smugglerBuys',
-    'raid', 'raidWarning', 'raidNo', 'breaches', 'eagleLost', 'eagleMended', 'siegeDoor', 'barricades', 'huntNext', 'prisoner', 'cage', 'came'
+    'raid', 'raidWarning', 'raidNo', 'breaches', 'eagleLost', 'eagleMended', 'siegeDoor', 'barricades', 'huntNext', 'prisoner', 'cage', 'hq', 'lava', 'came'
   ];
   var FLOOR_LISTS = ['altars', 'chests', 'props', 'forgeZones', 'mines', 'lootDrops', 'hotWarnings', 'hotTiles', 'shopItems'];
   var FLOOR_PLAYER_KEYS = [
@@ -1344,7 +1349,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.ui.showLessonHint('');
     var forgeWas = IS.Lessons.open(this, 'forge'); // before the lessons of this floor: could he be repaired for gold
     IS.Lessons.reach(this, floorNum);
-    this.prisoner = this.cage = null;
+    this.prisoner = this.cage = this.hq = this.lava = null;
     this.freedCard = false;
     if (this.floorMode === 'rescue') {
       var was = isResume && loadOpts.floorState && loadOpts.floorState.scalars, who = this.joinsOn(floorNum);
@@ -1365,10 +1370,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     this._checkCrewUnlocks(floorNum === 1 || isResume);
     var rm = (this.activeRift && this.activeRift.mods) || {};
     // Rule-Bending Rift: BREAKOUT starts you at the northern Portal surrounded by elites!
-    var spawn = rm.breakout ? { x: this.map.getPortalWorldPos().x, y: this.map.getPortalWorldPos().y + TS * 2.5 } : this.map.getPlayerSpawn();
+    var behind = rm.breakout && this.floorMode !== 'run';
+    var spawn = behind ? { x: this.map.getPortalWorldPos().x, y: this.map.getPortalWorldPos().y + TS * 2.5 } : this.map.getPlayerSpawn();
     this.player.x = spawn.x;
     this.player.y = spawn.y;
-    this.player.hullAngle = rm.breakout ? Math.PI / 2 : -Math.PI / 2;
+    this.player.hullAngle = behind ? Math.PI / 2 : -Math.PI / 2;
     this.player.turretAngle = this.player.hullAngle;
 
     // Scale Sanctuary fortification with deeper floors + permanent Base Walls upgrades (never re-grant on resume!)
@@ -1733,8 +1739,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.map.rebuildEagleWalls(true, [p], this.getBaseUpgradeLevel('walls'));
       this.ui.addLog('🔨 Полевая кузница: стены крепче, цены −30%');
     } else if (bonusId === 'elite') {
+      // He is promised on the card of the path: if his room is full, he stands at the nearest free place
       var eRoom = this.map.rooms[1] || this.map.rooms[0];
-      var eSpot = eRoom && this._findFreeSpotInRoom(eRoom, 420);
+      var eSpot = eRoom && (this._findFreeSpotInRoom(eRoom, 420) || this._freeSpotAround(eRoom));
       if (eSpot) {
         var guard = new IS.EnemyTank(eSpot.x, eSpot.y, 'heavy', this.map.floor, 'unique', (this.activeRift && this.activeRift.mods) || {}, this.abyssMutations);
         guard.uid = this.entitySeq++;
@@ -1800,10 +1807,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     var altarRoomIdx = isAltarMode ? [0, 2, 1, 3].slice(0, altarCount) : [];
     var rolesPool = firstFloor ? ['blood', 'wrath'] : ['shield', 'blood', 'wrath', 'abyss'];
     var task = IS.TASKS[this.floorMode] || IS.TASKS.altars;
-    var cageRoom = this.floorMode === 'rescue' ? this._placeCage() : -1;
+    var ownRoom = this.floorMode === 'rescue' ? this._placeCage() : (this.floorMode === 'hq' ? this._placeFort() : -1);
 
     for (var i = 0; i < rooms.length; i++) {
-      if (i === cageRoom) continue; // has its own guard
+      if (i === ownRoom) continue; // has its own guard
       var rmRoom = rooms[i];
       var rx = rmRoom.cx * TS + TS / 2;
       var ry = rmRoom.cy * TS + TS / 2;
@@ -1879,6 +1886,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     var rm = (this.activeRift && this.activeRift.mods) || {};
     if (this.floorMode === 'rescue') {
       this._guardCage(floorNum, rm);
+    } else if (this.floorMode === 'hq') {
+      this._armFort(floorNum, rm);
+    } else if (this.floorMode === 'run') {
+      this._startLava();
     } else if (this.floorMode === 'siege') {
       this.siegeWave = 0;
       this.siegePrepTimer = this.wavePause();
@@ -2008,18 +2019,171 @@ window.IronSanctuary = window.IronSanctuary || {};
     return out;
   };
 
-  // The cage of the prisoner stands in one of the northern rooms, by the seed, and not beside the tank: a break-out
-  // begins in the north. Returns the number of the room
-  Game.prototype._placeCage = function () {
+  // One of the northern rooms, by the seed, and not beside the tank: a break-out begins in the north.
+  // half: how far from its middle the enemies stand; all of them are 530 px from the Eagle
+  Game.prototype._northRoom = function (key, least, half) {
     var m = this.map, eagle = m.getEagleWorldPos(), p = this.player, away = function (o) { return U.dist(o.x, o.y, p.x, p.y); };
     var north = m.rooms.map(function (r, i) { return { i: i, x: r.cx * TS + TS / 2, y: r.cy * TS + TS / 2, c: r.cx, r: r.cy }; })
-      .filter(function (o) { return o.r <= m.eagleTile.r - 13 && U.dist(o.x, o.y, eagle.x, eagle.y) >= 530 + IS.TASKS.rescue.from; });
-    var far = north.filter(function (o) { return away(o) >= IS.TASKS.rescue.away; });
+      .filter(function (o) { return o.r <= m.eagleTile.r - 13 && U.dist(o.x, o.y, eagle.x, eagle.y) >= 530 + half; });
+    var far = north.filter(function (o) { return away(o) >= least; });
     if (!far.length) far = north.sort(function (a, b) { return away(b) - away(a); }).slice(0, 1);
-    var room = far[Math.floor(IS.RNG.at((this.runSeed || 'RESUME') + '|cage|' + m.floor) * far.length)];
+    return far[Math.floor(IS.RNG.at((this.runSeed || 'RESUME') + '|' + key + '|' + m.floor) * far.length)];
+  };
+
+  // Returns the number of the room of the cage
+  Game.prototype._placeCage = function () {
+    var m = this.map, room = this._northRoom('cage', IS.TASKS.rescue.away, IS.TASKS.rescue.from);
     for (var k = 0; k < 9; k++) m.setTile(room.c - 1 + k % 3, room.r - 1 + Math.floor(k / 3), T.FLOOR);
     this.cage = { x: room.x, y: room.y, progress: 0, open: false, shut: true, guards: 0 };
     return room.i;
+  };
+
+  // The fort: a square of brick with a gate to the south, a gun in every corner and the headquarters in the middle.
+  // A free way goes around it, so that it closes no road. Returns the number of its room
+  Game.prototype._placeFort = function () {
+    var m = this.map, room = this._northRoom('fort', IS.TASKS.hq.away, TS * 3);
+    for (var r = -3; r <= 3; r++) {
+      for (var c = -3; c <= 3; c++) {
+        var x = room.c + c, y = room.r + r, wall = Math.max(Math.abs(c), Math.abs(r)) === 2;
+        if (x < 1 || y < 1 || x > m.cols - 2 || y > m.rows - 2 || m.getTile(x, y) === T.PORTAL) continue;
+        m.setTile(x, y, wall && c && Math.abs(c) + Math.abs(r) < 4 || wall && r === -2 && !c ? T.BRICK : T.FLOOR);
+      }
+    }
+    this.altars.push(new IS.DarkAltar(room.x, room.y, m.floor, 'hq', this.circle));
+    this.hq = { x: room.x, y: room.y, fallen: false };
+    return room.i;
+  };
+
+  Game.prototype._armFort = function (floorNum, rm) {
+    var rule = IS.TASKS.hq, at = this.hq;
+    for (var k = 0; k < 4; k++) {
+      var gun = new IS.EnemyTank(at.x + (k % 2 ? 2 : -2) * TS, at.y + (k > 1 ? 2 : -2) * TS, rule.gun, floorNum, 'normal', rm, this.abyssMutations);
+      gun.uid = this.entitySeq++;
+      gun.fixed = true;
+      gun.name = 'Пушка форта';
+      gun.range = rule.gunRange;
+      gun.hp = gun.maxHp = Math.round(gun.maxHp * rule.gunHp);
+      this.enemies.push(gun);
+    }
+  };
+
+  // The living headquarters or nothing
+  Game.prototype._hqStands = function () {
+    return this.altars.find(function (a) { return a.role === 'hq'; }) || null;
+  };
+
+  // Nobody drives over the building
+  Game.prototype._keepOffHq = function (hq) {
+    var self = this;
+    this.enemies.concat(this.player).forEach(function (o) {
+      var d = U.dist(o.x, o.y, hq.x, hq.y), least = hq.radius + Math.min(16, o.radius);
+      if (o.fixed || d >= least || (o.move && self._offGround(o))) return;
+      var a = d > 1 ? Math.atan2(o.y - hq.y, o.x - hq.x) : Math.PI / 2;
+      self._moveTank(o, Math.cos(a) * (least - d), Math.sin(a) * (least - d), false);
+    });
+  };
+
+  // It falls: the guns are silent, no more squads. The floor is done when the boss has fallen too
+  Game.prototype._onHqFallen = function (hq) {
+    var gold = IS.TASKS.hq.gold * this.getPowerLevel(), self = this;
+    this.hq = { x: hq.x, y: hq.y, fallen: true };
+    this.raidWarning = null;
+    this.player.gold += gold;
+    this._goldText(hq, gold);
+    this.spawnBlast(hq.x, hq.y, 130, 'fire');
+    this.spawnShockRing(hq.x, hq.y, 170, '#ff8a3d');
+    this.enemies.filter(function (e) { return e.fixed; }).forEach(function (e) { e.takeDamage(1e9, false, self, true); });
+    if (!this.siegeTriggered) this._startBossSiege();
+    else if (!this.activeBoss) {
+      this._leaveOpen(hq.x, hq.y);
+      this.ui.showBanner('Штаб разбит, портал открыт', 'unique');
+      return;
+    }
+    this.ui.showBanner('Штаб разбит, отрядов больше не будет', 'unique');
+  };
+
+  // "Run for the portal": the Eagle is there already, the portal is lit, the find of the boss lies before it
+  Game.prototype._startLava = function () {
+    var m = this.map, rule = IS.TASKS.run, gate = m.getPortalWorldPos(), pc = m.portalTile.c, pr = m.portalTile.r;
+    for (var r = pr; r <= pr + 3; r++) {
+      for (var c = pc - 4; c <= pc + 1; c++) {
+        if (c !== pc || r !== pr) m.setTile(c, r, T.FLOOR);
+      }
+    }
+    m.eagleOverridePos = { x: gate.x - TS * 3, y: gate.y + TS };
+    this.lava = { y: (m.eagleTile.r + rule.from) * TS, stop: gate.y + rule.stop * TS, row: m.rows, tick: 0,
+      way: U.dist(this.player.x, this.player.y, gate.x, gate.y) };
+    this._fairFind('RUN', function () {
+      this.dropLoot(gate.x, gate.y + TS * 2, 'item', this.genLootItem(this.getLootLevel() + 1, null, 'unique'));
+    });
+    this.floatingTexts = []; // its name would fly up under the card of the task
+  };
+
+  // One field with one edge. Under it walls melt, so that nobody is locked in, and what stands there sinks
+  Game.prototype._updateLava = function (dt) {
+    var L = this.lava, rule = IS.TASKS.run, m = this.map, p = this.player, self = this;
+    if (!L) return;
+    L.y = Math.max(L.stop, L.y - (L.y - p.y > rule.far ? rule.chase : rule.speed) * dt);
+    var row = Math.ceil(L.y / TS);
+    if (row < L.row) {
+      for (var r = row; r < Math.min(L.row, m.rows - 1); r++) {
+        for (var c = 1; c < m.cols - 1; c++) if (m.getTile(c, r) !== T.FLOOR) m.setTile(c, r, T.FLOOR);
+      }
+      L.row = row;
+      m.minimapDirty = true;
+      this.flowTimer = 0;
+    }
+    var dry = function (o) {
+      if (o.y < L.y + 8) return true;
+      self.spawnParticles(o.x, o.y, '#ff8a3a', 10, 90);
+      return false;
+    };
+    this.chests = this.chests.filter(dry);
+    this.props = this.props.filter(dry);
+    this.turrets = this.turrets.filter(dry);
+    this.mines = this.mines.filter(dry);
+    // Nobody gets anything for the drowned
+    this.enemies = this.enemies.filter(function (e) {
+      if (e.y < L.y + e.radius * 0.5) { e.sink = 0; return true; }
+      e.sink = (e.sink || 0) + dt;
+      if (e.sink < rule.sink) return true;
+      e.hp = 0;
+      self.spawnParticles(e.x, e.y, '#ff8a3a', 18, 130);
+      self.spawnBlast(e.x, e.y, 46, 'fire');
+      return false;
+    });
+    L.tick -= dt;
+    if (L.tick <= 0 && this.inLava(p)) {
+      L.tick = rule.every;
+      p.takeDamage(p.stats.maxHp * rule.burn, null, this);
+      this.spawnParticles(p.x, p.y, '#ff8a3a', 8, 110);
+    }
+  };
+
+  Game.prototype.inLava = function (o) {
+    return !!this.lava && o.y > this.lava.y;
+  };
+
+  // The tank has come to the portal: what a boss gives is here, and once
+  Game.prototype._gotAway = function () {
+    var rule = IS.TASKS.run, p = this.player, gate = this.map.getPortalWorldPos(), power = this.getPowerLevel(), rm = (this.activeRift && this.activeRift.mods) || {};
+    this.map.portalOpen = true;
+    this.siegeTriggered = true;
+    this.portalGraceTimer = 1.4; // all finds fly to the tank meanwhile
+    p.treePoints += 1;
+    p.gainXp(Math.round(rule.xp * power * (rm.xpMult || 1)), this);
+    p.gainCrewXp(85, this, 'commander');
+    this.dropLoot(gate.x, gate.y + TS, 'gold', Math.round(rule.gold * power * (rm.goldMult || 1)));
+    IS.Contracts.note(this, 'cleared', { rule: this.activeRift && this.activeRift.id });
+    IS.Sound.playLevelUp();
+    this.ui.showBanner('Вы ушли от лавы', 'unique');
+  };
+
+  // The floor is done: the portal opens here
+  Game.prototype._leaveOpen = function (x, y) {
+    this.map.portalOpen = true;
+    this._openPortal(x, y);
+    this.portalGraceTimer = 2.6;
   };
 
   Game.prototype._guardCage = function (floorNum, rm) {
@@ -2140,7 +2304,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       out.note = '';
       out.top = 56;
       out.targets = [this.map.getPortalWorldPos()];
-    } else if (this.activeBoss || this.siegeTriggered) {
+    } else if (this.activeBoss || (this.siegeTriggered && !this._hqStands())) {
       out.step = 1;
       out.text = 'Уничтожьте босса';
       out.note = (IS.TASKS[this.floorMode] || IS.TASKS.altars).boss;
@@ -2185,6 +2349,19 @@ window.IronSanctuary = window.IronSanctuary || {};
         out.share = cage.guards ? 1 - guards / cage.guards : 1;
         if (cage.shut) out.note = U.dist(p.x, p.y, cage.x, cage.y) <= IS.TASKS.rescue.radius ? 'Враги рядом не дают открыть клетку' : 'Разбейте охрану у клетки';
         else out.note = 'Путь свободен. Подъезжайте к клетке';
+      } else if (this.floorMode === 'hq' && this._hqStands()) {
+        var hq = this._hqStands();
+        out.targets = [hq];
+        out.lights = [{ x: hq.x, y: hq.y - 62 }];
+        out.top = 88;
+        out.share = 1 - hq.hp / hq.maxHp;
+        out.note = this.siegeTriggered ? 'Босса больше нет, остался штаб' : 'Когда он наполовину разбит, выйдет босс';
+      } else if (this.floorMode === 'run' && this.lava) {
+        var gate = this.map.getPortalWorldPos();
+        out.targets = [gate];
+        out.top = 56;
+        out.share = U.clamp(1 - U.dist(p.x, p.y, gate.x, gate.y) / this.lava.way, 0, 1);
+        out.note = 'Портал уже открыт';
       } else {
         out.targets = this.altars;
         out.total = this.altarsTotal;
@@ -2199,8 +2376,32 @@ window.IronSanctuary = window.IronSanctuary || {};
     return out;
   };
 
+  // Who must not stand near the Eagle at the start. On the run he waits at the portal, out of the fight:
+  // the free ground is around his place in the south
+  Game.prototype._guardedPlace = function () {
+    var at = this.map.eagleTile;
+    return this.lava ? { x: (at.c + 0.5) * TS, y: (at.r + 0.5) * TS } : this.map.getEagleWorldPos();
+  };
+
+  // The free place nearest to the middle of a room, by the same rules, wherever it is in the north
+  Game.prototype._freeSpotAround = function (rm) {
+    var m = this.map, p = this.player, ep = this._guardedPlace(), self = this, best = null, bestD = Infinity;
+    var flow = m.buildFlowField(p.x, p.y, true), taken = this.enemies.concat(this.altars, this.chests);
+    var near = function (o, x, y, d) { return !!o && U.dist(o.x, o.y, x, y) < d; };
+    for (var r = 2; r <= m.eagleTile.r - 11; r++) {
+      for (var c = 2; c < m.cols - 2; c++) {
+        var x = (c + 0.5) * TS, y = (r + 0.5) * TS, d = U.dist(x, y, (rm.cx + 0.5) * TS, (rm.cy + 0.5) * TS);
+        if (d >= bestD || flow[r * m.cols + c] >= 32000 || near(p, x, y, 420) || near(ep, x, y, 530) || near(this.cage, x, y, 90) || near(this.hq, x, y, 190)) continue;
+        if (self._collidesMap(x, y, 18, false, false) || taken.some(function (o) { return near(o, x, y, 42); })) continue;
+        best = { x: x, y: y };
+        bestD = d;
+      }
+    }
+    return best;
+  };
+
   Game.prototype._findFreeSpotInRoom = function (rm, minPlayerDist) {
-    var ep = this.map.getEagleWorldPos();
+    var ep = this._guardedPlace();
     var p = this.player;
     var reqP = minPlayerDist || 0;
     var reqE = reqP > 0 ? Math.max(530, reqP + 110) : 0;
@@ -2210,6 +2411,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var r = U.randInt(rm.y1 + 1, rm.y2 - 1);
       if (c === rm.cx && r === rm.cy) continue;
       if (this.cage && U.dist(c * TS + TS / 2, r * TS + TS / 2, this.cage.x, this.cage.y) < 90) continue;
+      if (this.hq && U.dist(c * TS + TS / 2, r * TS + TS / 2, this.hq.x, this.hq.y) < 190) continue;
       if (reqP > 0 && r > maxEnemyRow) continue;
       var wx = c * TS + TS / 2;
       var wy = r * TS + TS / 2;
@@ -2580,6 +2782,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.eagleFlow = this.map.buildFlowField(ep.x, ep.y, true);
     }
     this._updateAltars(dt);
+    this._updateLava(dt);
     this._updateFloorMode(dt);
     this._updateEmptyFloor(dt);
     this._updateRewardWait(dt);
@@ -2607,7 +2810,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     IS.Bestiary.update(this);
 
     if (this.player.dead || this.player.hp <= 0) {
-      this._triggerGameOver('Танк уничтожен');
+      this._triggerGameOver(this.inLava(this.player) ? 'Танк сгорел в лаве' : 'Танк уничтожен');
       return;
     }
 
@@ -4487,6 +4690,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     for (var i = this.altars.length - 1; i >= 0; i--) {
       var al = this.altars[i];
       if (al.hitFlash > 0) al.hitFlash -= dt;
+      if (al.role === 'hq') { // sends its squads in _updatePatrols
+        this._keepOffHq(al);
+        continue;
+      }
       var dPlayer = U.dist(al.x, al.y, this.player.x, this.player.y);
       if (dPlayer < 420) al.active = true;
 
@@ -4565,7 +4772,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // It pays nothing (en.unpaid), so waiting for it is no way to earn.
   Game.prototype._updateEmptyFloor = function (dt) {
     if (this.siegeTriggered || this.map.portalOpen) return;
-    var p = this.player, goals = this.floorMode === 'altars' ? this.altars
+    var p = this.player, goals = this.floorMode === 'altars' || this.floorMode === 'hq' ? this.altars
       : (this.floorMode === 'forges' ? this.forgeZones.filter(function (z) { return !z.captured; })
         : (this.floorMode === 'escort' ? [this.map.getPortalWorldPos()] : []));
     if (this._enemyWithin(p.x, p.y, IS.QUICK.near)) {
@@ -4607,7 +4814,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var p = this.player, best = null, bestD = Infinity;
     this.enemies.forEach(function (e) {
       var d = U.dist(e.x, e.y, p.x, p.y);
-      if (!e.aggro && !e.targetEagle && !e.isConvoy && !e.isHuntTarget && d < bestD) { best = e; bestD = d; }
+      if (!e.aggro && !e.fixed && !e.targetEagle && !e.isConvoy && !e.isHuntTarget && d < bestD) { best = e; bestD = d; }
     });
     if (!best) return;
     this.enemies.forEach(function (e) {
@@ -4722,6 +4929,12 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     if (this.floorMode === 'rescue') {
       this._updateCage(dt);
+    } else if (this.floorMode === 'run') {
+      var gate = this.map.getPortalWorldPos();
+      if (!p.dead && U.dist(p.x, p.y, gate.x, gate.y) < IS.TASKS.run.near) this._gotAway();
+    } else if (this.floorMode === 'hq') {
+      var fort = this._hqStands();
+      if (fort && fort.hp <= fort.maxHp * IS.TASKS.hq.bossAt) this._startBossSiege();
     } else if (this.floorMode === 'siege') {
       // 4 escalating defense waves with build-prep pauses!
       if (this.siegePrepTimer > 0) {
@@ -5055,7 +5268,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!this.activeEvent) {
       // No new events on a cleared floor, but one already on the map goes on:
       // the cursed chest must still open.
-      if (this.map.portalOpen || !IS.Lessons.open(this, 'events')) return;
+      if (this.map.portalOpen || this.lava || !IS.Lessons.open(this, 'events')) return;
       this.eventSpawnTimer -= dt;
       if (this.eventSpawnTimer <= 0 && this.map.rooms.length > 0) {
         this.eventSpawnTimer = 55;
@@ -5184,7 +5397,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
 
     // 3. Trigger periodic biome-specific cataclysms (Floor 2+)
-    if (this.map.floor < 2 || this.map.portalOpen || !IS.Lessons.open(this, 'cataclysm')) return;
+    if (this.map.floor < 2 || this.map.portalOpen || this.lava || !IS.Lessons.open(this, 'cataclysm')) return;
     this.cataclysmTimer -= dt;
     if (this.cataclysmTimer > 0) return;
     this.cataclysmTimer = 18;
@@ -5315,7 +5528,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype._updatePatrols = function (dt) {
     var R = IS.EAGLE_RULES, next = this.raidWarning;
     // Waves and ambushes are the attack on the floors where the Eagle is the task
-    if (this.map.portalOpen || this.siegeTriggered || this.floorMode === 'siege' || this.floorMode === 'escort') {
+    if (this.map.portalOpen || (this.siegeTriggered && !this._hqStands()) || this.hq && this.hq.fallen || this.floorMode === 'siege' || this.floorMode === 'escort' || this.lava) {
       this.raidWarning = null;
       return;
     }
@@ -5337,7 +5550,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.raidWarning = Object.assign(this._raidDoor(), { left: R.warn });
     IS.Sound.playBossHorn();
     if (!IS.Lessons.saysNext(this, 'eagle') && !IS.Lessons.saysNext(this, 'raid')) {
-      this.ui.showBanner({ left: 'Отряд прорывается к Орлу слева', right: 'Отряд прорывается к Орлу справа', front: 'Отряд врага идёт к Орлу' }[this.raidWarning.side], 'danger');
+      this.ui.showBanner(this.raidWarning.hq ? 'Из штаба вышел отряд к Орлу' : { left: 'Отряд прорывается к Орлу слева', right: 'Отряд прорывается к Орлу справа', front: 'Отряд врага идёт к Орлу' }[this.raidWarning.side], 'danger');
     }
   };
 
@@ -5349,6 +5562,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   // On floor 1 and where both sides are closed: the portal.
   Game.prototype._raidDoor = function () {
     var m = this.map, at = m.getPortalWorldPos(), eagle = m.getEagleWorldPos(), p = this.player;
+    var hq = this._hqStands();
+    if (hq) return { side: 'front', hq: true, x: hq.x, y: hq.y + TS * 3 };
     var front = { side: 'front', x: at.x, y: at.y + TS * 2 };
     if (this.getPowerLevel() === 1) return front;
     return this._doorAt(p.x > eagle.x ? ['left', 'right'] : ['right', 'left'], (this.runSeed || 'RAID') + '|' + m.floor + '|' + this.raidNo) || front;
@@ -5429,7 +5644,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   Game.prototype.triggerSiegeEarly = function () {
-    if (this.fightStands() || this.siegeTriggered || this.map.portalOpen || !IS.Lessons.open(this, 'early')) return;
+    if (this.fightStands() || this.siegeTriggered || this.map.portalOpen || this.lava || !IS.Lessons.open(this, 'early')) return;
     IS.Lessons.used(this, 'early');
     if (this.time > this.siegeConfirmUntil) {
       this.siegeConfirmUntil = this.time + 3.5;
@@ -5468,8 +5683,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     boss.duty = { siege: 'eagle', forges: 'forges' }[this.floorMode] || null;
 
     // Tactical Altars Risk/Reward: surviving altars buff the Boss AND grant +1 GUARANTEED UNIQUE each!
-    this.bossBonusUniques = this.altars.length;
-    if (this.altars.length > 0) {
+    this.bossBonusUniques = this._hqStands() ? 0 : this.altars.length;
+    if (this.bossBonusUniques > 0) {
       boss.altarBuffs = {};
       for (var ai = 0; ai < this.altars.length; ai++) {
         boss.altarBuffs[this.altars[ai].role] = true;
@@ -5667,6 +5882,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         continue;
       }
 
+      if (e.fixed && !e.aggro) continue; // a gun of the fort waits
       if (e.trick && this._updateTrick(e, dt, dPlayer)) continue;
 
       var targetX, targetY, targetIsEagle = false;
@@ -5681,7 +5897,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (forge) {
         targetX = forge.x;
         targetY = forge.y;
-      } else if (e.raider || e.duty === 'eagle' ? !(e.provokedTimer > 0) : (e.targetEagle && dPlayer > 220 && e.hitFlash <= 0 && dEagle < dPlayer * 1.05)) {
+      } else if (e.raider || e.duty === 'eagle' ? !(e.provokedTimer > 0) : (e.targetEagle && !this.lava && dPlayer > 220 && e.hitFlash <= 0 && dEagle < dPlayer * 1.05)) {
         targetX = eaglePos.x;
         targetY = eaglePos.y;
         targetIsEagle = true;
@@ -5730,7 +5946,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         this._bossPhases(e);
         if (this._updateBossMove(e, dt, hasLOS, targetX, targetY)) continue;
       }
-      if (IS.STRIKES[e.typeId] && this._updateStrike(e, dt, distToTarget, angToTarget, hasLOS && !targetIsEagle)) continue;
+      if (IS.STRIKES[e.typeId] && !e.fixed && this._updateStrike(e, dt, distToTarget, angToTarget, hasLOS && !targetIsEagle)) continue;
 
       // Special Role 2: Techno-Priest Medic heals nearby wounded enemy tanks!
       e.healBeamTarget = null;
@@ -5772,7 +5988,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       // Only drive directly toward target if the corridor is wide enough for THIS tank's full radius!
       var clearDirect = hasLOS && this._hasClearTankPath(e.x, e.y, targetX, targetY, e.radius * 0.9);
       var moveAngle = (!clearDirect && flowAng !== null) ? flowAng : angToTarget;
-      var shouldMove = true;
+      var shouldMove = !e.fixed;
       var preferredRange = e.isKamikaze ? 0 : (e.isFlamer ? 115 : (e.isMortar ? 300 : (e.typeId === 'sniper' ? 280 : (e.isMedic ? 235 : (e.tier === 'boss' ? (IS.BOSS_GUNS[e.typeId] ? IS.BOSS_GUNS[e.typeId].keep : 175) :
         (e.typeId === 'heavy' && e.strikeCd <= 0 && this._canStrike(e) ? 90 : 145))))));
 
@@ -6321,6 +6537,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   Game.prototype._moveTank = function (tank, dx, dy, smashBricks) {
+    if (tank.fixed) return false;
     var moved = false;
     // Cap wall-collision half-width to 16px (32px footprint inside 38px tile) so wide Bosses NEVER wedge in 1-tile gaps!
     var r = Math.min(16, tank.radius * 0.82);
@@ -6857,7 +7074,7 @@ window.IronSanctuary = window.IronSanctuary || {};
               consumed = true;
               break;
             }
-            if (pr.way && pr.style === 'harpoon' && en.hp > 0 && en.tier !== 'boss') this._pin(pr, en, hitDmg);
+            if (pr.way && pr.style === 'harpoon' && en.hp > 0 && en.tier !== 'boss' && !en.fixed) this._pin(pr, en, hitDmg);
             if (pr.drill && en.hp > 0) {
               this.drills.push({ en: en, damage: hitDmg * IS.DRILL.bite, left: pr.drill, timer: IS.DRILL.gap, angle: pr.angle, size: pr.radius });
               consumed = true;
@@ -7165,7 +7382,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // from: the enemy who did it
   Game.prototype._damageEagle = function (amount, from) {
-    if (this.slowMo > 0) return; // the boss is already dead
+    if (this.slowMo > 0 || this.lava) return; // the boss is already dead, or the Eagle is out of the fight
     var R = IS.EAGLE_RULES, mult = (this.player && this.player.stats.eagleDmgMult) || 1;
     var raid = from && from.raidNo ? this.raid : null;
     if (from && from.raidNo && (!raid || raid.no !== from.raidNo || raid.took >= raid.share)) return; // shells of a raid that is over
@@ -7230,6 +7447,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     IS.Sound.playExplosion(true);
     this.shakeScreen(0.6);
     this.spawnParticles(al.x, al.y, '#ff3870', 30, 190);
+    if (al.role === 'hq') return this._onHqFallen(al);
     this.player.gainXp(65 * this.getPowerLevel(), this);
     this.player.gainCrewXp(35, this, 'commander');
 
@@ -7424,9 +7642,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.saveMeta();
       this.activeBoss = null;
       this.spills = [];
-      this.map.portalOpen = true;
-      this._openPortal(en.x, en.y);
-      this.portalGraceTimer = 2.6;
+      var hqStands = this._hqStands(); // the floor is done when both have fallen
+      if (!hqStands) this._leaveOpen(en.x, en.y);
       p.treePoints += 1;
       var guaranteedUniques = 1 + (this.bossBonusUniques || 0);
       var eagleWhole = this.eagleLost <= IS.EAGLE_RULES.whole;
@@ -7438,7 +7655,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           this.dropLoot(en.x + U.rand(-48, 48), en.y + U.rand(-48, 48), 'item', bItem);
         });
       }
-      this.ui.showBanner('Босс уничтожен, портал открыт', 'unique');
+      this.ui.showBanner(hqStands ? 'Босс уничтожен, остался штаб' : 'Босс уничтожен, портал открыт', 'unique');
       if (eagleWhole) this.ui.showBanner('Орёл цел, за это ещё одна находка');
 
       // Grand Campaign Final Boss Victory (Floor 10) + Ascension Unlock + Choice to Enter Endless Abyss!

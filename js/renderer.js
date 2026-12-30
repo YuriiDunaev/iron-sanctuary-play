@@ -761,10 +761,12 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawFlame(ctx, '#ff9436', now + hot.c * 0.37 + hot.r * 0.53, 0.8);
       ctx.restore();
     }
+    if (game.lava) this._drawSea(ctx, game.lava, camX, camY, W, H, now);
     // The portal is larger than its tile, so it goes over the finished floor
     for (var pi = 0; pi < ground.portals.length; pi++) {
       // Closed, it means something only to the Eagle on his way: after a boss it opens where he fell
-      if (map.portalOpen || game.floorMode === 'escort') this._drawPortalTile(ctx, ground.portals[pi].x, ground.portals[pi].y, now, map.portalOpen);
+      var opened = map.portalOpen || !!game.lava;
+      if (opened || game.floorMode === 'escort') this._drawPortalTile(ctx, ground.portals[pi].x, ground.portals[pi].y, now, opened);
     }
 
     // 2. Tread Marks, Cooling Hot Magma Scorch Craters & Spinning Brass Shell Casings!
@@ -829,7 +831,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     // 4. Torches / Braziers
     for (i = 0; i < map.torches.length; i++) {
       var tc = map.torches[i];
-      if (tc.x < camX - 40 || tc.x > camX + W + 40 || tc.y < camY - 40 || tc.y > camY + H + 40) continue;
+      if (game.inLava(tc) || tc.x < camX - 40 || tc.x > camX + W + 40 || tc.y < camY - 40 || tc.y > camY + H + 40) continue;
       this._drawTorch(ctx, tc.x, tc.y, tc.color, now + i * 1.7);
     }
 
@@ -852,7 +854,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     this._drawAltarWork(ctx, game, now);
     for (i = 0; i < game.altars.length; i++) {
       if (!sees(game.altars[i], 80)) continue;
-      this._drawAltar(ctx, game.altars[i], now, game._hasAltarRole && game._hasAltarRole('shield'));
+      if (game.altars[i].role === 'hq') this._drawHq(ctx, game.altars[i], now);
+      else this._drawAltar(ctx, game.altars[i], now, game._hasAltarRole && game._hasAltarRole('shield'));
       if (hasSiegeLock) this._drawSiegeTargetReticle(ctx, game.altars[i].x, game.altars[i].y, 29, now);
     }
 
@@ -887,6 +890,13 @@ window.IronSanctuary = window.IronSanctuary || {};
         this._drawSoft(ctx, 'glow', '#ff7a1c', 62 + 4 * Math.sin(now * 5), 0.6);
       }
       ctx.restore();
+      ctx.restore();
+    }
+
+    if (game.hq && game.hq.fallen && sees(game.hq, 100)) {
+      ctx.save();
+      ctx.translate(game.hq.x, game.hq.y);
+      IS.Sprites.draw(ctx, 'prop_hq_broken', {});
       ctx.restore();
     }
 
@@ -989,7 +999,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // 7. Loot Drops on Ground (with light beams)
     for (i = 0; i < game.lootDrops.length; i++) {
-      if (sees(game.lootDrops[i], 130)) this._drawLootDrop(ctx, game.lootDrops[i], now, game.player);
+      if (sees(game.lootDrops[i], 130)) this._drawLootDrop(ctx, game.lootDrops[i], now, game.player, game.floorWaits());
     }
 
     // 8. Sentry Turrets, Medic Heal Beams & Enemy Tanks
@@ -1271,6 +1281,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     for (j = j0; j <= j1; j++) for (i = i0; i <= i1; i++) {
+      if (game.lava && j * size > game.lava.y + 8) continue; // all of it is under the lava
       p = this._piece(game, i, j);
       ctx.drawImage(p.cv, Math.round((i * size - camX) * dpr), Math.round((j * size - camY) * dpr));
       for (var kind in out) for (var n = 0; n < p[kind].length; n++) out[kind].push(p[kind][n]);
@@ -1494,6 +1505,77 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
   };
 
+  // The rising lava: one field from its edge down to the bottom of the screen
+  var HEAT = 'rgb(255, 176, 104)', SEA_SIDE = 256; // half of tex_sea: sharp on a fine screen
+  Renderer.prototype._heatStrip = function () {
+    if (this.heatStrip) return this.heatStrip;
+    var cv = this.heatStrip = document.createElement('canvas'), c;
+    cv.width = 1;
+    cv.height = 64;
+    c = cv.getContext('2d');
+    var g = c.createLinearGradient(0, 0, 0, 64);
+    g.addColorStop(0, 'rgba(255, 176, 104, 0)');
+    g.addColorStop(1, HEAT);
+    c.fillStyle = g;
+    c.fillRect(0, 0, 1, 64);
+    return cv;
+  };
+
+  Renderer.prototype._seaArt = function () {
+    var img = IS.Sprites.image('tex_sea'), side = SEA_SIDE;
+    if (this.seaArt || !img) return this.seaArt;
+    this.seaArt = this._makeSizedTile(side * RES, side * RES, function (c) {
+      c.imageSmoothingQuality = 'high';
+      c.scale(RES, RES);
+      c.drawImage(img, 0, 0, side, side);
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = '#e8823e';
+      c.fillRect(0, 0, side, side);
+    });
+    return this.seaArt;
+  };
+
+  Renderer.prototype._drawSea = function (ctx, lava, camX, camY, W, H, now) {
+    var art = this._seaArt(), side = SEA_SIDE, x, y;
+    if (!art || lava.y - 70 > camY + H) return;
+    var edge = function (at) { return lava.y + Math.sin(at * 0.031 + now * 0.9) * 4 + Math.sin(at * 0.083 - now * 0.6) * 2.5; };
+    var from = Math.floor(camX / 16) * 16, to = camX + W + 16;
+    ctx.save();
+    ctx.globalAlpha = 0.4;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(this._heatStrip(), camX, lava.y - 70, W, 70);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.beginPath();
+    for (x = from; x <= to; x += 16) ctx.lineTo(x, edge(x));
+    ctx.save();
+    ctx.lineTo(to, Math.max(camY + H, lava.y) + 10);
+    ctx.lineTo(from, Math.max(camY + H, lava.y) + 10);
+    ctx.clip();
+    var dx = Math.sin(now * 0.11) * 14, top = Math.max(camY, lava.y - 8);
+    for (y = Math.floor(top / side) * side; y < camY + H; y += side) {
+      for (x = Math.floor((camX - dx) / side) * side + dx; x < camX + W; x += side) ctx.drawImage(art, x, y, side + 0.5, side + 0.5);
+    }
+    ctx.restore();
+    ctx.beginPath();
+    for (x = from; x <= to; x += 16) ctx.lineTo(x, edge(x));
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(255, 106, 28, 0.55)';
+    ctx.lineWidth = 11;
+    ctx.stroke();
+    ctx.strokeStyle = '#ffd27a';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // A few flames along the edge: they stand still, the edge goes on under them
+    for (x = Math.floor(camX / 118) * 118; x < camX + W + 40; x += 118) {
+      ctx.save();
+      ctx.translate(x + (x * 7) % 43, edge(x) + 4);
+      this._drawFlame(ctx, '#ff9436', now + x * 0.013, 1.1);
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+
   Renderer.prototype._drawPortalTile = function (ctx, x, y, now, isOpen) {
     var cx = x + TS / 2;
     var cy = y + TS / 2;
@@ -1528,7 +1610,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.translate(pos.x, pos.y);
 
     // 1. Evolving Sanctuary Courtyard Mosaic (visually transforms base from ruins -> Imperial Temple!)
-    if (wallsLvl >= 1 && game.floorMode !== 'escort') {
+    if (wallsLvl >= 1 && !game.map.eagleOverridePos) {
       var mw = 48 + wallsLvl * 14;
       var mh = 42 + wallsLvl * 10;
       ctx.fillStyle = wallsLvl >= 4 ? 'rgba(68, 52, 34, 0.72)' : (wallsLvl >= 2 ? 'rgba(46, 36, 28, 0.65)' : 'rgba(34, 28, 26, 0.55)');
@@ -1575,7 +1657,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
 
     // 3. Heirloom Vault Reliquary Chest beside Eagle (vaultLvl 1..4!)
-    if (vaultLvl >= 1 && game.floorMode !== 'escort') {
+    if (vaultLvl >= 1 && !game.map.eagleOverridePos) {
       ctx.save();
       ctx.translate(32, 16);
       ctx.fillStyle = vaultLvl >= 3 ? '#c99324' : '#785524';
@@ -1946,7 +2028,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
       ctx.globalAlpha = seen;
       var rank = IS.enemyRank(e.floor, e.circle);
-      var parts = [[(boss ? 'boss_' : 'foe_') + e.typeId + '_hull', 0, false]];
+      var parts = [[e.fixed ? 'fort_base' : (boss ? 'boss_' : 'foe_') + e.typeId + '_hull', 0, false]];
       this._drawOutline(ctx, parts, '', e.x, e.y, e.hullAngle, (e.radius / 15) * rank.size);
       if (!boss && !(game.goalView && game.goalView.boss)) {
         var bar = e.hp < e.maxHp || e.tier !== 'normal' ? (e.tier === 'normal' ? 30 : 42) / 2 + 9 : 0;
@@ -2027,6 +2109,22 @@ window.IronSanctuary = window.IronSanctuary || {};
     });
   };
 
+  // The more it is broken, the hotter it glows from inside
+  Renderer.prototype._drawHq = function (ctx, hq, now) {
+    var left = hq.hp / hq.maxHp;
+    ctx.save();
+    ctx.translate(hq.x, hq.y);
+    IS.Sprites.shadow(ctx, 'prop_hq', 4, 7);
+    IS.Sprites.draw(ctx, 'prop_hq', { flash: hq.hitFlash > 0 ? 0.6 : 0, glow: '#ffb070', glowAlpha: 0.7 + 0.15 * Math.sin(now * 3) });
+    if (left < 0.75) {
+      ctx.globalCompositeOperation = 'lighter';
+      this._drawSoft(ctx, 'glow', '#ff7a1e', 44, (0.75 - left) * (0.9 + 0.2 * Math.sin(now * 7)));
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    if (left < 1) this._drawHpBar(ctx, -36, -58, 72, 6, left, '#ff4a3d');
+    ctx.restore();
+  };
+
   Renderer.prototype._drawAltar = function (ctx, al, now, shieldActive) {
     ctx.save();
     ctx.translate(al.x, al.y);
@@ -2074,7 +2172,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   var PICKUP_GLOWS = {
     gold: '#ffb300', heal: '#ff4a3d', mana: '#3f9dff', frost_seal: '#6ef2ff', censer: '#ff6a33', reliquary: '#ffd85e'
   };
-  Renderer.prototype._drawLootDrop = function (ctx, drop, now, player) {
+  Renderer.prototype._drawLootDrop = function (ctx, drop, now, player, unnamed) { // unnamed: the card of the task lies over the field
     var bob = Math.sin(now * 4 + drop.bob) * 2.5;
     ctx.save();
     ctx.translate(drop.x, drop.y);
@@ -2105,7 +2203,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var d = IS.UTILS.dist(drop.x, drop.y, player.x, player.y);
       var eqSlot = player.equipment && player.equipment[drop.data.slot];
       var isBetter = !!eqSlot && IS.Loot.compareItems(drop.data, eqSlot).sign > 0;
-      if (d < 210 || isBetter || drop.data.rarity === 'mythic' || drop.data.rarity === 'unique' || drop.data.rarity === 'rare') {
+      if (!unnamed && (d < 210 || isBetter || drop.data.rarity === 'mythic' || drop.data.rarity === 'unique' || drop.data.rarity === 'rare')) {
         ctx.font = '700 11px "Fira Sans", "Trebuchet MS", sans-serif';
         var label = (isBetter ? '▲ ' : '') + drop.data.name;
         var tw = ctx.measureText(label).width + 12;
@@ -3086,13 +3184,13 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.scale(scale, scale);
 
     // Grounded contact shadow
-    var artId = (e.tier === 'boss' ? 'boss_' : 'foe_') + e.typeId;
-    IS.Sprites.shadow(ctx, artId + '_hull', 2 * Math.cos(ha) + 3 * Math.sin(ha), 3 * Math.cos(ha) - 2 * Math.sin(ha));
+    var artId = (e.tier === 'boss' ? 'boss_' : 'foe_') + e.typeId, hullArt = e.fixed ? 'fort_base' : artId + '_hull', gunArt = e.fixed ? 'fort_gun' : artId + '_gun';
+    IS.Sprites.shadow(ctx, hullArt, 2 * Math.cos(ha) + 3 * Math.sin(ha), 3 * Math.cos(ha) - 2 * Math.sin(ha));
 
     var rankGlow = 0.8 + 0.1 * Math.sin(now * 2 + r);
-    if (legs) this._drawWalker(ctx, e, artId + '_hull', { flash: hit }, come);
-    else IS.Sprites.draw(ctx, artId + '_hull', { flash: hit, glow: rank.glow, glowAlpha: rankGlow });
-    if (e.tier !== 'boss') this._drawRankKit(ctx, artId + '_hull', rank, hit);
+    if (legs) this._drawWalker(ctx, e, hullArt, { flash: hit }, come);
+    else IS.Sprites.draw(ctx, hullArt, { flash: hit, glow: rank.glow, glowAlpha: rankGlow });
+    if (e.tier !== 'boss' && !e.fixed) this._drawRankKit(ctx, hullArt, rank, hit);
     this._drawElitePart(ctx, trait, e.typeId, false, { flash: hit });
     this._drawEnemyLiveParts(ctx, e, now);
     this._drawBossLights(ctx, e, 'hull', now);
@@ -3103,12 +3201,12 @@ window.IronSanctuary = window.IronSanctuary || {};
     // The turret turns on its own; the kamikaze has none
     if (!e.isKamikaze) {
       ctx.save();
-      var at = e.tier === 'boss' ? 0 : (TURRET_AT[e.typeId] || 0) * scale;
+      var at = e.tier === 'boss' || e.fixed ? 0 : (TURRET_AT[e.typeId] || 0) * scale;
       ctx.translate(Math.cos(ha) * at, Math.sin(ha) * at);
       ctx.rotate(e.turretAngle);
       ctx.scale(scale, scale);
       ctx.translate(-e.recoil, 0);
-      IS.Sprites.draw(ctx, artId + '_gun', { flash: hit });
+      IS.Sprites.draw(ctx, gunArt, { flash: hit });
       this._drawElitePart(ctx, trait, e.typeId, true, { flash: hit });
       this._drawBossLights(ctx, e, 'gun', now);
       ctx.restore();
@@ -3729,7 +3827,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     // 2. Sacred Eagle Shrine & Open Hellgate Portal
     var ep = map.getEagleWorldPos();
     punchLight(ep.x, ep.y, 195, game.eagleAlertTimer > 0 ? 'rgba(255, 70, 50, 0.95)' : 'rgba(255, 215, 110, 0.9)');
-    if (map.portalOpen) {
+    if (map.portalOpen || game.lava) {
       var pp = map.getPortalWorldPos();
       punchLight(pp.x, pp.y, 210, 'rgba(185, 105, 255, 0.95)');
     }
@@ -3745,7 +3843,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       : (layout === 'clockwork_vault' ? '255, 178, 72' : '255, 150, 65')))))));
     for (var i = 0; i < map.torches.length; i++) {
       var tc = map.torches[i];
-      punchLight(tc.x, tc.y, 150 * fireLight(now + i * 1.7), 'rgba(' + torchRgb + ', 0.7)');
+      if (!game.inLava(tc)) punchLight(tc.x, tc.y, 150 * fireLight(now + i * 1.7), 'rgba(' + torchRgb + ', 0.7)');
     }
 
     // 4. Lava / Acid / Water / Plasma / Blood Underglow illuminating adjacent walls!
@@ -3761,9 +3859,17 @@ window.IronSanctuary = window.IronSanctuary || {};
       punchLight(lavaTiles[i].x, lavaTiles[i].y, 92, 'rgba(' + hazRgb + ', 0.23)');
     }
 
+    if (game.lava && game.lava.y - 90 < camY + H) {
+      var edgeY = (game.lava.y - camY) * sy;
+      lCtx.drawImage(this._heatStrip(), 0, edgeY - 90 * sy, lw, 90 * sy + 1);
+      lCtx.fillStyle = HEAT;
+      lCtx.fillRect(0, edgeY, lw, Math.max(0, lh - edgeY));
+    }
+
     // 5. Dark Altars
     for (i = 0; i < game.altars.length; i++) {
-      punchLight(game.altars[i].x, game.altars[i].y, 125, 'rgba(255, 65, 115, 0.78)');
+      if (game.altars[i].role === 'hq') punchLight(game.altars[i].x, game.altars[i].y, 190, 'rgba(255, 226, 190, 0.9)');
+      else punchLight(game.altars[i].x, game.altars[i].y, 125, 'rgba(255, 65, 115, 0.78)');
     }
 
     // 5B. Drops, chests and enemies: a small neutral light, so the painted art keeps its
@@ -4242,7 +4348,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         lay(x, y, '#3a3230', 1);
         if (t === T.ICE) lay(x, y, '#3c99cc', 0.22);
         else if (t === T.LAVA) lay(x, y, th.hazardSpark || '#d94d1a', 0.45);
-        else if (t === T.PORTAL && (map.portalOpen || IS.game.floorMode === 'escort')) lay(x, y, map.portalOpen ? '#c675ff' : '#4a3a5c', 1);
+        else if (t === T.PORTAL && (map.portalOpen || IS.game.lava || IS.game.floorMode === 'escort')) lay(x, y, map.portalOpen || IS.game.lava ? '#c675ff' : '#4a3a5c', 1);
       }
     }
   };
@@ -4302,6 +4408,12 @@ window.IronSanctuary = window.IronSanctuary || {};
         ctx.fillStyle = '#ffffff';
         dot(e.x, e.y, 2.5);
       }
+    }
+
+    if (game.lava) {
+      var seaY = Math.min(map.rows, game.lava.y / TS) * scale;
+      ctx.fillStyle = 'rgba(255, 112, 32, 0.8)';
+      ctx.fillRect(0, seaY, map.cols * scale, map.rows * scale - seaY);
     }
 
     // Where the next raid or wave will come from

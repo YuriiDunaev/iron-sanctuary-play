@@ -1488,12 +1488,16 @@ window.IronSanctuary = window.IronSanctuary || {};
     escort: { id: 'escort', goal: 'Проводите Орла к порталу', why: 'Он едет, пока вы рядом' },
     forges: { id: 'forges', goal: 'Захватите горны', why: 'Встаньте в круг, и горн начнёт бить врагов' },
     hunt: { id: 'hunt', goal: 'Уничтожьте титанов', why: 'Они охотятся по одному, босс последний' },
-    rescue: { id: 'rescue', goal: 'Освободите экипаж', why: 'Клетку открывают, когда рядом нет врагов' }
+    rescue: { id: 'rescue', goal: 'Освободите экипаж', why: 'Клетку открывают, когда рядом нет врагов' },
+    hq: { id: 'hq', goal: 'Разбейте вражеский штаб', why: 'Оттуда идут отряды к Орлу' },
+    run: { id: 'run', goal: 'Бегите к порталу', why: 'С юга поднимается лава' }
   };
 
   // Rare tasks: offered on these floors in place of one of the paths until taken, once in a run
   IS.RARE_TASKS = {
-    rescue: { from: 3, to: 9 } // only where somebody joins the crew
+    rescue: { from: 3, to: 9 }, // only where somebody joins the crew
+    hq: { from: 7, to: 9 },
+    run: { from: 9, to: 9 }
   };
 
   // How each task plays (specs/living-floors/, scenario 2).
@@ -1515,8 +1519,23 @@ window.IronSanctuary = window.IronSanctuary || {};
       guards: 3,                       // usual packs around the cage
       from: 80, to: 300,               // how far from the cage they stand
       away: 480,                       // how far from the start of the tank the cage is
-      radius: 74, clear: 230, open: 1.6 } // the tank stands so near, no enemy so near, for so many seconds
+      radius: 74, clear: 230, open: 1.6 }, // the tank stands so near, no enemy so near, for so many seconds
+    hq: { crowd: 0.7, guard: 0.7, pay: 1.6, gold: 170, boss: 'Он вышел защищать штаб',
+      hp: 6,                           // of an altar of this floor
+      radius: 38, bossAt: 0.5,         // the boss comes when this share of it is left
+      away: 480,                       // how far from the start of the tank it is
+      gun: 'soldier', gunRange: 430, gunHp: 1.8 }, // what stands in its corners shoots as this enemy
+    run: { crowd: 0.8, guard: 0.8, pay: 1.4, gold: 250, xp: 900, // gold and xp lie at the portal, in place of the boss
+      from: 2.5, stop: 6,              // the lava starts so many tiles south of the place of the Eagle and stops so many before the portal
+      speed: 14,                       // pixels a second, the slowest tank makes 86
+      far: 300, chase: 40,             // so far behind the tank it rises faster, so that it is always near
+      burn: 0.05, every: 0.45,         // this share of the whole HP of the tank, so often
+      sink: 0.8,                       // seconds an enemy stays on the surface
+      near: 150 }                      // who is so near to the portal got away
   };
+
+  // The headquarters of the enemy is hurt by everything that hurts an altar
+  IS.HQ_ROLE = { id: 'hq', name: 'Штаб врага', color: '#ff4a3d' };
 
   // desc: what the altar does now; bossDesc: what the boss gets if it is still standing
   IS.ALTAR_ROLES = {
@@ -2068,7 +2087,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     escort: 'crest',
     forges: 'base_forge',
     hunt: 'ui_skull',
-    rescue: 'ui_skull'
+    rescue: 'ui_skull',
+    hq: 'ui_skull',
+    run: 'crest'
   };
   var EMOJI_ART = {
     '🛡️': 'slot_hull', '🛡': 'slot_hull',

@@ -470,8 +470,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     // Quality-over-spam rarity curve: zero white trash from Floor 2+, juicy Rares & Uniques!
     var bonus = Math.min(45, bonusChance || 0);
     var flBonus = Math.min(10, (floor - 1) * 2.0);
-    var uChance = 3.5 + flBonus * 0.65 + bonus * 0.22;
-    var rChance = uChance + 20 + flBonus * 1.4 + bonus * 0.55;
+    // A unique item by luck is an event; bosses and tasks give the others (specs/unique-looks)
+    var uChance = 0.5 + flBonus * 0.08 + bonus * 0.035;
+    var rChance = 23.5 + flBonus * 2.05 + bonus * 0.77;
     var mChance = rChance + 42 + bonus * 0.25;
     var r = IS.RNG.next() * 100;
     if (r < uChance) return 'unique';
@@ -612,7 +613,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     for (var i = 0; i < numAffixes && pool.length > 0; i++) {
       var pickIdx = Math.floor(IS.RNG.next() * pool.length);
       var pick = pool.splice(pickIdx, 1)[0];
-      var raw = U.randInt(pick.min, pick.max);
+      var raw = Math.round(U.randInt(pick.min, pick.max) * (rar.affixMult || 1));
       var val = pick.flat ? raw : Math.round(raw * (1 + (lvl - 1) * 0.14));
       affixes.push({
         key: pick.key,

@@ -793,6 +793,12 @@ window.IronSanctuary = window.IronSanctuary || {};
         ctx.translate(d.x, d.y);
         ctx.rotate(d.angle);
         ctx.drawImage(this._softArt('tread', '#050303'), -4, -16.5, 8, 33);
+        // The prints of unique tracks burn for a moment
+        if (d.ghost && lifeRatio > 0.8) {
+          ctx.globalAlpha = (lifeRatio - 0.8) * 4.5;
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.drawImage(this._softArt('tread', '#8b4dff'), -4, -21, 8, 42);
+        }
       }
       ctx.restore();
     }
@@ -1236,7 +1242,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   var PIECE = 6;
   Renderer.prototype._drawGround = function (ctx, game, camX, camY, W, H) {
     var map = game.map, dpr = this.dpr, size = PIECE * TS, g = this.ground;
-    var key = this.themeName + '|' + dpr + '|' + game.barricades.length;
+    var yard = this._yardArt(game);
+    var key = this.themeName + '|' + dpr + '|' + game.barricades.length + '|' + (yard ? yard.src : '');
     if (!g || g.map !== map || g.key !== key) {
       var free = g ? g.free : [];
       if (g) g.pieces.forEach(function (p) { free.push(p.cv); });
@@ -1276,6 +1283,31 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     while (g.free.length > 6) letGo(g.free.pop());
     return out;
+  };
+
+  // The paving of the yard. The Eagle on his way to the portal has none
+  Renderer.prototype._yardArt = function (game) {
+    var level = game.getBaseUpgradeLevel ? game.getBaseUpgradeLevel('walls') : 0;
+    return level > 0 && !game.map.eagleOverridePos ? IS.Sprites.yard(level) : null;
+  };
+
+  // Its ring lies around the Eagle, its slabs on the tiles: five across, from the upper wall to the lower one
+  Renderer.prototype._drawYard = function (ctx, game) {
+    var art = this._yardArt(game), at = game.map.eagleTile;
+    if (!art) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(art, (at.c - 2) * TS, (at.r - 2) * TS, 5 * TS, 4 * TS);
+    ctx.restore();
+  };
+
+  // Braziers on the corners of the wall: [column, row] from the Eagle. A broken corner holds none
+  Renderer.prototype._yardFires = function (map, level) {
+    if (level < 2 || map.eagleOverridePos) return [];
+    return [[-2, 1], [2, 1]].concat(level >= 3 ? [[-2, -2], [2, -2]] : []).filter(function (p) {
+      return isWall((map.tiles[map.eagleTile.r + p[1]] || NO_ROW)[map.eagleTile.c + p[0]]);
+    });
   };
 
   // The memory of a canvas is let go at once, not when the browser finds the time
@@ -1393,6 +1425,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
 
     this._drawFloorThings(ctx, map, x0, y0, x1, y1);
+    this._drawYard(ctx, game);
 
     // 1B. The shadow of every wall on the floor beside it
     ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
@@ -1583,35 +1616,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.save();
     ctx.translate(pos.x, pos.y);
 
-    // 1. Evolving Sanctuary Courtyard Mosaic (visually transforms base from ruins -> Imperial Temple!)
-    if (wallsLvl >= 1 && !game.map.eagleOverridePos) {
-      var mw = 48 + wallsLvl * 14;
-      var mh = 42 + wallsLvl * 10;
-      ctx.fillStyle = wallsLvl >= 4 ? 'rgba(68, 52, 34, 0.72)' : (wallsLvl >= 2 ? 'rgba(46, 36, 28, 0.65)' : 'rgba(34, 28, 26, 0.55)');
-      this._traceChamferRect(ctx, -mw, -mh, mw * 2, mh * 2, 14);
-      ctx.fill();
-      ctx.strokeStyle = wallsLvl >= 3 ? '#ffd85e' : '#8f7242';
-      ctx.lineWidth = wallsLvl >= 3 ? 2.2 : 1.4;
-      ctx.stroke();
-      if (wallsLvl >= 2) {
-        ctx.strokeStyle = 'rgba(255, 215, 95, 0.35)';
-        ctx.lineWidth = 1;
-        this._traceChamferRect(ctx, -mw + 6, -mh + 6, (mw - 6) * 2, (mh - 6) * 2, 10);
-        ctx.stroke();
-      }
-      // Corner Gothic Braziers at Walls Level 3+!
-      if (wallsLvl >= 3) {
-        var bPts = [[-mw + 8, -mh + 8], [mw - 8, -mh + 8], [-mw + 8, mh - 8], [mw - 8, mh - 8]];
-        for (var bi = 0; bi < bPts.length; bi++) {
-          var bx = bPts[bi][0], by = bPts[bi][1];
-          ctx.fillStyle = '#36271c';
-          ctx.beginPath(); ctx.arc(bx, by, 6, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = '#ffd85e'; ctx.lineWidth = 1.2; ctx.stroke();
-          ctx.fillStyle = wallsLvl >= 4 ? '#fff2b2' : '#ff8c2e';
-          ctx.beginPath(); ctx.arc(bx, by, 3.2 + Math.sin(now * 3.5 + bi) * 0.4, 0, Math.PI * 2); ctx.fill();
-        }
-      }
-    }
+    // 1. Fires on the corners of the wall; the paving of the yard is a part of the ground (_drawYard)
+    this._yardFires(game.map, wallsLvl).forEach(function (f, i) {
+      this._drawTorch(ctx, f[0] * TS, f[1] * TS - 4, wallsLvl >= 4 ? '#fff0b0' : '#ff9436', now + i * 1.3);
+    }, this);
 
     // 2. Rotating Golden Beacon of Radiance Rings (beaconLvl 1..4!)
     if (beaconLvl >= 1) {
@@ -1630,15 +1638,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.restore();
     }
 
-    // 3. The safe beside the Eagle, a golden one from the third level
-    if (vaultLvl >= 1 && !game.map.eagleOverridePos) {
-      ctx.save();
-      ctx.translate(34, 14);
-      this._drawPaintedProp(ctx, vaultLvl >= 3 ? 'prop_vault_gold' : 'prop_vault', 12, false);
-      ctx.restore();
-    }
-
-    // 4. Pedestal Glow & Imperial Shield Halo (wallsLvl === 4!)
+    // 3. Pedestal Glow & Imperial Shield Halo (wallsLvl === 4!)
     var hasEagleBlessing = game.player && game.player.hasPerk && game.player.hasPerk('commander', 'eagle_blessing');
     if (hasEagleBlessing) {
       ctx.save();
@@ -1654,12 +1654,20 @@ window.IronSanctuary = window.IronSanctuary || {};
     var glowR = 46 + wallsLvl * 8 + beaconLvl * 6 + Math.sin(now * 3) * 4;
     var g = ctx.createRadialGradient(0, 0, 6, 0, 0, glowR);
     var underAtk = game.eagleAlertTimer > 0;
-    g.addColorStop(0, underAtk ? 'rgba(255, 50, 40, 0.6)' : (wallsLvl >= 4 ? 'rgba(255, 230, 120, 0.58)' : 'rgba(255, 204, 72, 0.42)'));
+    g.addColorStop(0, underAtk ? 'rgba(255, 50, 40, 0.6)' : (wallsLvl >= 4 ? 'rgba(255, 224, 120, 0.46)' : 'rgba(255, 204, 72, 0.42)'));
     g.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(0, 0, glowR, 0, Math.PI * 2);
     ctx.fill();
+
+    // 4. The safe beside the Eagle, a golden one from the third level, over the glow
+    if (vaultLvl >= 1 && !game.map.eagleOverridePos) {
+      ctx.save();
+      ctx.translate(34, 14);
+      this._drawPaintedProp(ctx, vaultLvl >= 3 ? 'prop_vault_gold' : 'prop_vault', 12, false);
+      ctx.restore();
+    }
 
     var eScale = 1 + Math.min(0.22, (baseTier - 1) * 0.055);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
@@ -1677,11 +1685,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         ctx.restore();
       }
     }
-    if (wallsLvl >= 4) {
-      ctx.strokeStyle = 'rgba(255, 232, 130, 0.55)';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, 29 + Math.sin(now * 4) * 1.5, 0, Math.PI * 2); ctx.stroke();
-    }
+    if (wallsLvl >= 4) this._drawSoft(ctx, 'ring', '#ffe07a', 38 + Math.sin(now * 4) * 1.5, 0.35);
     var cover = game.player && game.player.cover;
     if (cover && cover.near && cover.eagleHp > 0) this._drawSoft(ctx, 'bubble', '#ffd84a', 46 + Math.sin(now * 4), Math.min(0.95, cover.left * 2.5));
     ctx.restore();
@@ -2154,7 +2158,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       var beamH = drop.data.rarity === 'mythic' ? 112 : (drop.data.rarity === 'unique' ? 88 : (drop.data.rarity === 'rare' ? 54 : 32));
       // Vertical light beam
       var bg = ctx.createLinearGradient(0, 0, 0, -beamH);
-      bg.addColorStop(0, rar.beamColor);
+      bg.addColorStop(0, 'rgba(0,0,0,0)'); // no cut at its foot: it is seen through a hull
+      bg.addColorStop(0.3, rar.beamColor);
       bg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = bg;
       ctx.fillRect(-5, -beamH, 10, beamH);
@@ -2164,7 +2169,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.save();
       ctx.translate(0, bob);
       ctx.rotate(-0.5);
-      IS.Sprites.draw(ctx, IS.Sprites.forItem(drop.data), { fit: 30, glow: rar.color });
+      var art = IS.Sprites.forItem(drop.data), own = art === IS.Sprites.lookOf(drop.data); // a unique item lies there larger
+      IS.Sprites.draw(ctx, art, { fit: own && drop.data.slot !== 'relic' ? 44 : 30, glow: rar.color });
       ctx.restore();
 
       // Floating name tag with ▲ ЛУЧШЕ upgrade badge when player is close or item is Rare/Unique/Upgrade
@@ -2176,13 +2182,14 @@ window.IronSanctuary = window.IronSanctuary || {};
         var label = (isBetter ? '▲ ' : '') + drop.data.name;
         var tw = ctx.measureText(label).width + 12;
         ctx.fillStyle = isBetter ? 'rgba(12, 28, 14, 0.92)' : 'rgba(10, 7, 8, 0.85)';
-        ctx.fillRect(-tw / 2, -26 + bob, tw, 16);
+        var top = (own ? -36 : -26) + bob;
+        ctx.fillRect(-tw / 2, top, tw, 16);
         ctx.strokeStyle = isBetter ? '#6eff80' : rar.color;
         ctx.lineWidth = isBetter ? 1.5 : 1;
-        ctx.strokeRect(-tw / 2, -26 + bob, tw, 16);
+        ctx.strokeRect(-tw / 2, top, tw, 16);
         ctx.fillStyle = isBetter ? '#7bff8d' : rar.color;
         ctx.textAlign = 'center';
-        ctx.fillText(label, 0, -14 + bob);
+        ctx.fillText(label, 0, top + 12);
       }
     }
     ctx.restore();
@@ -2324,20 +2331,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.restore();
   };
 
-  Renderer.prototype._traceChamferRect = function (ctx, x, y, w, h, cut) {
-    var c = Math.min(cut, w * 0.45, h * 0.45);
-    ctx.beginPath();
-    ctx.moveTo(x + c, y);
-    ctx.lineTo(x + w - c, y);
-    ctx.lineTo(x + w, y + c);
-    ctx.lineTo(x + w, y + h - c);
-    ctx.lineTo(x + w - c, y + h);
-    ctx.lineTo(x + c, y + h);
-    ctx.lineTo(x, y + h - c);
-    ctx.lineTo(x, y + c);
-    ctx.closePath();
-  };
-
   Renderer.prototype._drawShadedBarrel = function (ctx, x, yCenter, len, thick, darkCol, midCol, lightCol, accentCol) {
     var half = thick / 2;
     // Cylindrical 3D metallic shading (dark underside -> bright upper specular -> mid top)
@@ -2374,8 +2367,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var S = IS.Sprites;
     var eq = p.equipment || {};
     var parts = this._chassisParts(p), trkId = parts[0][0], armId = parts[2][0], bodyId = parts[3][0];
-    var gunId = 'gun_' + ((p.stats && p.stats.cannonStyle) || 'standard');
-    var relId = 'relic_' + (IS.Loot.getItemKind(eq.relic) || 'seal');
+    var gunId = this._gunOf(p), relId = S.forItem(eq.relic) || 'relic_seal';
 
     var flash = isPreview ? 0 : this._hitLight(p, now);
     // The paint of the profile; the paint shop shows a tank with a paint of its own
@@ -2404,7 +2396,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     for (var s = -1; s <= 1; s += 2) {
       ctx.save();
-      ctx.translate(0, s * 13.5);
+      ctx.translate(0, parts[s < 0 ? 0 : 1][1]);
       S.draw(ctx, trkId, { large: big, paint: paint, flash: flash, flipY: s > 0 });
       ctx.restore();
     }
@@ -2568,16 +2560,24 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // Pictures of the hull, as _drawPaintedChassis puts them: [sprite, y, flipY]
   Renderer.prototype._chassisParts = function (p) {
-    var eq = p.equipment || {}, tracks = 'tracks_' + (IS.Loot.getItemKind(eq.tracks) || 'steel');
-    return [[tracks, -13.5, false], [tracks, 13.5, true], ['armor_' + (IS.Loot.getItemKind(eq.hull) || 'riveted'), 0, false],
+    var eq = p.equipment || {}, tracks = IS.Sprites.forItem(eq.tracks) || 'tracks_steel', armour = IS.Sprites.forItem(eq.hull) || 'armor_riveted';
+    // The armour covers ordinary tracks. Unique ones stand further out: their fire is seen at its edge
+    var out = tracks === IS.Sprites.lookOf(eq.tracks) ? IS.Sprites.half(armour) - 0.5 : 13.5;
+    return [[tracks, -out, false], [tracks, out, true], [armour, 0, false],
       ['body_' + (p.classId === 'cryo_sniper' ? 'cryo' : (p.classId || 'paladin')), 0, false]];
   };
 
-  // All parts of the tank as it is worn now
+  Renderer.prototype._gunOf = function (p) {
+    var gun = p.equipment && p.equipment.cannon;
+    return gun && IS.Sprites.lookOf(gun) ? IS.Sprites.forItem(gun) : 'gun_' + ((p.stats && p.stats.cannonStyle) || 'standard');
+  };
+
+  // All parts of the tank as it is worn now, with the own pictures of its unique items that are still on their way
   Renderer.prototype.wornParts = function (p) {
+    var eq = p.equipment || {}, S = IS.Sprites;
     return this._chassisParts(p).map(function (part) { return part[0]; }).concat(
-      'gun_' + ((p.stats && p.stats.cannonStyle) || 'standard'),
-      'relic_' + (IS.Loot.getItemKind(p.equipment && p.equipment.relic) || 'seal'), 'kit_pennant', 'kit_teeth');
+      this._gunOf(p), S.forItem(eq.relic) || 'relic_seal', 'kit_pennant', 'kit_teeth',
+      Object.keys(eq).map(function (slot) { return S.lookOf(eq[slot]); }).filter(Boolean));
   };
 
   // The worn tank for the window, gun up, the turret in the middle. size: side of the square canvas in its own pixels.
@@ -2595,8 +2595,6 @@ window.IronSanctuary = window.IronSanctuary || {};
   // isPreview: true for a small sample, 'window' for the large tank between the worn items
   Renderer.prototype.drawPlayerChassis = function (ctx, p, now, isPreview) {
     var eq = p.equipment || {};
-    var relRar = (eq.relic && eq.relic.rarity) || 'common';
-    var upg = p.upgrades || { gunBore: 0, plating: 0, engine: 0, reactor: 0 };
     var multishotStacks = (p.talents && p.talents.multishot) || 0;
     var temper = (eq.cannon && eq.cannon.temper) || 0;
 
@@ -2617,44 +2615,16 @@ window.IronSanctuary = window.IronSanctuary || {};
     var hasTwinMortar = hasP('loader', 'twin_mortar');
     var hasAutoAegis = hasP('loader', 'auto_aegis');
 
-    var relRank = RARITY_STEP[relRar] || 0;
-
-    var relColors = {
-      common: '#e0bd66',
-      magic:  '#63d2ff',
-      rare:   '#ffe55c',
-      unique: '#ff7b1c',
-      mythic: '#ff66eb'
-    };
-
     var gear = {
       gunLvl: gunLvl, ldrLvl: ldrLvl, cmdLvl: cmdLvl,
       laserCol: hasInfernoCrits ? '#ff6a2b' : (hasApShells ? '#7cf6ff' : (hasRicochetPerk ? '#ffd85e' : '#ff4258')),
       hasRapidCycle: hasRapidCycle, hasTwinMortar: hasTwinMortar, hasAutoAegis: hasAutoAegis, hasEagleBless: hasEagleBless
     };
-    var relColor = relColors[relRar] || '#ffcf5c';
 
     var scale = this._chassisScale(p);
 
     ctx.save();
     ctx.scale(scale, scale);
-
-    // Relic Rotating Runic Halo (for Rare / Unique Relics or high Reactor upgrade). It turns in the
-    // fight; standing still in the window it is only two stray lines.
-    if (isPreview !== 'window' && (relRank >= 2 || upg.reactor >= 3)) {
-      ctx.save();
-      ctx.strokeStyle = relColor;
-      ctx.globalAlpha = relRank >= 3 ? 0.55 : 0.34;
-      ctx.lineWidth = relRank >= 3 ? 1.8 : 1.3;
-      var arcs = relRank >= 3 ? 3 : 2;
-      for (var ra = 0; ra < arcs; ra++) {
-        var a0 = now * 1.3 + ra * ((Math.PI * 2) / arcs);
-        ctx.beginPath();
-        ctx.arc(0, 0, 23.5, a0, a0 + 0.95);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
 
     this._drawPaintedChassis(ctx, p, now, isPreview, gear, { temper: temper, multishot: multishotStacks, bulldozer: hasBulldozer, drvLvl: drvLvl });
     ctx.restore();

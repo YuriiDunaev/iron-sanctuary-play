@@ -237,7 +237,50 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   var loaded = 0, asked = 0, settled = 0; // settled: loaded or failed, there is nothing more to wait for
 
+  // Unique items as they are seen on the tank and on the floor, the same numbers as above.
+  // An entry 'u_<uniqueId>' means that assets/unique/<uniqueId>.png exists; it loads when the item is met.
+  var LOOKS = {
+    u_abyss_fang: [47, 0.21, 0.5],
+    u_armageddon_volcano: [43, 0.245, 0.5],
+    u_bastion_hull: [44, 0.48, 0.5],
+    u_bastion_wrath: [38, 0.28, 0.5],
+    u_blizzard_scatter: [44, 0.283, 0.5],
+    u_eagle_aegis: [11, 0.5, 0.5],
+    u_forge_reactor: [11, 0.5, 0.5],
+    u_hell_vulcan: [42, 0.265, 0.5],
+    u_ice_reaper: [42, 0.229, 0.315],
+    u_imperial_triplex: [40, 0.28, 0.5],
+    u_inquisitor_hull: [45, 0.5, 0.5],
+    u_phantom_tracks: [38, 0.5, 0.5],
+    u_plague_maw: [44, 0.27, 0.5],
+    u_plague_shredder: [42, 0.27, 0.5],
+    u_siege_thunderer: [40, 0.295, 0.5],
+    u_starfire_rail: [50, 0.215, 0.5],
+    u_storm_hammer: [46, 0.231, 0.5],
+    u_zeus_lance: [48, 0.215, 0.5]
+  };
+  var PREFIX = { cannon: 'gun_', hull: 'armor_', tracks: 'tracks_', relic: 'relic_' };
+
+  function sizes(name) { return MANIFEST[name] || LOOKS[name]; }
+
+  // The field does not wait for it: nothing is counted in the progress
+  function loadLook(name) {
+    var e = cache[name];
+    if (e) return e;
+    e = cache[name] = { img: null, ready: false, tints: {}, glows: {}, wait: [] };
+    if (typeof Image === 'undefined') return e;
+    var im = e.img = new Image();
+    im.onload = function () {
+      e.ready = true;
+      e.wait.forEach(function (done) { done(); });
+      e.wait = [];
+    };
+    im.src = 'assets/unique/' + name.slice(2) + '.png';
+    return e;
+  }
+
   function load(name) {
+    if (LOOKS[name]) return loadLook(name);
     var e = cache[name];
     if (e) return e;
     e = cache[name] = { img: null, ready: false, tints: {}, glows: {} };
@@ -256,6 +299,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // They load when a window first asks.
   var large = {};
   function loadLarge(name) {
+    if (LOOKS[name]) return loadLook(name); // one picture for both
     var e = large[name];
     if (e) return e;
     e = large[name] = { img: null, ready: false, tints: {}, glows: {}, wait: [] };
@@ -269,6 +313,19 @@ window.IronSanctuary = window.IronSanctuary || {};
     im.src = name.indexOf('relic_') === 0 ? 'assets/icons/item_' + name + '.png' :
       (/^(foe|boss|elite)_/.test(name) ? 'assets/foes/' : 'assets/tank/') + name + '.png';
     return e;
+  }
+
+  // The paving under the Eagle, by the level of «Цитадель». It loads when somebody who has one starts a run
+  var yards = {};
+  function yard(level) {
+    var name = level >= 3 ? 'yard_royal' : 'yard_stone', e = yards[name];
+    if (level < 1 || typeof Image === 'undefined') return null;
+    if (!e) {
+      e = yards[name] = { img: new Image(), ready: false };
+      e.img.onload = function () { e.ready = true; };
+      e.img.src = 'assets/base/' + name + '.jpg';
+    }
+    return e.ready ? e.img : null;
   }
 
   function canvas(w, h) {
@@ -349,6 +406,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   IS.Sprites = {
     MANIFEST: MANIFEST,
+    LOOKS: LOOKS,
     TEXTURES: TEXTURES,
 
     // Grows with every loaded picture: ready tiles are rebuilt when it changes.
@@ -363,10 +421,12 @@ window.IronSanctuary = window.IronSanctuary || {};
       return e.ready ? e.img : null;
     },
 
+    yard: yard,
+
     // Calls back every time one of the large pictures arrives
     whenLarge: function (names, done) {
       names.forEach(function (name) {
-        if (!MANIFEST[name]) return; // an enemy without a turret
+        if (!sizes(name)) return; // an enemy without a turret
         var e = loadLarge(name);
         if (!e.ready) e.wait.push(done);
       });
@@ -374,7 +434,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // Shadow in the shape of the sprite. dx, dy: offset in the current axes.
     shadow: function (ctx, name, dx, dy, scale) {
-      var m = MANIFEST[name];
+      var m = sizes(name);
       if (!m || !load(name).ready) return;
       var im = tint(load(name), '#000000');
       var k = (m[0] * (scale || 1)) / Math.max(im.width, im.height);
@@ -384,13 +444,25 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.globalAlpha = a;
     },
 
-    // Sprite of an item lying on the ground or flying to the interface.
+    // The ordinary picture of the kind of an item
+    kindOf: function (item) {
+      return item ? PREFIX[item.slot] + IS.Loot.getItemKind(item) : null;
+    },
+
+    // The own picture of a unique item, null for any other
+    lookOf: function (item) {
+      var name = item && 'u_' + item.uniqueId;
+      return name && LOOKS[name] ? name : null;
+    },
+
+    // Sprite of an item on the tank, on the ground or flying to the interface: its own one as soon as it has come
     forItem: function (item) {
-      var prefix = { cannon: 'gun_', hull: 'armor_', tracks: 'tracks_', relic: 'relic_' };
-      return item ? prefix[item.slot] + IS.Loot.getItemKind(item) : null;
+      var own = this.lookOf(item);
+      return own && load(own).ready ? own : this.kindOf(item);
     },
 
     url: function (name) {
+      if (LOOKS[name]) return 'assets/unique/' + name.slice(2) + '.png';
       return MANIFEST[name] ? 'assets/sprites/' + name + '.png' : null;
     },
 
@@ -399,7 +471,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     // color (for grey art: colours it as a whole), paint (an entry of IS.PAINTS), glow (colour), glowAlpha, flipY,
     // large: the picture for the window, the one of the field until it has come
     draw: function (ctx, name, opts) {
-      var m = MANIFEST[name];
+      var m = sizes(name);
       if (!m) return;
       var o = opts || {};
       var e = o.large && loadLarge(name).ready ? loadLarge(name) : load(name);
@@ -438,17 +510,24 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // Distance from the pivot to the right edge: where the barrel ends.
     muzzle: function (name) {
-      var m = MANIFEST[name], im = m && load(name).img;
+      var m = sizes(name), im = m && load(name).img;
       if (!im || !im.width) return 25;
       return m[0] * (im.width / Math.max(im.width, im.height)) * (1 - m[1]);
     },
 
     // The longer side on the field, px
-    size: function (name) { return MANIFEST[name] ? MANIFEST[name][0] : 0; },
+    size: function (name) { var m = sizes(name); return m ? m[0] : 0; },
+
+    // Half of the height on the field: how far an armour reaches to the side
+    half: function (name) {
+      var m = sizes(name), im = m && load(name).img;
+      if (!im || !im.width) return 19;
+      return m[0] * (im.height / Math.max(im.width, im.height)) / 2;
+    },
 
     // Distance from the pivot to the left edge: where the tank ends
     tail: function (name) {
-      var m = MANIFEST[name], im = m && load(name).img;
+      var m = sizes(name), im = m && load(name).img;
       if (!im || !im.width) return 19;
       return m[0] * (im.width / Math.max(im.width, im.height)) * m[1];
     },

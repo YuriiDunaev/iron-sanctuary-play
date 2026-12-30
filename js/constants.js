@@ -42,7 +42,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       color: '#ffd54f',
       beamColor: 'rgba(255, 213, 79, 0.7)',
       affixCount: [3, 4],
-      powerMult: 1.46,
+      powerMult: 1.5, // with affixMult: carries the raid while unique items are rare (specs/unique-looks)
+      affixMult: 1.1,
       valueMult: 3.1
     },
     unique: {
@@ -1678,6 +1679,9 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // 5 Mythic Weapon Evolution Recipes — normalized base DPS (~1.35x Rare + signature mechanics & 2 tactical branches!)
   // Both cannons and the result belong to one class. rapid: fires like the gatling whatever its style is
+  // The boss of every second floor leaves a unique item, the others a rare one (specs/unique-looks)
+  IS.bossGivesUnique = function (floor) { return floor > 1 && (floor % 2 === 1 || floor % 10 === 0); };
+
   IS.FUSION_RECIPES = [
     {
       id: 'armageddon_volcano',
@@ -2129,7 +2133,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     itemSrc: function (item) {
       if (item.recipeId && RECIPE_ART[item.recipeId]) return IS.Icons.path(RECIPE_ART[item.recipeId]);
       var own = IS.Loot.UNIQUES.some(function (u) { return u.uniqueId === item.uniqueId; });
-      return 'assets/icons/item_' + (own ? item.uniqueId : IS.Sprites.forItem(item)) + '.png';
+      return 'assets/icons/item_' + (own ? item.uniqueId : IS.Sprites.kindOf(item)) + '.png';
     },
     itemPicture: function (item) {
       if (item.recipeId && RECIPE_ART[item.recipeId]) return IS.Icons.img(RECIPE_ART[item.recipeId], 'item-picture on-black', item.name);

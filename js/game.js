@@ -2970,7 +2970,8 @@ window.IronSanctuary = window.IronSanctuary || {};
         p.treadTimer -= dt;
         if (p.treadTimer <= 0) {
           p.treadTimer = 0.085;
-          this.decals.push({ kind: 'tread', x: p.x, y: p.y, angle: p.hullAngle, life: 7, maxLife: 7, alpha: 0.35 });
+          this.decals.push({ kind: 'tread', x: p.x, y: p.y, angle: p.hullAngle, life: 7, maxLife: 7, alpha: 0.35,
+            ghost: !!IS.Sprites.lookOf(p.equipment.tracks) });
           if (this.decals.length > 180) this.decals.shift();
           // Turbo engine exhaust sparks!
           if (p.upgrades.engine >= 2) {
@@ -7809,12 +7810,13 @@ window.IronSanctuary = window.IronSanctuary || {};
       var hqStands = this._hqStands(); // the floor is done when both have fallen
       if (!hqStands) this._leaveOpen(en.x, en.y);
       p.treePoints += 1;
-      var guaranteedUniques = 1 + (this.bossBonusUniques || 0);
+      // First his own find, equal for everyone in a Daily Run; then one for each altar
+      var own = IS.bossGivesUnique(this.map.floor) ? 'unique' : 'rare', sure = 1 + (this.bossBonusUniques || 0);
       var eagleWhole = this.eagleLost <= IS.EAGLE_RULES.whole;
-      var totalDrops = guaranteedUniques + (eagleWhole ? 1 : 0); // the last find is for the Eagle
+      var totalDrops = sure + (eagleWhole ? 1 : 0); // the last find is for the Eagle
       for (var b = 0; b < totalDrops; b++) {
         this._fairFind('BOSS-' + en.typeId + '-' + b, function () {
-          var bRar = b < guaranteedUniques ? 'unique' : IS.Loot.rollRarity(this.getPowerLevel(), 45 + mf);
+          var bRar = b >= sure ? IS.Loot.rollRarity(this.getPowerLevel(), 45 + mf) : (b ? 'unique' : own);
           var bItem = this.genLootItem(lootLvl + 1, null, bRar);
           this.dropLoot(en.x + U.rand(-48, 48), en.y + U.rand(-48, 48), 'item', bItem);
         });

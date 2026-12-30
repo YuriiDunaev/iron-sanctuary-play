@@ -225,12 +225,6 @@ body:has(#goal-card:not(.hidden)) #banner-container { top: 262px; }
   letter-spacing: 1px;
 }
 
-.boss-header #boss-subtitle {
-  color: #c89f80;
-  font-size: 11px;
-  font-style: italic;
-}
-
 .bar-track {
   width: 100%;
   height: 10px;
@@ -2591,15 +2585,8 @@ body.touch .crb-content em { margin: 8px 0 12px; font-size: 17px; }
   gap: 2px;
 }
 
-.cct-name {
-  font-size: 10.5px;
-  font-weight: 800;
-  color: #ffe399;
-  letter-spacing: 0.4px;
-}
-
 .cct-text {
-  font-size: 11.5px;
+  font-size: 13px;
   font-style: italic;
   color: #eee2cd;
   line-height: 1.25;
@@ -2720,26 +2707,12 @@ body.touch .crb-content em { margin: 8px 0 12px; font-size: 17px; }
   border-right: 1px solid #9c2b2b;
   background: #0b0807;
 }
-.boss-panel .boss-header { flex-wrap: wrap; gap: 0 8px; }
-.banner-toast.boss-arrival {
-  display: grid;
-  grid-template-columns: 96px auto;
-  column-gap: 16px;
-  align-items: center;
-  padding: 8px 60px 8px 40px;
-  background: linear-gradient(90deg, transparent, rgba(34, 9, 9, 0.94) 14%, rgba(24, 8, 8, 0.94) 82%, transparent);
-  font-size: 13px;
-}
-.boss-arrival .ba-face {
-  grid-row: 1 / span 3;
-  width: 96px;
-  height: 96px;
-  border: 2px solid #9c2b2b;
-  object-fit: cover;
-  animation: boss-face-in 0.5s ease-out;
-}
-.boss-arrival .ba-name { align-self: end; font-size: 22px; color: #ff8a5c; }
-.boss-arrival .ba-title { font-size: 13px; font-weight: 400; color: #d8b898; letter-spacing: 0; }
+/* It comes in once, when the boss does; the marks show where his next phases begin */
+.boss-panel { animation: boss-in 0.45s ease-out; }
+.boss-face { animation: boss-face-in 0.5s ease-out; }
+.boss-track { position: relative; }
+.boss-track i { position: absolute; top: 0; bottom: 0; width: 2px; background: #140c0c; }
+@keyframes boss-in { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: none; } }
 @keyframes boss-face-in {
   from { opacity: 0; transform: scale(1.35); }
   to { opacity: 1; transform: scale(1); }
@@ -2751,13 +2724,8 @@ body.touch .crb-content em { margin: 8px 0 12px; font-size: 17px; }
 }
 #title-screen .title-card { border-image: none; }
 
-/* A low window: the pictures give way to the text */
-@media (max-height: 760px) {
-  .boss-arrival .ba-face { width: 72px; height: 72px; }
-  .banner-toast.boss-arrival { grid-template-columns: 72px auto; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .boss-arrival .ba-face { animation: none; }
+  .boss-panel, .boss-face { animation: none; }
 }
 
 /* ==================== COMMAND CENTER (specs/new-look, 3) ==================== */

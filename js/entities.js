@@ -547,7 +547,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         this.pendingLevelUps += 1;
       } else if (game && game.ui) {
         var treeOpen = (!game.isSystemUnlocked || game.isSystemUnlocked('tree')) && this.canSpendTreePoint();
-        game.ui.showBanner(treeOpen ? ('Уровень ' + this.level + ' · выберите ветку танка [P]') : ('Уровень ' + this.level), '');
+        if (treeOpen) game.ui.showBanner('Выберите ветку танка [P]', ''); // the level itself flies up over the tank
       }
       this.recomputeStats(false);
       this.hp = this.stats.maxHp;
@@ -697,11 +697,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         m.xpToNext = Math.round(130 * Math.pow(1.52, m.level - 1));
         leveledAny = true;
         var perkUnlocked = (m.level === def.perks.tier1.reqLevel || m.level === def.perks.tier2.reqLevel);
-        if (game && game.ui) {
-          var msg = def.icon + ' ' + def.name + ': уровень ' + m.level;
-          if (perkUnlocked) msg += ' · новый навык [Tab]';
-          game.ui.showBanner(msg, perkUnlocked ? 'unique' : '');
-        }
+        if (perkUnlocked && game && game.ui) game.ui.showBanner(def.name + ': новый навык [Tab]', 'unique');
       }
     }
     if (leveledAny) {

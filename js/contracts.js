@@ -127,8 +127,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       g.runGoals.done.push(c.id);
       g.saveMeta();
       IS.Sound.playLevelUp();
-      g.ui.showBanner('Контракт выполнен', 'unique');
-      g.ui.addLog('Контракт: ' + c.text + '. Награда: ' + this.rewardText(c));
+      g.ui.showBanner('Контракт выполнен: ' + this.rewardText(c), 'unique');
     },
 
     rewardText: function (c) {

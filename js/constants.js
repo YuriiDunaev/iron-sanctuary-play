@@ -1422,17 +1422,17 @@ window.IronSanctuary = window.IronSanctuary || {};
   // How each task plays (specs/living-floors/, scenario 2).
   // crowd: share of the usual pack in a room, guard: the same in the rooms of the task, or beside a chest.
   // pay: what an enemy of this floor pays, so that a whole floor gives as much as one with altars.
-  // gold: for a wave, a barricade, a forge or a titan, times the strength of the floor. boss: the line when he comes.
+  // gold: for a wave, a barricade, a forge or a titan, times the strength of the floor. boss: what he does, under the goal.
   IS.TASKS = {
-    altars: { crowd: 1, guard: 1, pay: 1.05, boss: 'Босс идёт к Орлу' },
-    siege: { crowd: 0, guard: 0.2, pay: 1.33, gold: 26, boss: 'Босс идёт к Орлу' },
-    escort: { crowd: 0.2, guard: 0.2, pay: 1.05, gold: 48, boss: 'Босс перекрыл дорогу к порталу',
+    altars: { crowd: 1, guard: 1, pay: 1.05, boss: 'Он идёт к Орлу' },
+    siege: { crowd: 0, guard: 0.2, pay: 1.33, gold: 26, boss: 'Он идёт к Орлу' },
+    escort: { crowd: 0.2, guard: 0.2, pay: 1.05, gold: 48, boss: 'Он перекрыл дорогу к порталу',
       groups: [0.68, 0.8, 0.92], // the crowd stands along the road, shares of the way, all far from the start of the Eagle
       ambush: [0.3, 0.6],              // here the road is closed and an ambush waits
       bossAt: 0.84, block: 62, wall: 12 },
-    forges: { crowd: 0.35, guard: 1.8, pay: 1.26, gold: 36, boss: 'Босс идёт отбирать горны',
+    forges: { crowd: 0.35, guard: 1.8, pay: 1.26, gold: 36, boss: 'Он идёт гасить горны',
       damage: 0.3, range: 300, hp: 420, hpPower: 130 },
-    hunt: { crowd: 0.35, guard: 0.35, pay: 1.8, gold: 50, boss: 'Проснулся босс, последний из титанов',
+    hunt: { crowd: 0.35, guard: 0.35, pay: 1.8, gold: 50, boss: 'Он последний из титанов',
       first: 3, next: 40, soon: 3 }
   };
 

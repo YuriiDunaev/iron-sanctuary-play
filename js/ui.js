@@ -17,6 +17,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.riftOpen = false;
     this.trophyOpen = false;
     this._crewRecruitQueue = [];
+    this._sayNext = []; // banners that wait
     this._crewRecruitTimer = null;
     this._crewCalloutTimer = null;
     this._lastCrewOrderId = null;
@@ -50,7 +51,6 @@ window.IronSanctuary = window.IronSanctuary || {};
       bossPanel: document.getElementById('boss-panel'),
       bossFace: document.getElementById('boss-face'),
       bossName: document.getElementById('boss-name'),
-      bossSubtitle: document.getElementById('boss-subtitle'),
       bossHpBar: document.getElementById('boss-hp-bar'),
       goldCount: document.getElementById('gold-count'),
       levelCount: document.getElementById('level-count'),
@@ -421,7 +421,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.els.topHud.classList.add('hidden');
     this.els.bottomHud.classList.add('hidden');
     this.els.gameoverScreen.classList.add('hidden');
-    this.els.bannerContainer.innerHTML = ''; // a message of the battle would lie over the menu
+    this.clearBanners(); // a message of the battle would lie over the menu
     this.hideGoalCard();
     this.els.titleScreen.classList.remove('hidden');
     this.showMenuStep(step || 'main');
@@ -992,6 +992,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!this.els.victoryModal) return;
     this.els.victoryModal.classList.remove('hidden');
     this.hideGoalCard(); // it would cover the heading
+    this.clearBanners();
     document.getElementById('vic-subtitle').textContent = (stats.isDaily ? 'Рейд дня · ' : '') +
       (stats.circle > 1 ? 'Круг ' + stats.circle + ' · ' : '') + 'Все ' + stats.floor + ' этажей пройдены';
     // One red button: the new circle, or the Abyss when no circle is open
@@ -1097,7 +1098,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.closeModals();
     this.syncWindowState();
     this.els.eventLog.innerHTML = ''; // the last messages of the fight would cover the results
-    this.els.bannerContainer.innerHTML = '';
+    this.clearBanners();
     this.hideGoalCard();
     this.els.gameoverScreen.classList.remove('hidden');
     document.getElementById('go-reason').textContent = (stats.isDaily ? 'Рейд дня · ' : '') + this.game.floorLabel(stats.floor, stats.circle) + (reason ? ' · ' + reason : '');
@@ -1126,33 +1127,59 @@ window.IronSanctuary = window.IronSanctuary || {};
     this._windowNoteTimer = setTimeout(function () { el.classList.add('hidden'); }, 3450);
   };
 
-  UIManager.prototype.showBanner = function (text, kind, html) {
+  UIManager.prototype.showBanner = function (text, kind) {
     if (this.isModalOpen()) {
       if (text) this._windowNote(text);
       return;
     }
-    while (this.els.bannerContainer.children.length >= 2) {
-      this.els.bannerContainer.removeChild(this.els.bannerContainer.firstChild);
-    }
     var div = document.createElement('div');
     div.className = 'banner-toast' + (kind ? (' ' + kind) : '');
-    div.innerHTML = (html || '') + IS.Icons.rich(IS.Touch.text(text));
+    div.innerHTML = IS.Icons.rich(IS.Touch.text(text));
+    this._say(div, /danger/.test(kind || ''));
+  };
+
+  // One message at a time (specs/calm-fight/). The next waits its turn; danger comes at once, and what it has
+  // cut short is said again after it. What has waited too long is old news.
+  UIManager.prototype._say = function (div, danger) {
+    var box = this.els.bannerContainer, now = box.children[0];
+    div._danger = danger;
+    div._since = performance.now();
+    if (now && now.textContent === div.textContent) return;
+    if (now && !(danger && !now._danger)) {
+      this._sayNext = this._sayNext.filter(function (m) { return m.textContent !== div.textContent; }).slice(-2);
+      if (danger) this._sayNext.unshift(div); // before the quiet ones
+      else this._sayNext.push(div);
+      return;
+    }
+    if (now) {
+      box.removeChild(now);
+      if (performance.now() - now._shown < 1500) this._sayNext.unshift(now);
+    }
+    this._show(div);
+  };
+
+  UIManager.prototype._show = function (div) {
+    var self = this;
+    div._shown = performance.now();
     this.els.bannerContainer.appendChild(div);
-    setTimeout(function () {
+    clearTimeout(this._sayTimer);
+    this._sayTimer = setTimeout(function () {
       if (div.parentNode) div.parentNode.removeChild(div);
+      var next;
+      while ((next = self._sayNext.shift()) && performance.now() - next._since > 6000);
+      if (next) self._show(next);
     }, 3450);
+  };
+
+  UIManager.prototype.clearBanners = function () {
+    this._sayNext = [];
+    clearTimeout(this._sayTimer);
+    this.els.bannerContainer.innerHTML = '';
   };
 
   // Something is written over the fight: the card of the goal or a banner
   UIManager.prototype.messageUp = function () {
     return this.els.bannerContainer.children.length > 0 || !this.els.goalCard.classList.contains('hidden');
-  };
-
-  // A banner with the face and the name of the boss
-  UIManager.prototype.showBossArrival = function (boss, text) {
-    if (!this.isModalOpen()) this.els.bannerContainer.innerHTML = '';
-    this.showBanner(text, 'danger boss-arrival', IS.Icons.boss(boss.typeId, 'ba-face') +
-      '<b class="ba-name">' + boss.name + '</b><i class="ba-title">' + boss.subtitle + '</i>');
   };
 
   // ==================== PICKUP REACTIONS ====================
@@ -1198,9 +1225,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   // changes: [{ text, good }], shown green or red.
   UIManager.prototype.showPickupCard = function (sprite, title, changes, color) {
     if (this.isModalOpen()) return;
-    this.showBanner('', 'pickup-card');
-    var div = this.els.bannerContainer.lastChild;
-    if (!div) return;
+    var div = document.createElement('div');
+    div.className = 'banner-toast pickup-card';
     div.style.setProperty('--card', color || '#ffd54f');
     var url = IS.Sprites.url(sprite) || sprite; // a sprite of the field or the picture of an item
     if (url) {
@@ -1219,6 +1245,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       s.textContent = c.text;
       div.appendChild(s);
     });
+    this._say(div, false);
   };
 
   UIManager.prototype.addLog = function (text) {
@@ -1227,7 +1254,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._windowNote(text);
       return;
     }
-    while (this.els.eventLog.children.length >= 4) {
+    while (this.els.eventLog.children.length >= 2) {
       this.els.eventLog.removeChild(this.els.eventLog.firstChild);
     }
     var div = document.createElement('div');
@@ -1307,10 +1334,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!el || !text) return;
     var def = IS.CREW_ROSTER.find(function (c) { return c.id === crewId; });
     var img = document.getElementById('cct-portrait');
-    var nameEl = document.getElementById('cct-name');
     var txtEl = document.getElementById('cct-text');
     if (img && IS.Icons && IS.Icons.crewSrc) img.src = IS.Icons.crewSrc(crewId);
-    if (nameEl) nameEl.textContent = def ? (def.name + ' · ' + def.role) : 'Экипаж';
     if (txtEl) txtEl.textContent = '«' + IS.Touch.text(text) + '»';
     el.style.borderColor = (def && def.accentColor) || '#ffd85e';
     el.classList.remove('hidden');
@@ -1440,7 +1465,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.forgeOpenedAt = performance.now();
     this.forgeTab = 'shop';
     this.forgePick = null;
-    this.els.bannerContainer.innerHTML = ''; // a late banner would cover the heading
+    this.clearBanners(); // a late banner would cover the heading
     IS.Lessons.used(this.game, 'forge');
     this.els.forgeModal.classList.remove('hidden');
     this.renderForge();
@@ -1660,7 +1685,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.trophyChoices = g.getTrophyOffer();
     this.trophyOpen = true;
     this.trophyOpenedAt = performance.now();
-    this.els.bannerContainer.innerHTML = ''; // a late banner would cover the heading
+    this.clearBanners(); // a late banner would cover the heading
     var cardsEl = document.getElementById('trophy-cards');
     cardsEl.innerHTML = '';
     this.trophyChoices.forEach(function (t, i) {
@@ -1721,7 +1746,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       return;
     }
     this.riftOpen = true;
-    this.els.bannerContainer.innerHTML = ''; // a late banner would cover the heading
+    this.clearBanners(); // a late banner would cover the heading
     var nextFl = g.map.floor + 1;
     var finalFloor = IS.CAMPAIGN_FLOORS || 10;
     document.getElementById('rift-next-floor').textContent = 'Этаж ' + nextFl;
@@ -1841,7 +1866,6 @@ window.IronSanctuary = window.IronSanctuary || {};
         this.els.bossFace.src = IS.Icons.path('boss_' + this._bossFace);
       }
       this.els.bossName.textContent = g.activeBoss.name;
-      this.els.bossSubtitle.textContent = g.activeBoss.subtitle + ' · фаза ' + g.activeBoss.bossPhase;
       this.els.bossHpBar.style.width = Math.max(0, (g.activeBoss.hp / g.activeBoss.maxHp) * 100) + '%';
     } else {
       this.els.bossPanel.classList.add('hidden');

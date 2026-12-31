@@ -1796,8 +1796,8 @@ body.touch .set-drive .set-hands { display: grid; gap: 28px; }
 
 /* The end of a run: the painted scene is open, everything to read and press is under it. The scene moves up
    on a low window, so that the panels do not cover the Eagle and the wreck */
-.end-screen { --scene: url('assets/icons/scene_defeat.jpg'); --x: 16%; --y: min(0px, calc((62 * var(--vh)) - 44.4vw)); background: #0c0808; }
-.end-screen.won { --scene: url('assets/icons/scene_victory.jpg'); --x: 69%; --y: max(-5vw, min(0px, calc((62 * var(--vh)) - 44.4vw))); }
+.end-screen { --scene: url('assets/icons/scene_defeat.webp'); --x: 16%; --y: min(0px, calc((62 * var(--vh)) - 44.4vw)); background: #0c0808; }
+.end-screen.won { --scene: url('assets/icons/scene_victory.webp'); --x: 69%; --y: max(-5vw, min(0px, calc((62 * var(--vh)) - 44.4vw))); }
 .end-screen::before {
   content: "";
   position: absolute;

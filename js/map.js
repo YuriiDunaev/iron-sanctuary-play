@@ -1,6 +1,7 @@
 window.IronSanctuary = window.IronSanctuary || {};
 
 (function (IS) {
+  var say = IS.say;
   var T = IS.TILES;
   var TS = IS.TILE_SIZE;
   var U = IS.UTILS;
@@ -20,7 +21,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var abyssStart = (IS.CAMPAIGN_FLOORS || 10) + 1;
     if (floorNum >= abyssStart) {
       this.theme = Object.assign({}, baseTheme, {
-        name: 'Бездна: ' + baseTheme.name,
+        name: say('Бездна: {place}', { place: baseTheme.name }),
         bossId: 'iron_lord',
         chimeraBossId: IS.chimeraBossId(floorNum),
         isAbyss: true

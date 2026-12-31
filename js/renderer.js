@@ -1,6 +1,7 @@
 window.IronSanctuary = window.IronSanctuary || {};
 
 (function (IS) {
+  var say = IS.say;
   var T = IS.TILES;
   var TS = IS.TILE_SIZE;
 
@@ -1119,7 +1120,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.font = '800 11px "Fira Sans", "Trebuchet MS", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ff85a2';
-      ctx.fillText(cc.activated ? ('Продержитесь ' + Math.ceil(cc.timer) + ' с') : 'Проклятый сундук', 0, -18);
+      ctx.fillText(cc.activated ? say('Продержитесь {n} с', { n: Math.ceil(cc.timer) }) : say('Проклятый сундук'), 0, -18);
       ctx.restore();
     }
 
@@ -2073,7 +2074,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.font = '800 10px "Fira Sans", "Trebuchet MS", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#8cff9c';
-      ctx.fillText(prp.capture > 0 ? ('Захват ' + Math.round(prp.capture * 100) + '%') : 'Захватить', 0, -46);
+      ctx.fillText(prp.capture > 0 ? say('Захват {n}%', { n: Math.round(prp.capture * 100) }) : say('Захватить'), 0, -46);
     } else if (prp.kind === 'tesla_pylon') {
       var ready = prp.cooldown <= 0;
       this._drawPaintedProp(ctx, 'prop_pylon', 12, false, ready ? '#c48aff' : null);
@@ -2081,7 +2082,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         ctx.font = '700 9px "Fira Sans", "Trebuchet MS", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#d4a6ff';
-        ctx.fillText('Тесла', 0, -30);
+        ctx.fillText(say('Тесла'), 0, -30);
       }
     }
     ctx.restore();
@@ -4512,7 +4513,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (alarm) drawArrow(ep.x, ep.y, '#ff4747', 'alarm');
     else if (game.dangerAt()) drawArrow(game.dangerAt().x, game.dangerAt().y, '#ff4747', 'alarm');
     var ev = game.activeEvent;
-    if (ev) drawArrow(ev.x, ev.y, '#d8c7ae', 'extra', ev.kind === 'convoy' ? 'Конвой' : (ev.kind === 'cursed_chest' ? 'Сундук' : 'Соперник'));
+    if (ev) drawArrow(ev.x, ev.y, '#d8c7ae', 'extra', ev.kind === 'convoy' ? say('Конвой') : (ev.kind === 'cursed_chest' ? say('Сундук') : say('Соперник')));
   };
 
   // Rooms are the light part of the map. A wall is a thin line at the edge of a room and rock behind

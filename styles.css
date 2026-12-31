@@ -2461,7 +2461,7 @@ body.touch #minimap-canvas { display: none; }
 body.touch.map-open #minimap-canvas { display: block; }
 
 /* Messages keep away from both thumbs */
-body.touch #left-messages { top: calc(50% - 76px); bottom: auto; left: calc(10px + var(--safe-l)); }
+body.touch #left-messages { top: max(calc(50% - 76px), 116px); /* under the bar of the Eagle on a low screen */ bottom: auto; left: calc(10px + var(--safe-l)); }
 body.touch #event-log { max-width: 250px; }
 body.touch .log-line:nth-last-child(n + 3) { display: none; }
 body.touch #banner-container { top: 58px; }
@@ -4025,6 +4025,8 @@ body.touch .forge-cell > i { top: 4px; right: 5px; font-size: 15px; }
 /* A phone on its side with the bars of the browser: much lower than the phone itself.
    What only explains goes away first; pictures and buttons keep their size. */
 @media (max-height: 359px) {
+  body.touch #event-log { max-width: 205px; } /* beside the hint over the panel */
+  body.touch #left-messages:has(#crew-callout-toast:not(.hidden)) .log-line:nth-last-child(n + 2) { display: none; }
   .cmd-head { height: 50px; }
   .gear-side { margin-top: 8px; margin-bottom: 8px; }
   .gear-pick { padding: 4px 12px; }
@@ -4186,3 +4188,22 @@ body.pad .row-tag { top: 50%; right: 8px; transform: translateY(-50%); } /* on t
 body.pad #context-prompt, body.pad #build-bar .bp-btn { font-size: 16px; }
 body.pad #context-prompt { width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 5px 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.pad #build-bar .bp-btn.active { border-color: #ffd85e; background: #4a2f14; color: #ffe9b8; }
+
+/* ==================== OTHER LANGUAGES (specs/languages) ==================== */
+/* Their words are up to a third longer. Only low phones have no room for them; the Russian page stays as it is */
+@media (max-height: 520px) {
+  html:not([lang="ru"]) .cc-name { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; line-height: 1; } /* the price under the name */
+  html:not([lang="ru"]) :is(.diff-text b, .diff-text span) { line-height: 1; } /* three lines in one row of the list */
+}
+@media (max-height: 310px) {
+  html:not([lang="ru"]) .route-card .rc-rows { display: block; } /* the sign and its words in one line, the whole width of the card */
+  html:not([lang="ru"]) .route-card .rc-key { margin-right: 6px; }
+  html:not([lang="ru"]) .route-card .rc-val::after { content: '\A'; white-space: pre; }
+  html:not([lang="ru"]) #gear-pick .gp-picture { display: none; } /* the chosen thing is right above */
+  html:not([lang="ru"]) .pick-card:not(.trophy-card) { padding: 8px 10px; }
+  html:not([lang="ru"]) .pick-card:not(.trophy-card) .pick-pic { height: 64px; }
+}
+@media (max-width: 560px) and (max-height: 620px) and (min-height: 521px) {
+  html:not([lang="ru"]) .trick-card { grid-template-columns: 100px minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; gap: 4px 12px; padding: 8px 12px; }
+  html:not([lang="ru"]) .trick-pic { height: 100px; }
+}

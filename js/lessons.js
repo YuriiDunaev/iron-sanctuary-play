@@ -5,6 +5,7 @@
  */
 (function (IS) {
   'use strict';
+  var say = IS.say;
 
   // floor / run: opens when the profile has reached this floor and finished this many runs.
   // text: one short line, shown once at the moment of use. el: what is highlighted until the first use.
@@ -32,76 +33,76 @@
   };
 
   IS.LESSONS = [
-    { id: 'move', floor: 1, text: 'Ехать: W, A, S, D', pad: 'Ехать: [WASD]', touch: 'Ведите левым пальцем, и танк поедет', when: always,
+    { id: 'move', floor: 1, text: say('Ехать: W, A, S, D'), pad: say('Ехать: [WASD]'), touch: say('Ведите левым пальцем, и танк поедет'), when: always,
       done: function (g) { return IS.UTILS.dist(g.player.x, g.player.y, g.floorSpawnPos.x, g.floorSpawnPos.y) > 80; } },
-    { id: 'aim', floor: 1, text: 'Цельтесь мышью. Пушка стреляет сама', pad: 'Пушка сама целится в ближнего врага', touch: 'Пушка сама целится в ближнего врага', when: function (g) { return near(g, 520, always); },
+    { id: 'aim', floor: 1, text: say('Цельтесь мышью. Пушка стреляет сама'), pad: say('Пушка сама целится в ближнего врага'), touch: say('Пушка сама целится в ближнего врага'), when: function (g) { return near(g, 520, always); },
       done: function (g) { return g.kills > 0; } },
-    { id: 'kit', floor: 1, text: 'Починить танк: F', el: 'flask-btn',
+    { id: 'kit', floor: 1, text: say('Починить танк: F'), el: 'flask-btn',
       when: function (g) { return g.player.hp < g.player.stats.maxHp * 0.55 && g.player.flaskCharges > 0; } },
-    { id: 'eagle', floor: 1, text: 'Враг идёт к Орлу. Без Орла рейд окончен',
+    { id: 'eagle', floor: 1, text: say('Враг идёт к Орлу. Без Орла рейд окончен'),
       when: function (g) { return !!g.raidWarning || g.enemies.some(function (e) { return e.raider; }); } },
-    { id: 'gear', floor: 1, text: 'Ваши вещи: Tab', el: 'btn-command', when: function (g) { return g.player.inventory.length > 0; } },
+    { id: 'gear', floor: 1, text: say('Ваши вещи: Tab'), el: 'btn-command', when: function (g) { return g.player.inventory.length > 0; } },
 
-    { id: 'forge', floor: 2, text: 'За порталом ждёт кузница: там тратят золото', when: function (g) { return g.map.portalOpen && g.player.gold >= 40; } },
+    { id: 'forge', floor: 2, text: say('За порталом ждёт кузница: там тратят золото'), when: function (g) { return g.map.portalOpen && g.player.gold >= 40; } },
     { id: 'tank', floor: 2 },
-    { id: 'raid', floor: 2, text: 'Отряд обходит вас. Вернитесь к Орлу',
+    { id: 'raid', floor: 2, text: say('Отряд обходит вас. Вернитесь к Орлу'),
       when: function (g) { return !!g.raidWarning && g.raidWarning.side !== 'front'; } },
-    { id: 'kamikaze', floor: 2, enemy: true, text: 'Брандер взрывается. Стреляйте издали', when: type('kamikaze') },
+    { id: 'kamikaze', floor: 2, enemy: true, text: say('Брандер взрывается. Стреляйте издали'), when: type('kamikaze') },
     { id: 'forges', floor: 2, mode: true },
 
-    { id: 'dash', floor: 3, text: 'Таран: Пробел. В рывке танк неуязвим', touch: 'Таран: большая кнопка. В рывке танк неуязвим', el: 'slot-dash', when: function (g) { return near(g, 280, always); } },
-    { id: 'shieldbearer', floor: 3, enemy: true, text: 'Щитовик закрыт спереди. Заезжайте сбоку', when: type('shieldbearer') },
+    { id: 'dash', floor: 3, text: say('Таран: Пробел. В рывке танк неуязвим'), touch: say('Таран: большая кнопка. В рывке танк неуязвим'), el: 'slot-dash', when: function (g) { return near(g, 280, always); } },
+    { id: 'shieldbearer', floor: 3, enemy: true, text: say('Щитовик закрыт спереди. Заезжайте сбоку'), when: type('shieldbearer') },
 
-    { id: 'charge', floor: 3, text: 'Гончая разгоняется для тарана. Уйдите с её пути',
+    { id: 'charge', floor: 3, text: say('Гончая разгоняется для тарана. Уйдите с её пути'),
       when: function (g) { return near(g, 430, function (e) { return e.typeId === 'scout' && e.strikeOn === 'warn'; }); } },
 
-    { id: 'skill1', floor: 4, text: 'Умение: правая кнопка мыши', pad: 'Умение: [ПКМ]', touch: 'Это умение. Нажмите', el: 'active-slot-0', when: crowd },
+    { id: 'skill1', floor: 4, text: say('Умение: правая кнопка мыши'), pad: say('Умение: [ПКМ]'), touch: say('Это умение. Нажмите'), el: 'active-slot-0', when: crowd },
     { id: 'skills', floor: 4 },
-    { id: 'barrel', floor: 4, text: 'Стреляйте по бочкам рядом с врагами', when: prop('barrel') },
-    { id: 'sniper', floor: 4, enemy: true, text: 'Егерь наводит луч и стреляет. Уйдите с луча', when: type('sniper') },
+    { id: 'barrel', floor: 4, text: say('Стреляйте по бочкам рядом с врагами'), when: prop('barrel') },
+    { id: 'sniper', floor: 4, enemy: true, text: say('Егерь наводит луч и стреляет. Уйдите с луча'), when: type('sniper') },
     { id: 'siege', floor: 4, mode: true },
 
-    { id: 'crew', floor: 5, text: 'Приказ экипажу: V', el: 'btn-crew-order', when: function (g) { return g.runCrew.length > 0 && near(g, 420, always); } },
-    { id: 'elite', floor: 5, text: 'Элита сильнее, но с неё падает больше',
+    { id: 'crew', floor: 5, text: say('Приказ экипажу: V'), el: 'btn-crew-order', when: function (g) { return g.runCrew.length > 0 && near(g, 420, always); } },
+    { id: 'elite', floor: 5, text: say('Элита сильнее, но с неё падает больше'),
       when: function (g) { return near(g, 430, function (e) { return e.tier === 'champion' || e.tier === 'unique'; }); } },
-    { id: 'flamer', floor: 5, enemy: true, text: 'Огнемётчик поджигает пол. Съезжайте с полосы', when: type('flamer') },
+    { id: 'flamer', floor: 5, enemy: true, text: say('Огнемётчик поджигает пол. Съезжайте с полосы'), when: type('flamer') },
     { id: 'hunt', floor: 5, mode: true },
 
     { id: 'route', floor: 6 },
-    { id: 'skill2', floor: 6, text: 'Второе умение: Q', el: 'active-slot-1', when: crowd },
+    { id: 'skill2', floor: 6, text: say('Второе умение: Q'), el: 'active-slot-1', when: crowd },
     { id: 'driver', floor: 6 },
-    { id: 'heavy', floor: 6, enemy: true, text: 'Джаггернаут бьёт по земле вблизи. Держитесь дальше', when: type('heavy') },
-    { id: 'mortar', floor: 6, enemy: true, text: 'Мортира бьёт в круг на полу. Уезжайте из него', when: type('mortar') },
+    { id: 'heavy', floor: 6, enemy: true, text: say('Джаггернаут бьёт по земле вблизи. Держитесь дальше'), when: type('heavy') },
+    { id: 'mortar', floor: 6, enemy: true, text: say('Мортира бьёт в круг на полу. Уезжайте из него'), when: type('mortar') },
     { id: 'escort', floor: 6, mode: true },
 
-    { id: 'tree', floor: 7, text: 'Выберите ветку танка: P', el: 'btn-command', when: function (g) { return g.player.canSpendTreePoint(); } },
+    { id: 'tree', floor: 7, text: say('Выберите ветку танка: P'), el: 'btn-command', when: function (g) { return g.player.canSpendTreePoint(); } },
     { id: 'trophies', floor: 7 },
     { id: 'gunner', floor: 7 },
-    { id: 'cryo', floor: 7, enemy: true, text: 'Крио-Страж замедляет. Уходите тараном', when: type('cryo') },
-    { id: 'tesla', floor: 7, enemy: true, text: 'Тесла-Танк стреляет веером. Уезжайте вбок', when: type('tesla') },
+    { id: 'cryo', floor: 7, enemy: true, text: say('Крио-Страж замедляет. Уходите тараном'), when: type('cryo') },
+    { id: 'tesla', floor: 7, enemy: true, text: say('Тесла-Танк стреляет веером. Уезжайте вбок'), when: type('tesla') },
 
-    { id: 'build', floor: 8, text: 'Стены, мины и турели: B', el: 'btn-build', when: function (g) { return g.player.gold >= 40; } },
-    { id: 'turret', floor: 8, text: 'Постойте у турели, и она станет вашей', when: prop('neutral_turret') },
-    { id: 'pylon', floor: 8, text: 'Выстрелите в пилон: он ударит врагов молнией', when: prop('tesla_pylon') },
-    { id: 'skill3', floor: 8, text: 'Третье умение: E', el: 'active-slot-2', when: crowd },
+    { id: 'build', floor: 8, text: say('Стены, мины и турели: B'), el: 'btn-build', when: function (g) { return g.player.gold >= 40; } },
+    { id: 'turret', floor: 8, text: say('Постойте у турели, и она станет вашей'), when: prop('neutral_turret') },
+    { id: 'pylon', floor: 8, text: say('Выстрелите в пилон: он ударит врагов молнией'), when: prop('tesla_pylon') },
+    { id: 'skill3', floor: 8, text: say('Третье умение: E'), el: 'active-slot-2', when: crowd },
     { id: 'loader', floor: 8 },
-    { id: 'sapper', floor: 8, enemy: true, text: 'Сапёр ломает сталь. Не пускайте его к Орлу', when: type('sapper') },
-    { id: 'medic', floor: 8, enemy: true, text: 'Техно-Жрец лечит врагов. Начните с него', when: type('medic') },
+    { id: 'sapper', floor: 8, enemy: true, text: say('Сапёр ломает сталь. Не пускайте его к Орлу'), when: type('sapper') },
+    { id: 'medic', floor: 8, enemy: true, text: say('Техно-Жрец лечит врагов. Начните с него'), when: type('medic') },
 
-    { id: 'early', floor: 9, text: 'Босса можно вызвать раньше ради награды', el: 'btn-siege', when: always },
-    { id: 'cube', floor: 9, text: 'Куб переплавляет вещи: C', el: 'btn-command', when: function (g) { return g.player.inventory.length >= 3; } },
-    { id: 'skill4', floor: 9, text: 'Четвёртое умение: R', el: 'active-slot-3', when: crowd },
+    { id: 'early', floor: 9, text: say('Босса можно вызвать раньше ради награды'), el: 'btn-siege', when: always },
+    { id: 'cube', floor: 9, text: say('Куб переплавляет вещи: C'), el: 'btn-command', when: function (g) { return g.player.inventory.length >= 3; } },
+    { id: 'skill4', floor: 9, text: say('Четвёртое умение: R'), el: 'active-slot-3', when: crowd },
 
     // What the tank does in its own way: said when it has worked for the first time
-    { id: 'way_paladin', floor: 3, text: 'Щит после тарана прикроет и Орла, если он рядом', when: way('paladin') },
-    { id: 'way_pyro', floor: 1, text: 'Огонь перекидывается на соседей. Сгоняйте врагов в кучу', when: way('pyro') },
-    { id: 'way_techno', floor: 1, text: 'Остановитесь: турель окопается и будет стрелять чаще', when: way('techno') },
-    { id: 'way_cryo_sniper', floor: 1, text: 'Постойте на месте: пушка копит сильный выстрел', when: way('cryo_sniper') },
+    { id: 'way_paladin', floor: 3, text: say('Щит после тарана прикроет и Орла, если он рядом'), when: way('paladin') },
+    { id: 'way_pyro', floor: 1, text: say('Огонь перекидывается на соседей. Сгоняйте врагов в кучу'), when: way('pyro') },
+    { id: 'way_techno', floor: 1, text: say('Остановитесь: турель окопается и будет стрелять чаще'), when: way('techno') },
+    { id: 'way_cryo_sniper', floor: 1, text: say('Постойте на месте: пушка копит сильный выстрел'), when: way('cryo_sniper') },
 
     { id: 'rules', floor: 1, run: 2 },
     { id: 'events', floor: 5, run: 2 },
-    { id: 'cataclysm', floor: 2, run: 2, text: 'Пол светится: сейчас ударит. Уезжайте', when: function (g) { return g.hotWarnings.length > 0; } },
-    { id: 'base', floor: 2, run: 3, text: 'Сильную вещь можно оставить в сейфе: Tab', el: 'btn-command', when: strongFind }
+    { id: 'cataclysm', floor: 2, run: 2, text: say('Пол светится: сейчас ударит. Уезжайте'), when: function (g) { return g.hotWarnings.length > 0; } },
+    { id: 'base', floor: 2, run: 3, text: say('Сильную вещь можно оставить в сейфе: Tab'), el: 'btn-command', when: strongFind }
   ];
   var BY_ID = {};
   IS.LESSONS.forEach(function (l) { BY_ID[l.id] = l; });
@@ -261,41 +262,41 @@
   // ---- Bestiary (specs/bestiary/): who has been met and what to do about them ----
   // An enemy with a hint has the text of the hint.
   var NOTES = {
-    soldier: 'Легионер едет прямо на вас. Бейтесь лоб в лоб',
-    scout: 'Гончая заходит сбоку и таранит с разгона. Уйдите с её пути',
+    soldier: say('Легионер едет прямо на вас. Бейтесь лоб в лоб'),
+    scout: say('Гончая заходит сбоку и таранит с разгона. Уйдите с её пути'),
 
-    crusher: 'Стреляет во все стороны сразу. Вставайте между снарядами',
-    moloch: 'Обстреливает место, где вы стоите. Всё время двигайтесь',
-    leviathan: 'Его снаряды замедляют, и он зовёт помощников. Сначала уберите их',
-    behemoth: 'Оставляет мины и посылает к вам врагов. Держитесь от него дальше',
-    iron_lord: 'Бьёт во все стороны и посылает охрану к Орлу. Не забывайте об Орле',
-    drowned_admiral: 'Накрывает веером, его снаряды замедляют. Уходите вбок',
-    dune_scorpion: 'Стреляет быстро и точно. Не стойте на месте',
-    archon_tesla: 'Заряжается от пилона. Сбейте пилон, и босс замрёт',
-    crimson_cardinal: 'Чинится, когда попадает в вас. Уклоняйтесь от веера',
-    gear_juggernaut: 'Его снаряды отскакивают от стен. Броня слабеет, когда он попадает под пар или взрыв',
+    crusher: say('Стреляет во все стороны сразу. Вставайте между снарядами'),
+    moloch: say('Обстреливает место, где вы стоите. Всё время двигайтесь'),
+    leviathan: say('Его снаряды замедляют, и он зовёт помощников. Сначала уберите их'),
+    behemoth: say('Оставляет мины и посылает к вам врагов. Держитесь от него дальше'),
+    iron_lord: say('Бьёт во все стороны и посылает охрану к Орлу. Не забывайте об Орле'),
+    drowned_admiral: say('Накрывает веером, его снаряды замедляют. Уходите вбок'),
+    dune_scorpion: say('Стреляет быстро и точно. Не стойте на месте'),
+    archon_tesla: say('Заряжается от пилона. Сбейте пилон, и босс замрёт'),
+    crimson_cardinal: say('Чинится, когда попадает в вас. Уклоняйтесь от веера'),
+    gear_juggernaut: say('Его снаряды отскакивают от стен. Броня слабеет, когда он попадает под пар или взрыв'),
 
-    elite_absorb: 'Втягивает ваши снаряды и бросает их назад. Сбейте его тараном',
-    elite_ring: 'Бьёт кольцом по полу. Вплотную к нему безопасно',
-    elite_harpoon: 'Цепляет танк цепью. Таран её рвёт',
-    elite_summoner: 'Зовёт на помощь Гончих. Начните с него',
-    elite_miner: 'Оставляет за собой мины. Не гонитесь по его следу',
-    elite_vampiric: 'Чинится, когда попадает в вас. Уклоняйтесь',
-    elite_shielded: 'Его щит восстанавливается. Не давайте передышки',
-    elite_sniper: 'Бьёт дальше и больнее обычного. Не стойте на месте',
-    elite_multishot: 'Стреляет тремя снарядами сразу. Уезжайте вбок',
-    elite_fiery: 'Его снаряды взрываются. Не стойте у стен',
-    elite_berserker: 'Чем сильнее побит, тем злее. Добивайте сразу',
-    elite_fast: 'Ездит и стреляет быстрее обычного. Не дайте себя окружить'
+    elite_absorb: say('Втягивает ваши снаряды и бросает их назад. Сбейте его тараном'),
+    elite_ring: say('Бьёт кольцом по полу. Вплотную к нему безопасно'),
+    elite_harpoon: say('Цепляет танк цепью. Таран её рвёт'),
+    elite_summoner: say('Зовёт на помощь Гончих. Начните с него'),
+    elite_miner: say('Оставляет за собой мины. Не гонитесь по его следу'),
+    elite_vampiric: say('Чинится, когда попадает в вас. Уклоняйтесь'),
+    elite_shielded: say('Его щит восстанавливается. Не давайте передышки'),
+    elite_sniper: say('Бьёт дальше и больнее обычного. Не стойте на месте'),
+    elite_multishot: say('Стреляет тремя снарядами сразу. Уезжайте вбок'),
+    elite_fiery: say('Его снаряды взрываются. Не стойте у стен'),
+    elite_berserker: say('Чем сильнее побит, тем злее. Добивайте сразу'),
+    elite_fast: say('Ездит и стреляет быстрее обычного. Не дайте себя окружить')
   };
   var MET_RANGE = 430;
 
   IS.Bestiary = {
     groups: function () {
       return [
-        { id: 'foes', name: 'Враги', ids: Object.keys(IS.ENEMY_TYPES) },
-        { id: 'bosses', name: 'Боссы', ids: Object.keys(IS.BOSSES), boss: true },
-        { id: 'elites', name: 'Элита', ids: IS.ELITE_MAIN.map(function (id) { return 'elite_' + id; }), elite: true }
+        { id: 'foes', name: say('Враги'), ids: Object.keys(IS.ENEMY_TYPES) },
+        { id: 'bosses', name: say('Боссы'), ids: Object.keys(IS.BOSSES), boss: true },
+        { id: 'elites', name: say('Элита'), ids: IS.ELITE_MAIN.map(function (id) { return 'elite_' + id; }), elite: true }
       ];
     },
 

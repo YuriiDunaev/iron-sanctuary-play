@@ -1,6 +1,7 @@
 window.IronSanctuary = window.IronSanctuary || {};
 
 (function (IS) {
+  var say = IS.say;
   IS.TILE_SIZE = 38;
   IS.MAP_COLS = 44;
   IS.MAP_ROWS = 34;
@@ -20,7 +21,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.RARITIES = {
     common: {
       id: 'common',
-      label: 'Обычный',
+      label: say('Обычный'),
       color: '#d6d6d6',
       beamColor: 'rgba(220, 220, 220, 0.35)',
       affixCount: [0, 1],
@@ -29,7 +30,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     magic: {
       id: 'magic',
-      label: 'Магический',
+      label: say('Магический'),
       color: '#5aa9ff',
       beamColor: 'rgba(85, 165, 255, 0.55)',
       affixCount: [1, 2],
@@ -38,7 +39,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     rare: {
       id: 'rare',
-      label: 'Редкий',
+      label: say('Редкий'),
       color: '#ffd54f',
       beamColor: 'rgba(255, 213, 79, 0.7)',
       affixCount: [3, 4],
@@ -48,7 +49,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     unique: {
       id: 'unique',
-      label: 'Уникальный',
+      label: say('Уникальный'),
       color: '#ff8c24',
       beamColor: 'rgba(255, 140, 36, 0.95)',
       affixCount: [3, 4],
@@ -57,7 +58,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     mythic: {
       id: 'mythic',
-      label: 'Мифический',
+      label: say('Мифический'),
       color: '#ff52e5',
       beamColor: 'rgba(255, 82, 229, 0.98)',
       affixCount: [4, 5],
@@ -67,19 +68,19 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   IS.SLOTS = {
-    cannon: { id: 'cannon', label: 'Пушка', icon: '🔫' },
-    hull:   { id: 'hull',   label: 'Броня', icon: '🛡️' },
-    tracks: { id: 'tracks', label: 'Траки', icon: '⚙️' },
-    relic:  { id: 'relic',  label: 'Реликвия', icon: '💎' }
+    cannon: { id: 'cannon', label: say('Пушка'), icon: '🔫' },
+    hull:   { id: 'hull',   label: say('Броня'), icon: '🛡️' },
+    tracks: { id: 'tracks', label: say('Траки'), icon: '⚙️' },
+    relic:  { id: 'relic',  label: say('Реликвия'), icon: '💎' }
   };
 
   IS.FLOOR_THEMES = [
     {
       id: 'catacombs',
-      name: 'Катакомбы Стали',
+      name: say('Катакомбы Стали'),
       roman: 'I',
       layout: 'catacombs',
-      shortDesc: 'Классические каменные залы и стальные бастионы.',
+      shortDesc: say('Классические каменные залы и стальные бастионы.'),
       floorA: '#1d191b',
       floorB: '#252023',
       brickA: '#8c3a2b',
@@ -95,10 +96,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'lava_bridges',
-      name: 'Кузня Багрового Пламени',
+      name: say('Кузня Багрового Пламени'),
       roman: 'II',
       layout: 'lava_bridges',
-      shortDesc: 'Река лавы, 3 узких моста и периодические приливы магмы.',
+      shortDesc: say('Река лавы, 3 узких моста и периодические приливы магмы.'),
       floorA: '#261412',
       floorB: '#301916',
       brickA: '#b84b1f',
@@ -114,10 +115,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'frost_ring',
-      name: 'Ледяной Склеп Забвения',
+      name: say('Ледяной Склеп Забвения'),
       roman: 'III',
       layout: 'frost_ring',
-      shortDesc: 'Скользкое ледяное кольцо и бури, замораживающие пол.',
+      shortDesc: say('Скользкое ледяное кольцо и бури, замораживающие пол.'),
       floorA: '#132133',
       floorB: '#1a2d45',
       brickA: '#3c85b8',
@@ -133,10 +134,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'toxic_ruins',
-      name: 'Чумные Топи Бездны',
+      name: say('Чумные Топи Бездны'),
       roman: 'IV',
       layout: 'toxic_ruins',
-      shortDesc: 'Кислотные озёра, заросшие руины и живые засады.',
+      shortDesc: say('Кислотные озёра, заросшие руины и живые засады.'),
       floorA: '#132118',
       floorB: '#1b2e22',
       brickA: '#4b7a3f',
@@ -152,10 +153,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'obsidian_citadel',
-      name: 'Трон Пепла и Железа',
+      name: say('Трон Пепла и Железа'),
       roman: 'V',
       layout: 'obsidian_arena',
-      shortDesc: 'Обсидиановый колизей, стальные монолиты и огненные рвы.',
+      shortDesc: say('Обсидиановый колизей, стальные монолиты и огненные рвы.'),
       floorA: '#1c1026',
       floorB: '#261636',
       brickA: '#8c2356',
@@ -171,10 +172,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'sunken_crypt',
-      name: 'Затонувшая Усыпальница',
+      name: say('Затонувшая Усыпальница'),
       roman: 'VI',
       layout: 'sunken_crypt',
-      shortDesc: 'Глубокие водные каналы, дамбы и прорывающиеся гейзеры.',
+      shortDesc: say('Глубокие водные каналы, дамбы и прорывающиеся гейзеры.'),
       floorA: '#102024',
       floorB: '#162b30',
       brickA: '#33736b',
@@ -190,10 +191,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'ash_desert',
-      name: 'Пепельная Цитадель Дюн',
+      name: say('Пепельная Цитадель Дюн'),
       roman: 'VII',
       layout: 'ash_desert',
-      shortDesc: 'Открытый амфитеатр дюн, смоляные ямы и пепельные бури.',
+      shortDesc: say('Открытый амфитеатр дюн, смоляные ямы и пепельные бури.'),
       floorA: '#261d14',
       floorB: '#33271a',
       brickA: '#b8823c',
@@ -209,10 +210,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'storm_spire',
-      name: 'Шпиль Грозовой Инквизиции',
+      name: say('Шпиль Грозовой Инквизиции'),
       roman: 'VIII',
       layout: 'storm_spire',
-      shortDesc: 'Грозовые генераторы, тесла-пилоны и удары молний с неба.',
+      shortDesc: say('Грозовые генераторы, тесла-пилоны и удары молний с неба.'),
       floorA: '#141529',
       floorB: '#1c1e38',
       brickA: '#544a94',
@@ -228,10 +229,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'blood_cathedral',
-      name: 'Багровый Собор Костей',
+      name: say('Багровый Собор Костей'),
       roman: 'IX',
       layout: 'blood_cathedral',
-      shortDesc: 'Колоннады собора, каналы крови и алые ритуальные вспышки.',
+      shortDesc: say('Колоннады собора, каналы крови и алые ритуальные вспышки.'),
       floorA: '#211116',
       floorB: '#2b161d',
       brickA: '#992638',
@@ -247,10 +248,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'clockwork_vault',
-      name: 'Механический Свод Шестерён',
+      name: say('Механический Свод Шестерён'),
       roman: 'X',
       layout: 'clockwork_vault',
-      shortDesc: 'Залы-шестерни, масляные конвейеры и паровые выбросы.',
+      shortDesc: say('Залы-шестерни, масляные конвейеры и паровые выбросы.'),
       floorA: '#1c1916',
       floorB: '#26221d',
       brickA: '#9e6233',
@@ -272,11 +273,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     {
       id: 'tank_factory',
       floor: 7,
-      name: 'Танковый завод',
+      name: say('Танковый завод'),
       roman: 'XI',
       layout: 'factory',
       views: ['factory', 'factory_melt', 'factory_crane'],
-      shortDesc: 'Светлые цеха, станки и сборочные ленты.',
+      shortDesc: say('Светлые цеха, станки и сборочные ленты.'),
       floorA: '#7d868e',
       floorB: '#959da4',
       brickA: '#6f7a84',
@@ -294,11 +295,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     {
       id: 'dawn_city',
       floor: 8,
-      name: 'Город на рассвете',
+      name: say('Город на рассвете'),
       roman: 'XII',
       layout: 'city',
       views: ['city', 'city_tram', 'city_bridge'],
-      shortDesc: 'Заснеженные улицы, разбитые дома и прожекторы.',
+      shortDesc: say('Заснеженные улицы, разбитые дома и прожекторы.'),
       floorA: '#868b98',
       floorB: '#9ea3af',
       brickA: '#8a7a76',
@@ -326,16 +327,16 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // Staged Progression Unlocks — systems open floor-by-floor and stay unlocked permanently in meta!
   IS.SYSTEM_UNLOCKS = {
-    gear:   { id: 'gear',   name: 'Снаряжение',       hotkey: 'I', starter: true, reqText: 'Доступно сразу' },
-    tank:   { id: 'tank',   name: 'Ангар танка',      hotkey: 'U', starter: true, reqText: 'Доступно сразу' },
-    skills: { id: 'skills', name: 'Арсенал Умений',   hotkey: 'K', reqFloor: 2, reqText: 'Этаж 2' },
-    crew:   { id: 'crew',   name: 'Экипаж танка',     hotkey: 'Tab', reqFloor: 2, reqText: 'Этаж 2' },
-    tree:   { id: 'tree',   name: 'Ветки танка',  hotkey: 'P', reqFloor: 3, reqText: 'Этаж 3' },
-    cube:   { id: 'cube',   name: 'Куб, Сейф и База', hotkey: 'C', reqFloor: 4, reqBosses: 3, reqText: 'Этаж 4 или 3 босса' }
+    gear:   { id: 'gear',   name: say('Снаряжение'),       hotkey: 'I', starter: true, reqText: say('Доступно сразу') },
+    tank:   { id: 'tank',   name: say('Ангар танка'),      hotkey: 'U', starter: true, reqText: say('Доступно сразу') },
+    skills: { id: 'skills', name: say('Арсенал Умений'),   hotkey: 'K', reqFloor: 2, reqText: say('Этаж 2') },
+    crew:   { id: 'crew',   name: say('Экипаж танка'),     hotkey: 'Tab', reqFloor: 2, reqText: say('Этаж 2') },
+    tree:   { id: 'tree',   name: say('Ветки танка'),  hotkey: 'P', reqFloor: 3, reqText: say('Этаж 3') },
+    cube:   { id: 'cube',   name: say('Куб, Сейф и База'), hotkey: 'C', reqFloor: 4, reqBosses: 3, reqText: say('Этаж 4 или 3 босса') }
   };
 
   IS.ACTIVE_SLOTS = [
-    { idx: 0, keyLabel: 'ПКМ', altKey: '1', unlockLevel: 1 },
+    { idx: 0, keyLabel: say('ПКМ'), altKey: '1', unlockLevel: 1 },
     { idx: 1, keyLabel: 'Q',   altKey: '2', unlockLevel: 2 },
     { idx: 2, keyLabel: 'E',   altKey: '3', unlockLevel: 4 },
     { idx: 3, keyLabel: 'R',   altKey: '4', unlockLevel: 6 }
@@ -346,7 +347,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.SKILLS = {
     dash: {
       id: 'dash',
-      name: 'Стальной таран',
+      name: say('Стальной таран'),
       key: 'SPC',
       cost: 18,
       cooldown: 4.2,
@@ -354,27 +355,27 @@ window.IronSanctuary = window.IronSanctuary || {};
       maxRank: 5,
       upgradeBaseCost: 55,
       color: '#ffd85e',
-      desc: 'Рывок: танк неуязвим, ломает кирпич и оглушает врагов',
-      rankDesc: 'Улучшение: таран сильнее и готов раньше'
+      desc: say('Рывок: танк неуязвим, ломает кирпич и оглушает врагов'),
+      rankDesc: say('Улучшение: таран сильнее и готов раньше')
     },
     fan: {
       id: 'fan',
-      name: 'Веерный залп',
-      short: 'веерный залп',
-      key: 'ПКМ',
+      name: say('Веерный залп'),
+      short: say('веерный залп'),
+      key: say('ПКМ'),
       cost: 22,
       cooldown: 3.4,
       unlockLevel: 1,
       maxRank: 5,
       upgradeBaseCost: 60,
       color: '#ff9c38',
-      desc: 'Веер снарядов поджигает врагов и ломает кирпич',
-      rankDesc: 'Улучшение: снарядов больше, и они сильнее'
+      desc: say('Веер снарядов поджигает врагов и ломает кирпич'),
+      rankDesc: say('Улучшение: снарядов больше, и они сильнее')
     },
     shield: {
       id: 'shield',
-      name: 'Энергощит Эгиды',
-      short: 'щит',
+      name: say('Энергощит Эгиды'),
+      short: say('щит'),
       key: 'Q',
       cost: 28,
       cooldown: 9.5,
@@ -383,13 +384,13 @@ window.IronSanctuary = window.IronSanctuary || {};
       maxRank: 5,
       upgradeBaseCost: 60,
       color: '#6ec2ff',
-      desc: 'Купол поглощает урон и отражает снаряды',
-      rankDesc: 'Улучшение: купол крепче и держится дольше'
+      desc: say('Купол поглощает урон и отражает снаряды'),
+      rankDesc: say('Улучшение: купол крепче и держится дольше')
     },
     mortar: {
       id: 'mortar',
-      name: 'Мортира Ада',
-      short: 'мортира',
+      name: say('Мортира Ада'),
+      short: say('мортира'),
       key: 'E',
       cost: 42,
       cooldown: 10.5,
@@ -397,13 +398,13 @@ window.IronSanctuary = window.IronSanctuary || {};
       maxRank: 5,
       upgradeBaseCost: 70,
       color: '#ff6e26',
-      desc: 'Удар по точке прицела. Оглушает и ломает сталь',
-      rankDesc: 'Улучшение: взрывы сильнее и шире'
+      desc: say('Удар по точке прицела. Оглушает и ломает сталь'),
+      rankDesc: say('Улучшение: взрывы сильнее и шире')
     },
     nova: {
       id: 'nova',
-      name: 'Ледяная Нова',
-      short: 'нова',
+      name: say('Ледяная Нова'),
+      short: say('нова'),
       key: 'R',
       cost: 28,
       cooldown: 8.5,
@@ -411,13 +412,13 @@ window.IronSanctuary = window.IronSanctuary || {};
       maxRank: 5,
       upgradeBaseCost: 70,
       color: '#80f4ff',
-      desc: 'Замораживает врагов вокруг. По замороженным взрывы сильнее',
-      rankDesc: 'Улучшение: бьёт дальше, замораживает дольше'
+      desc: say('Замораживает врагов вокруг. По замороженным взрывы сильнее'),
+      rankDesc: say('Улучшение: бьёт дальше, замораживает дольше')
     },
     turret: {
       id: 'turret',
-      name: 'Авто-турель',
-      short: 'турель',
+      name: say('Авто-турель'),
+      short: say('турель'),
       key: 'E',
       cost: 36,
       cooldown: 12.5,
@@ -425,13 +426,13 @@ window.IronSanctuary = window.IronSanctuary || {};
       maxRank: 5,
       upgradeBaseCost: 80,
       color: '#ffd85e',
-      desc: 'Ставит турель, она сама стреляет по врагам',
-      rankDesc: 'Улучшение: турель сильнее и стоит дольше'
+      desc: say('Ставит турель, она сама стреляет по врагам'),
+      rankDesc: say('Улучшение: турель сильнее и стоит дольше')
     },
     overcharge: {
       id: 'overcharge',
-      name: 'Перегрузка Бездны',
-      short: 'перегрузка',
+      name: say('Перегрузка Бездны'),
+      short: say('перегрузка'),
       key: 'R',
       cost: 40,
       cooldown: 15.0,
@@ -440,8 +441,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       maxRank: 5,
       upgradeBaseCost: 85,
       color: '#b882ff',
-      desc: 'Молния бьёт врагов рядом, танк ненадолго быстрее',
-      rankDesc: 'Улучшение: молния сильнее, ускорение дольше'
+      desc: say('Молния бьёт врагов рядом, танк ненадолго быстрее'),
+      rankDesc: say('Улучшение: молния сильнее, ускорение дольше')
     }
   };
 
@@ -542,7 +543,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     scout: {
       id: 'scout',
       role: 'assault',
-      name: 'Гончая Бездны',
+      name: say('Гончая Бездны'),
       color: '#a34a2f',
       trim: '#e08955',
       radius: 13,
@@ -559,7 +560,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     soldier: {
       id: 'soldier',
       role: 'assault',
-      name: 'Железный Легионер',
+      name: say('Железный Легионер'),
       color: '#6b4752',
       trim: '#c98899',
       radius: 15,
@@ -576,7 +577,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     sniper: {
       id: 'sniper',
       role: 'ranged',
-      name: 'Егерь Рока',
+      name: say('Егерь Рока'),
       color: '#3f5a75',
       trim: '#7ec4ff',
       radius: 14,
@@ -593,7 +594,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     heavy: {
       id: 'heavy',
       role: 'assault',
-      name: 'Джаггернаут',
+      name: say('Джаггернаут'),
       color: '#52433a',
       trim: '#d49a4a',
       radius: 18,
@@ -611,7 +612,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     mortar: {
       id: 'mortar',
       role: 'ranged',
-      name: 'Осадная Мортира',
+      name: say('Осадная Мортира'),
       color: '#5c2d3b',
       trim: '#ff6659',
       radius: 17,
@@ -629,7 +630,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     kamikaze: {
       id: 'kamikaze',
       role: 'blast',
-      name: 'Адский Брандер',
+      name: say('Адский Брандер'),
       color: '#7a2018',
       trim: '#ff4d2e',
       radius: 13,
@@ -647,7 +648,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     flamer: {
       id: 'flamer',
       role: 'element',
-      name: 'Инфернальный Огнемётчик',
+      name: say('Инфернальный Огнемётчик'),
       color: '#753318',
       trim: '#ff8c2e',
       radius: 16,
@@ -665,7 +666,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     cryo: {
       id: 'cryo',
       role: 'element',
-      name: 'Крио-Страж',
+      name: say('Крио-Страж'),
       color: '#235275',
       trim: '#7ef5ff',
       radius: 15,
@@ -683,7 +684,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     medic: {
       id: 'medic',
       role: 'support',
-      name: 'Техно-Жрец',
+      name: say('Техно-Жрец'),
       color: '#23543b',
       trim: '#6eff96',
       radius: 15,
@@ -701,7 +702,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     tesla: {
       id: 'tesla',
       role: 'element',
-      name: 'Тесла-Танк',
+      name: say('Тесла-Танк'),
       color: '#3c2966',
       trim: '#b882ff',
       radius: 16,
@@ -719,7 +720,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     shieldbearer: {
       id: 'shieldbearer',
       role: 'support',
-      name: 'Фаланга-Щитовик',
+      name: say('Фаланга-Щитовик'),
       color: '#3a4654',
       trim: '#73c2ff',
       radius: 18,
@@ -737,7 +738,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     sapper: {
       id: 'sapper',
       role: 'blast',
-      name: 'Сапёр Цитадели',
+      name: say('Сапёр Цитадели'),
       color: '#4f381c',
       trim: '#ffcf38',
       radius: 16,
@@ -756,17 +757,17 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // 10 Ascension Difficulty Levels (unlocked after defeating Floor 5 Victory Boss!)
   IS.ASCENSION_LEVELS = [
-    { level: 0,  name: 'Обычный рейд',       gloryMult: 1.00, desc: 'Без усложнений.' },
-    { level: 1,  name: 'I · Закалённый Легион', gloryMult: 1.15, desc: 'Враги и боссы крепче.' },
-    { level: 2,  name: 'II · Огненная Дисциплина', gloryMult: 1.25, desc: 'Враги бьют сильнее.' },
-    { level: 3,  name: 'III · Скудный Ремонт', gloryMult: 1.35, desc: 'Ещё меньше ремкомплектов.' },
-    { level: 4,  name: 'IV · Сапёры Цитадели',  gloryMult: 1.45, desc: 'Сапёры ломают сталь уже с первого этажа.' },
-    { level: 5,  name: 'V · Элитный Штурм',     gloryMult: 1.60, desc: 'Элиты заметно больше.' },
-    { level: 6,  name: 'VI · Хрупкий Орёл',     gloryMult: 1.75, desc: 'Орёл слабее.' },
-    { level: 7,  name: 'VII · Бронебойные Боссы', gloryMult: 1.95, desc: 'Боссы быстрее и ломают сталь.' },
-    { level: 8,  name: 'VIII · Жадность Кузни', gloryMult: 2.15, desc: 'В кузнице всё дороже.' },
-    { level: 9,  name: 'IX · Ярость Авангарда', gloryMult: 2.35, desc: 'Враги быстрее и чаще стреляют.' },
-    { level: 10, name: 'X · Владыка Железа',    gloryMult: 2.75, desc: 'Налёты на Орла вдвое больше.' }
+    { level: 0,  name: say('Обычный рейд'),       gloryMult: 1.00, desc: say('Без усложнений.') },
+    { level: 1,  name: say('I · Закалённый Легион'), gloryMult: 1.15, desc: say('Враги и боссы крепче.') },
+    { level: 2,  name: say('II · Огненная Дисциплина'), gloryMult: 1.25, desc: say('Враги бьют сильнее.') },
+    { level: 3,  name: say('III · Скудный Ремонт'), gloryMult: 1.35, desc: say('Ещё меньше ремкомплектов.') },
+    { level: 4,  name: say('IV · Сапёры Цитадели'),  gloryMult: 1.45, desc: say('Сапёры ломают сталь уже с первого этажа.') },
+    { level: 5,  name: say('V · Элитный Штурм'),     gloryMult: 1.60, desc: say('Элиты заметно больше.') },
+    { level: 6,  name: say('VI · Хрупкий Орёл'),     gloryMult: 1.75, desc: say('Орёл слабее.') },
+    { level: 7,  name: say('VII · Бронебойные Боссы'), gloryMult: 1.95, desc: say('Боссы быстрее и ломают сталь.') },
+    { level: 8,  name: say('VIII · Жадность Кузни'), gloryMult: 2.15, desc: say('В кузнице всё дороже.') },
+    { level: 9,  name: say('IX · Ярость Авангарда'), gloryMult: 2.35, desc: say('Враги быстрее и чаще стреляют.') },
+    { level: 10, name: say('X · Владыка Железа'),    gloryMult: 2.75, desc: say('Налёты на Орла вдвое больше.') }
   ];
 
   // Multipliers over the base curve in EnemyTank. "Лёгкая" is that curve itself.
@@ -775,13 +776,13 @@ window.IronSanctuary = window.IronSanctuary || {};
   // "Вознесение" adds its steps on top of the rules of "Тяжёлая".
   IS.DIFFICULTIES = [
     // foe: whose picture stands in the row, boss: who is shown when it is chosen
-    { id: 'easy',   foe: 'scout', name: 'Лёгкая',  hp: 1,    bossHp: 1,    dmg: 1,   pack: 1,    elite: 0,    flask: 0,  glory: 1,
-      boss: 'dune_scorpion', desc: 'Ошибки прощаются' },
-    { id: 'normal', foe: 'soldier', name: 'Обычная', hp: 1.25, bossHp: 1.2,  dmg: 1.6, pack: 1.15, elite: 0.07, flask: 0,  glory: 1.25,
-      boss: 'crusher', desc: 'Враги бьют больно' },
-    { id: 'hard',   foe: 'heavy', name: 'Тяжёлая', hp: 1.5,  bossHp: 1.45, dmg: 2.3, pack: 1.3,  elite: 0.18, flask: -1, glory: 1.6,
-      boss: 'moloch', desc: 'Много элиты, мало ремонта' },
-    { id: 'ascension', name: 'Вознесение', boss: 'iron_lord', desc: 'Победите на «Тяжёлой»' }
+    { id: 'easy',   foe: 'scout', name: say('Лёгкая'),  hp: 1,    bossHp: 1,    dmg: 1,   pack: 1,    elite: 0,    flask: 0,  glory: 1,
+      boss: 'dune_scorpion', desc: say('Ошибки прощаются') },
+    { id: 'normal', foe: 'soldier', name: say('Обычная'), hp: 1.25, bossHp: 1.2,  dmg: 1.6, pack: 1.15, elite: 0.07, flask: 0,  glory: 1.25,
+      boss: 'crusher', desc: say('Враги бьют больно') },
+    { id: 'hard',   foe: 'heavy', name: say('Тяжёлая'), hp: 1.5,  bossHp: 1.45, dmg: 2.3, pack: 1.3,  elite: 0.18, flask: -1, glory: 1.6,
+      boss: 'moloch', desc: say('Много элиты, мало ремонта') },
+    { id: 'ascension', name: say('Вознесение'), boss: 'iron_lord', desc: say('Победите на «Тяжёлой»') }
   ];
   IS.difficultyRules = function (id) {
     var key = id === 'ascension' ? 'hard' : id;
@@ -793,15 +794,15 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // glyph: a shape in a 24x24 box, drawn over the elite and in the pause
   IS.ELITE_AFFIXES = [
-    { id: 'fast', label: 'Ускоренный' },
-    { id: 'fiery', label: 'Огненный' },
-    { id: 'multishot', label: 'Залповый' },
-    { id: 'vampiric', label: 'Вампир' },
-    { id: 'shielded', label: 'Щитоносец' },
-    { id: 'miner', label: 'Минёр' },
-    { id: 'berserker', label: 'Берсерк' },
-    { id: 'sniper', label: 'Снайпер' },
-    { id: 'summoner', label: 'Призыватель' }
+    { id: 'fast', label: say('Ускоренный') },
+    { id: 'fiery', label: say('Огненный') },
+    { id: 'multishot', label: say('Залповый') },
+    { id: 'vampiric', label: say('Вампир') },
+    { id: 'shielded', label: say('Щитоносец') },
+    { id: 'miner', label: say('Минёр') },
+    { id: 'berserker', label: say('Берсерк') },
+    { id: 'sniper', label: say('Снайпер') },
+    { id: 'summoner', label: say('Призыватель') }
   ];
 
   // Behaviour kept for the second half of a run: the first elite of a room may get one from this
@@ -814,9 +815,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     harpoon: { warn: 0.7, act: 4.0, cd: 6.0, reach: 300, leash: 230 }
   };
   IS.ELITE_TRICKS = [
-    { id: 'absorb', label: 'Поглотитель' },
-    { id: 'ring', label: 'Обстрельщик' },
-    { id: 'harpoon', label: 'Гарпунщик' }
+    { id: 'absorb', label: say('Поглотитель') },
+    { id: 'ring', label: say('Обстрельщик') },
+    { id: 'harpoon', label: say('Гарпунщик') }
   ];
   // One word over an elite: the property that changes the fight most. The order of the tables above
   // cannot say it, because the seeded choice goes by that order.
@@ -825,8 +826,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.BOSSES = {
     crusher: {
       id: 'crusher',
-      name: 'Крушитель-МК1',
-      subtitle: 'Король Кирпичей',
+      name: say('Крушитель-МК1'),
+      subtitle: say('Король Кирпичей'),
       color: '#7a1f1b',
       trim: '#ff8a47',
       radius: 35,
@@ -838,8 +839,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     moloch: {
       id: 'moloch',
-      name: 'Багровый Молох',
-      subtitle: 'Владыка Осады',
+      name: say('Багровый Молох'),
+      subtitle: say('Владыка Осады'),
       color: '#5e1424',
       trim: '#ffb638',
       radius: 38,
@@ -851,8 +852,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     leviathan: {
       id: 'leviathan',
-      name: 'Ледяной Левиафан',
-      subtitle: 'Владыка Вечной Мерзлоты',
+      name: say('Ледяной Левиафан'),
+      subtitle: say('Владыка Вечной Мерзлоты'),
       color: '#173e61',
       trim: '#80f4ff',
       radius: 39,
@@ -864,8 +865,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     behemoth: {
       id: 'behemoth',
-      name: 'Чумной Бегемот',
-      subtitle: 'Гниющий Осадный Титан',
+      name: say('Чумной Бегемот'),
+      subtitle: say('Гниющий Осадный Титан'),
       color: '#254a24',
       trim: '#9cff52',
       radius: 41,
@@ -877,8 +878,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     iron_lord: {
       id: 'iron_lord',
-      name: 'Железный Владыка',
-      subtitle: 'Повелитель Стали и Ужаса',
+      name: say('Железный Владыка'),
+      subtitle: say('Повелитель Стали и Ужаса'),
       color: '#3b0c18',
       trim: '#ff3b3b',
       radius: 40,
@@ -890,8 +891,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     drowned_admiral: {
       id: 'drowned_admiral',
-      name: 'Адмирал Пучины',
-      subtitle: 'Хозяин Затонувших Дамб',
+      name: say('Адмирал Пучины'),
+      subtitle: say('Хозяин Затонувших Дамб'),
       color: '#13474f',
       trim: '#5ef2e6',
       radius: 38,
@@ -903,8 +904,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     dune_scorpion: {
       id: 'dune_scorpion',
-      name: 'Пепельный Скорпион',
-      subtitle: 'Снайпер-Тиран Дюн',
+      name: say('Пепельный Скорпион'),
+      subtitle: say('Снайпер-Тиран Дюн'),
       color: '#6e4816',
       trim: '#ffcf5c',
       radius: 36,
@@ -916,8 +917,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     archon_tesla: {
       id: 'archon_tesla',
-      name: 'Архонт Теслы',
-      subtitle: 'Повелитель Грозового Шпиля',
+      name: say('Архонт Теслы'),
+      subtitle: say('Повелитель Грозового Шпиля'),
       color: '#25216b',
       trim: '#78d2ff',
       radius: 38,
@@ -929,8 +930,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     crimson_cardinal: {
       id: 'crimson_cardinal',
-      name: 'Багровый Кардинал',
-      subtitle: 'Инквизитор Костей',
+      name: say('Багровый Кардинал'),
+      subtitle: say('Инквизитор Костей'),
       color: '#590d22',
       trim: '#ff5275',
       radius: 39,
@@ -942,8 +943,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     gear_juggernaut: {
       id: 'gear_juggernaut',
-      name: 'Шестерённый Колосс',
-      subtitle: 'Бронированный Механизм Свода',
+      name: say('Шестерённый Колосс'),
+      subtitle: say('Бронированный Механизм Свода'),
       color: '#4f4328',
       trim: '#ffb84d',
       radius: 41,
@@ -959,100 +960,100 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.CREW_ORDERS = {
     commander: {
       id: 'commander',
-      name: 'Огненная Метка',
+      name: say('Огненная Метка'),
       cooldown: 16,
       color: '#ffd85e',
-      desc: 'Босс или сильнейший враг ненадолго становится уязвимее.',
-      callout: 'Цель помечена — сосредоточить огонь!'
+      desc: say('Босс или сильнейший враг ненадолго становится уязвимее.'),
+      callout: say('Цель помечена — сосредоточить огонь!')
     },
     driver: {
       id: 'driver',
-      name: 'Полевой Форсаж',
+      name: say('Полевой Форсаж'),
       cooldown: 16,
       color: '#ff8a3d',
-      desc: 'Чинит танк и ненадолго ускоряет его.',
-      callout: 'Броня залатана — даю полный газ!'
+      desc: say('Чинит танк и ненадолго ускоряет его.'),
+      callout: say('Броня залатана — даю полный газ!')
     },
     gunner: {
       id: 'gunner',
-      name: 'Снайперский Пробой',
+      name: say('Снайперский Пробой'),
       cooldown: 16,
       color: '#ff5268',
-      desc: 'Очень сильный выстрел сквозь врагов и сталь.',
-      callout: 'Сквозной выстрел — чисто в цель!'
+      desc: say('Очень сильный выстрел сквозь врагов и сталь.'),
+      callout: say('Сквозной выстрел — чисто в цель!')
     },
     loader: {
       id: 'loader',
-      name: 'Перегрузка Реактора',
+      name: say('Перегрузка Реактора'),
       cooldown: 16,
       color: '#6ec6ff',
-      desc: 'Возвращает больше половины энергии, умения готовы раньше.',
-      callout: 'Реактор на максимум — все системы готовы!'
+      desc: say('Возвращает больше половины энергии, умения готовы раньше.'),
+      callout: say('Реактор на максимум — все системы готовы!')
     }
   };
 
   // Campaign Route Node Bonuses (shown on 2-3 floor Campaign Route Map!)
   IS.ROUTE_BONUSES = [
-    { id: 'camp',  name: 'Привал', word: 'Ремонт танка и Орла',       color: '#6eff80', desc: 'Ремонт танка, Орлу +350 HP, +1 ремкомплект' },
-    { id: 'vault', name: 'Тайник', word: 'Золотой сундук',       color: '#ffd85e', desc: 'Золотой сундук, золото +25%' },
-    { id: 'forge', name: 'Полевая кузница', word: 'Скидка в кузнице', color: '#ff9c38', desc: 'Цены в кузнице −30%, стены починены' },
-    { id: 'elite', name: 'Элитный Бой', word: 'Уникальная вещь у стража',  color: '#d97aff', desc: 'Уникальный предмет у стража' }
+    { id: 'camp',  name: say('Привал'), word: say('Ремонт танка и Орла'),       color: '#6eff80', desc: say('Ремонт танка, Орлу +350 HP, +1 ремкомплект') },
+    { id: 'vault', name: say('Тайник'), word: say('Золотой сундук'),       color: '#ffd85e', desc: say('Золотой сундук, золото +25%') },
+    { id: 'forge', name: say('Полевая кузница'), word: say('Скидка в кузнице'), color: '#ff9c38', desc: say('Цены в кузнице −30%, стены починены') },
+    { id: 'elite', name: say('Элитный Бой'), word: say('Уникальная вещь у стража'),  color: '#d97aff', desc: say('Уникальный предмет у стража') }
   ];
 
   IS.TANK_UPGRADES = [
     {
       id: 'gunBore',
-      name: 'Калибр орудия',
+      name: say('Калибр орудия'),
       icon: '💥',
       maxLevel: 8,
       baseCost: 55,
       costStep: 55,
-      desc: 'Пушка бьёт сильнее, а потом и лучше ломает кирпич'
+      desc: say('Пушка бьёт сильнее, а потом и лучше ломает кирпич')
     },
     {
       id: 'autoloader',
-      name: 'Автомат заряжания',
+      name: say('Автомат заряжания'),
       icon: '⚙️',
       maxLevel: 8,
       baseCost: 55,
       costStep: 55,
-      desc: 'Пушка стреляет чаще, умения готовы раньше'
+      desc: say('Пушка стреляет чаще, умения готовы раньше')
     },
     {
       id: 'plating',
-      name: 'Реактивная броня',
+      name: say('Реактивная броня'),
       icon: '🛡️',
       maxLevel: 8,
       baseCost: 50,
       costStep: 50,
-      desc: 'Танк крепче, попадания по нему слабее'
+      desc: say('Танк крепче, попадания по нему слабее')
     },
     {
       id: 'engine',
-      name: 'Турбодизель Бездны',
+      name: say('Турбодизель Бездны'),
       icon: '🔥',
       maxLevel: 8,
       baseCost: 50,
       costStep: 50,
-      desc: 'Танк быстрее, таран сильнее'
+      desc: say('Танк быстрее, таран сильнее')
     },
     {
       id: 'reactor',
-      name: 'Рунный реактор',
+      name: say('Рунный реактор'),
       icon: '⚡',
       maxLevel: 8,
       baseCost: 55,
       costStep: 55,
-      desc: 'Больше энергии, и она быстрее возвращается'
+      desc: say('Больше энергии, и она быстрее возвращается')
     },
     {
       id: 'fieldRepair',
-      name: 'Полевая рембаза',
+      name: say('Полевая рембаза'),
       icon: '🔧',
       maxLevel: 8,
       baseCost: 60,
       costStep: 60,
-      desc: 'Танк и Орёл чинятся сами, а потом прибавятся и ремкомплекты'
+      desc: say('Танк и Орёл чинятся сами, а потом прибавятся и ремкомплекты')
     }
   ];
 
@@ -1060,11 +1061,11 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.TREE_RESET_COST = 120;
 
   IS.TANK_TIERS = [
-    { minPts: 0,  code: 'Mk I',   name: 'Разведчик Святилища' },
-    { minPts: 6,  code: 'Mk II',  name: 'Штурмовой Крестоносец' },
-    { minPts: 14, code: 'Mk III', name: 'Тяжёлый Инквизитор' },
-    { minPts: 24, code: 'Mk IV',  name: 'Дредноут Апокалипсиса' },
-    { minPts: 36, code: 'Mk V',   name: 'Титан Вечной Кузни' }
+    { minPts: 0,  code: 'Mk I',   name: say('Разведчик Святилища') },
+    { minPts: 6,  code: 'Mk II',  name: say('Штурмовой Крестоносец') },
+    { minPts: 14, code: 'Mk III', name: say('Тяжёлый Инквизитор') },
+    { minPts: 24, code: 'Mk IV',  name: say('Дредноут Апокалипсиса') },
+    { minPts: 36, code: 'Mk V',   name: say('Титан Вечной Кузни') }
   ];
 
   IS.CAMPAIGN_FLOORS = 10;
@@ -1211,113 +1212,117 @@ window.IronSanctuary = window.IronSanctuary || {};
     gatling: 0.30
   };
 
-  IS.CREW_RANKS = ['Новобранец', 'Ефрейтор', 'Сержант', 'Ветеран', 'Гвардеец', 'Офицер', 'Легенда'];
+  IS.CREW_RANKS = [say('Новобранец'), say('Ефрейтор'), say('Сержант'), say('Ветеран'), say('Гвардеец'), say('Офицер'), say('Легенда')];
 
   IS.CREW_ROSTER = [
     {
       id: 'commander',
-      role: 'Командир',
-      name: 'Инквизитор Вальтер',
+      role: say('Командир'),
+      skilled: say('Опытный командир'), // from a cage
+      name: say('Инквизитор Вальтер'),
       icon: '🎖️',
       unlockFloor: 2,
-      unlockText: 'Этаж 2',
+      unlockText: say('Этаж 2'),
       accentColor: '#ffd85e',
-      quote: '«Железный Орёл не падёт, пока над башней реет наш штандарт!»',
-      passiveDesc: 'Больше опыта и золота',
+      quote: say('«Железный Орёл не падёт, пока над башней реет наш штандарт!»'),
+      passiveDesc: say('Больше опыта и золота'),
       perks: {
         tier1: {
           reqLevel: 2,
           options: [
-            { id: 'eagle_eye', name: 'Зоркий глаз', desc: 'Криты чаще' },
-            { id: 'siege_tactician', name: 'Тактик осады', desc: 'Крушит боссов и кристаллы' }
+            { id: 'eagle_eye', name: say('Зоркий глаз'), desc: say('Криты чаще') },
+            { id: 'siege_tactician', name: say('Тактик осады'), desc: say('Крушит боссов и кристаллы') }
           ]
         },
         tier2: {
           reqLevel: 4,
           options: [
-            { id: 'eagle_blessing', name: 'Клятва Орла', desc: 'Орёл крепче и чинится сам' },
-            { id: 'treasure_hunter', name: 'Охотник за реликвиями', desc: 'Чаще попадаются редкие вещи' }
+            { id: 'eagle_blessing', name: say('Клятва Орла'), desc: say('Орёл крепче и чинится сам') },
+            { id: 'treasure_hunter', name: say('Охотник за реликвиями'), desc: say('Чаще попадаются редкие вещи') }
           ]
         }
       }
     },
     {
       id: 'driver',
-      role: 'Механик-водитель',
-      name: 'Железный Брут',
+      role: say('Механик-водитель'),
+      skilled: say('Опытный механик-водитель'),
+      name: say('Железный Брут'),
       icon: '🛞',
       unlockFloor: 3,
-      unlockText: 'Этаж 3',
+      unlockText: say('Этаж 3'),
       accentColor: '#ff8a3d',
-      quote: '«Выжмем из этих траков всё! Пусть их стены трещат под нашей бронёй.»',
-      passiveDesc: 'Танк быстрее и крепче',
+      quote: say('«Выжмем из этих траков всё! Пусть их стены трещат под нашей бронёй.»'),
+      passiveDesc: say('Танк быстрее и крепче'),
       perks: {
         tier1: {
           reqLevel: 2,
           options: [
-            { id: 'evasion_drift', name: 'Мастер манёвра', desc: 'Часть снарядов проходит мимо' },
-            { id: 'bulldozer', name: 'Бульдозер', desc: 'Таран сильнее, корпус сносит слабый кирпич' }
+            { id: 'evasion_drift', name: say('Мастер манёвра'), desc: say('Часть снарядов проходит мимо') },
+            { id: 'bulldozer', name: say('Бульдозер'), desc: say('Таран сильнее, корпус сносит слабый кирпич') }
           ]
         },
         tier2: {
           reqLevel: 4,
           options: [
-            { id: 'nitro_leech', name: 'Кровавый таран', desc: 'Таран по врагу чинит танк' },
-            { id: 'iron_momentum', name: 'Стальной напор', desc: 'На ходу танк получает меньше урона' }
+            { id: 'nitro_leech', name: say('Кровавый таран'), desc: say('Таран по врагу чинит танк') },
+            { id: 'iron_momentum', name: say('Стальной напор'), desc: say('На ходу танк получает меньше урона') }
           ]
         }
       }
     },
     {
       id: 'gunner',
-      role: 'Наводчик',
-      name: 'Снайпер Кассия',
+      role: say('Наводчик'),
+      skilled: say('Опытный наводчик'),
+      name: say('Снайпер Кассия'),
       icon: '🎯',
       unlockFloor: 5,
-      unlockText: 'Этаж 5',
+      unlockText: say('Этаж 5'),
       accentColor: '#ff5268',
-      quote: '«Лазер наведён. Назови цель — и от неё останется лишь пепел.»',
-      passiveDesc: 'Пушка бьёт сильнее, особенно критом',
+      quote: say('«Лазер наведён. Назови цель — и от неё останется лишь пепел.»'),
+      passiveDesc: say('Пушка бьёт сильнее, особенно критом'),
       perks: {
         tier1: {
           reqLevel: 2,
           options: [
-            { id: 'ap_shells', name: 'Бронебойные', desc: 'Снаряды пробивают больше врагов' },
-            { id: 'ricochet_shot', name: 'Рикошет', desc: 'Снаряд ещё раз отскакивает от стали' }
+            { id: 'ap_shells', name: say('Бронебойные'), desc: say('Снаряды пробивают больше врагов') },
+            { id: 'ricochet_shot', name: say('Рикошет'), desc: say('Снаряд ещё раз отскакивает от стали') }
           ]
         },
         tier2: {
           reqLevel: 4,
           options: [
-            { id: 'cluster_rounds', name: 'Осколочный заряд', desc: 'Взрывы шире' },
-            { id: 'inferno_crits', name: 'Адские криты', desc: 'Криты поджигают врагов' }
+            { id: 'cluster_rounds', name: say('Осколочный заряд'), desc: say('Взрывы шире') },
+            { id: 'inferno_crits', name: say('Адские криты'), desc: say('Криты поджигают врагов') }
           ]
         }
       }
     },
     {
       id: 'loader',
-      role: 'Инженер-заряжающий',
-      name: 'Рунный техник Грим',
+      role: say('Инженер-заряжающий'),
+      skilled: say('Опытный инженер-заряжающий'),
+      name: say('Рунный техник Грим'),
       icon: '🔧',
       unlockFloor: 7,
-      unlockText: 'Этаж 7',
+      unlockText: say('Этаж 7'),
       accentColor: '#6ec6ff',
-      quote: '«Рунные катушки на полной мощности. Энергия потечёт рекой!»',
-      passiveDesc: 'Пушка стреляет чаще, умения сильнее',
+      quote: say('«Рунные катушки на полной мощности. Энергия потечёт рекой!»'),
+      passiveDesc: say('Пушка стреляет чаще, умения сильнее'),
       perks: {
         tier1: {
           reqLevel: 2,
           options: [
-            { id: 'rapid_cycle', name: 'Ускоритель циклов', desc: 'Умения готовы раньше' },
-            { id: 'soul_siphon', name: 'Поглотитель искр', desc: 'Убийства дают энергию' }
+            { id: 'rapid_cycle', name: say('Ускоритель циклов'), desc: say('Умения готовы раньше') },
+            { id: 'soul_siphon', name: say('Поглотитель искр'), desc: say('Убийства дают энергию') }
           ]
         },
         tier2: {
           reqLevel: 4,
           options: [
-            { id: 'auto_aegis', name: 'Аварийная Эгида', desc: 'Щит включается сам, когда танк почти разбит' },
-            { id: 'twin_mortar', name: 'Двойная мортира', desc: 'Мортира Ада бьёт дважды' }
+            { id: 'auto_aegis', name: say('Аварийная Эгида'), desc: say('Щит включается сам, когда танк почти разбит') },
+            { id: 'twin_mortar', name: say('Двойная мортира'), desc: say('Мортира Ада бьёт дважды') }
           ]
         }
       }
@@ -1327,73 +1332,73 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.LEVEL_TALENTS = [
     {
       id: 'multishot',
-      name: 'Дополнительный ствол',
+      name: say('Дополнительный ствол'),
       icon: '🔫',
       maxStacks: 3,
-      desc: 'Ещё один снаряд за выстрел, но каждый слабее'
+      desc: say('Ещё один снаряд за выстрел, но каждый слабее')
     },
     {
       id: 'drone',
-      name: 'Боевой дрон',
+      name: say('Боевой дрон'),
       icon: '🛸',
       maxStacks: 3,
-      desc: 'Дрон летает рядом и сам стреляет по врагам'
+      desc: say('Дрон летает рядом и сам стреляет по врагам')
     },
     {
       id: 'fire_aura',
-      name: 'Инфернальная аура',
+      name: say('Инфернальная аура'),
       icon: '🔥',
       maxStacks: 3,
-      desc: 'Огненное кольцо жжёт врагов рядом с танком'
+      desc: say('Огненное кольцо жжёт врагов рядом с танком')
     },
     {
       id: 'explosive_shells',
-      name: 'Фугасные боеголовки',
+      name: say('Фугасные боеголовки'),
       icon: '💥',
       maxStacks: 4,
-      desc: 'Взрывы шире и сильнее'
+      desc: say('Взрывы шире и сильнее')
     },
     {
       id: 'chain_arc',
-      name: 'Штормовые разряды',
+      name: say('Штормовые разряды'),
       icon: '⚡',
       maxStacks: 3,
-      desc: 'Молния от выстрела перескакивает на врагов рядом'
+      desc: say('Молния от выстрела перескакивает на врагов рядом')
     },
     {
       id: 'auto_mortar',
-      name: 'Авто-мортира',
+      name: say('Авто-мортира'),
       icon: '☄️',
       maxStacks: 3,
-      desc: 'Мортира сама бьёт по врагам'
+      desc: say('Мортира сама бьёт по врагам')
     },
     {
       id: 'wallbreaker',
-      name: 'Стенолом',
+      name: say('Стенолом'),
       icon: '🧱',
       maxStacks: 3,
-      desc: 'Снаряды пробивают врагов и рушат кирпич с одного выстрела'
+      desc: say('Снаряды пробивают врагов и рушат кирпич с одного выстрела')
     },
     {
       id: 'overdrive',
-      name: 'Овердрайв затвора',
+      name: say('Овердрайв затвора'),
       icon: '⚙️',
       maxStacks: 4,
-      desc: 'Пушка стреляет чаще, танк быстрее, умения готовы раньше'
+      desc: say('Пушка стреляет чаще, танк быстрее, умения готовы раньше')
     },
     {
       id: 'ricochet_storm',
-      name: 'Рикошетный шторм',
+      name: say('Рикошетный шторм'),
       icon: '🎯',
       maxStacks: 3,
-      desc: 'Снаряды отскакивают от стен, криты чаще и сильнее'
+      desc: say('Снаряды отскакивают от стен, криты чаще и сильнее')
     },
     {
       id: 'vampiric_citadel',
-      name: 'Кровавый бастион',
+      name: say('Кровавый бастион'),
       icon: '🛡️',
       maxStacks: 4,
-      desc: 'Танк крепче, попадания чинят его. Орёл чинится сразу'
+      desc: say('Танк крепче, попадания чинят его. Орёл чинится сразу')
     }
   ];
 
@@ -1426,26 +1431,26 @@ window.IronSanctuary = window.IronSanctuary || {};
   // Cards of a new level that belong to one tank (specs/class-ways/, Scenario 3). from: the first floor they come on.
   // The one with a single step is the finale: from its floor on it comes first, until it is taken.
   IS.CLASS_TALENTS = [
-    { id: 'pal_plow', classId: 'paladin', from: 1, maxStacks: 2, name: 'Широкий отвал', desc: 'Таран расталкивает врагов по сторонам' },
-    { id: 'pal_far', classId: 'paladin', from: 1, maxStacks: 2, name: 'Дальний заслон', desc: 'Щит после тарана закрывает Орла, где бы вы ни были' },
-    { id: 'pal_mirror', classId: 'paladin', from: 4, maxStacks: 2, name: 'Отражение', desc: 'Снаряды отскакивают от щита в тех, кто стрелял' },
-    { id: 'pal_through', classId: 'paladin', from: 4, maxStacks: 2, name: 'Напролом', desc: 'Таран, убивший врага, сразу готов снова' },
-    { id: 'pal_sky', classId: 'paladin', from: 7, maxStacks: 1, name: 'Небесный таран', desc: 'Таран кончается вспышкой и оглушает всех вокруг' },
-    { id: 'pyro_sparks', classId: 'pyro', from: 1, maxStacks: 2, name: 'Искры', desc: 'Огонь перелетает дальше и даже через стены' },
-    { id: 'pyro_ground', classId: 'pyro', from: 1, maxStacks: 2, name: 'Горячая земля', desc: 'Там, куда попал снаряд, ещё горит земля' },
-    { id: 'pyro_panic', classId: 'pyro', from: 4, maxStacks: 2, name: 'Паника', desc: 'Горящие враги на миг перестают стрелять' },
-    { id: 'pyro_embers', classId: 'pyro', from: 4, maxStacks: 2, name: 'Угли', desc: 'Сгоревший враг оставляет угли, и они жгут других' },
-    { id: 'pyro_wave', classId: 'pyro', from: 7, maxStacks: 1, name: 'Огненный вал', desc: 'Когда горит целая толпа, по полю идёт волна огня' },
-    { id: 'eng_pair', classId: 'techno', from: 1, maxStacks: 2, name: 'Напарник', desc: 'За танком едет вторая турель' },
-    { id: 'eng_arm', classId: 'techno', from: 1, maxStacks: 2, name: 'Ремонтный рукав', desc: 'Окопавшиеся турели чинят танк рядом с собой' },
-    { id: 'eng_wire', classId: 'techno', from: 4, maxStacks: 2, name: 'Проводка', desc: 'Ток между танком и турелями бьёт тех, кто его пересёк' },
-    { id: 'eng_bait', classId: 'techno', from: 4, maxStacks: 2, name: 'Приманка', desc: 'Враги целятся в турели, а сломанная взрывается' },
-    { id: 'eng_salvo', classId: 'techno', from: 7, maxStacks: 1, name: 'Общий залп', desc: 'Турели стреляют из вашей пушки вместе с вами' },
-    { id: 'ice_head', classId: 'cryo_sniper', from: 1, maxStacks: 2, name: 'Холодная голова', desc: 'Если чуть отъехать, заряд не пропадёт' },
-    { id: 'ice_shards', classId: 'cryo_sniper', from: 1, maxStacks: 2, name: 'Осколки', desc: 'Заряженный выстрел разлетается ледяными осколками' },
-    { id: 'ice_cold', classId: 'cryo_sniper', from: 4, maxStacks: 2, name: 'Стужа', desc: 'Пока вы стоите, враги рядом замерзают' },
-    { id: 'ice_ready', classId: 'cryo_sniper', from: 4, maxStacks: 2, name: 'Наготове', desc: 'Убьёте заряженным выстрелом, и следующий уже готов' },
-    { id: 'ice_wall', classId: 'cryo_sniper', from: 7, maxStacks: 1, name: 'Сквозь стены', desc: 'Заряженный выстрел проходит сквозь стены' }
+    { id: 'pal_plow', classId: 'paladin', from: 1, maxStacks: 2, name: say('Широкий отвал'), desc: say('Таран расталкивает врагов по сторонам') },
+    { id: 'pal_far', classId: 'paladin', from: 1, maxStacks: 2, name: say('Дальний заслон'), desc: say('Щит после тарана закрывает Орла, где бы вы ни были') },
+    { id: 'pal_mirror', classId: 'paladin', from: 4, maxStacks: 2, name: say('Отражение'), desc: say('Снаряды отскакивают от щита в тех, кто стрелял') },
+    { id: 'pal_through', classId: 'paladin', from: 4, maxStacks: 2, name: say('Напролом'), desc: say('Таран, убивший врага, сразу готов снова') },
+    { id: 'pal_sky', classId: 'paladin', from: 7, maxStacks: 1, name: say('Небесный таран'), desc: say('Таран кончается вспышкой и оглушает всех вокруг') },
+    { id: 'pyro_sparks', classId: 'pyro', from: 1, maxStacks: 2, name: say('Искры'), desc: say('Огонь перелетает дальше и даже через стены') },
+    { id: 'pyro_ground', classId: 'pyro', from: 1, maxStacks: 2, name: say('Горячая земля'), desc: say('Там, куда попал снаряд, ещё горит земля') },
+    { id: 'pyro_panic', classId: 'pyro', from: 4, maxStacks: 2, name: say('Паника'), desc: say('Горящие враги на миг перестают стрелять') },
+    { id: 'pyro_embers', classId: 'pyro', from: 4, maxStacks: 2, name: say('Угли'), desc: say('Сгоревший враг оставляет угли, и они жгут других') },
+    { id: 'pyro_wave', classId: 'pyro', from: 7, maxStacks: 1, name: say('Огненный вал'), desc: say('Когда горит целая толпа, по полю идёт волна огня') },
+    { id: 'eng_pair', classId: 'techno', from: 1, maxStacks: 2, name: say('Напарник'), desc: say('За танком едет вторая турель') },
+    { id: 'eng_arm', classId: 'techno', from: 1, maxStacks: 2, name: say('Ремонтный рукав'), desc: say('Окопавшиеся турели чинят танк рядом с собой') },
+    { id: 'eng_wire', classId: 'techno', from: 4, maxStacks: 2, name: say('Проводка'), desc: say('Ток между танком и турелями бьёт тех, кто его пересёк') },
+    { id: 'eng_bait', classId: 'techno', from: 4, maxStacks: 2, name: say('Приманка'), desc: say('Враги целятся в турели, а сломанная взрывается') },
+    { id: 'eng_salvo', classId: 'techno', from: 7, maxStacks: 1, name: say('Общий залп'), desc: say('Турели стреляют из вашей пушки вместе с вами') },
+    { id: 'ice_head', classId: 'cryo_sniper', from: 1, maxStacks: 2, name: say('Холодная голова'), desc: say('Если чуть отъехать, заряд не пропадёт') },
+    { id: 'ice_shards', classId: 'cryo_sniper', from: 1, maxStacks: 2, name: say('Осколки'), desc: say('Заряженный выстрел разлетается ледяными осколками') },
+    { id: 'ice_cold', classId: 'cryo_sniper', from: 4, maxStacks: 2, name: say('Стужа'), desc: say('Пока вы стоите, враги рядом замерзают') },
+    { id: 'ice_ready', classId: 'cryo_sniper', from: 4, maxStacks: 2, name: say('Наготове'), desc: say('Убьёте заряженным выстрелом, и следующий уже готов') },
+    { id: 'ice_wall', classId: 'cryo_sniper', from: 7, maxStacks: 1, name: say('Сквозь стены'), desc: say('Заряженный выстрел проходит сквозь стены') }
   ];
   // What a card does when it is taken once and twice. Strength is a share of the cannon's, as in IS.WAYS.
   IS.CLASS_CARDS = {
@@ -1475,54 +1480,54 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.TANK_CLASSES = [
     {
       id: 'paladin',
-      name: 'Паладин Святилища',
-      short: 'Паладин',
+      name: say('Паладин Святилища'),
+      short: say('Паладин'),
       icon: '🛡️',
       cost: 0,
       weaponStyle: 'standard',
       nativeStyles: ['standard', 'twin', 'shotgun', 'disc', 'ball'],
-      weaponName: 'Освящённая 75-мм пушка',
+      weaponName: say.later('Освящённая 75-мм пушка'),
       starterSkill: 'fan',
-      role: 'Таранит и прикрывает Орла щитом',
+      role: say('Таранит и прикрывает Орла щитом'),
       bonuses: { maxHp: 50, eagleMaxHp: 100, armor: 3, gun: 1.05 }
     },
     {
       id: 'pyro',
-      name: 'Пиромант Осады',
-      short: 'Пиромант',
+      name: say('Пиромант Осады'),
+      short: say('Пиромант'),
       icon: '🔥',
       cost: 220,
       weaponStyle: 'flame',
       nativeStyles: ['flame', 'heavy', 'acid', 'rockets', 'mortar'],
-      weaponName: 'Огнемёт Инквизиции',
+      weaponName: say.later('Огнемёт Инквизиции'),
       starterSkill: 'mortar',
-      role: 'Огонь бежит от врага к врагу',
+      role: say('Огонь бежит от врага к врагу'),
       bonuses: { splash: 22, fireDamagePct: 15 } // fireDamagePct: only while the cannon ignites targets
     },
     {
       id: 'techno',
-      name: 'Штормовой Инженер',
-      short: 'Инженер',
+      name: say('Штормовой Инженер'),
+      short: say('Инженер'),
       icon: '⚡',
       cost: 480,
       weaponStyle: 'plasma',
       nativeStyles: ['plasma', 'gatling', 'lightning', 'beam', 'orb'],
-      weaponName: 'Разрядник Теслы',
+      weaponName: say.later('Разрядник Теслы'),
       starterSkill: 'turret',
-      role: 'Турель едет следом и окапывается',
+      role: say('Турель едет следом и окапывается'),
       bonuses: { maxTurrets: 1, cooldownReduction: 0.15, maxEnergy: 25 }
     },
     {
       id: 'cryo_sniper',
-      name: 'Ледяной Снайпер',
-      short: 'Снайпер',
+      name: say('Ледяной Снайпер'),
+      short: say('Снайпер'),
       icon: '❄️',
       cost: 850,
       weaponStyle: 'frost',
       nativeStyles: ['frost', 'rail', 'drill', 'shard', 'harpoon'],
-      weaponName: 'Крио-копьё Забвения',
+      weaponName: say.later('Крио-копьё Забвения'),
       starterSkill: 'nova',
-      role: 'Стоя копит выстрел сквозь всех',
+      role: say('Стоя копит выстрел сквозь всех'),
       bonuses: { critChance: 15, pierce: 1, moveSpeed: 14, gun: 0.83 }
     }
   ];
@@ -1536,21 +1541,21 @@ window.IronSanctuary = window.IronSanctuary || {};
   // Cannons whose shell goes its own way (specs/class-ways/, scenario 1b).
   // hits: how many times over a shell deals its damage in a usual fight, for the strength of an item; trait: one word for the hint
   IS.GUN_WAYS = {
-    disc:    { color: '#ffd9a0', radius: 9, life: 3, hits: 1.8, trait: 'Возвращается', out: 0.6 }, // out: seconds until it turns back
-    ball:    { color: '#ffb066', radius: 10, life: 2.6, hits: 1.25, trait: 'Отскакивает', bounces: 5, grow: 1.25 },
-    rockets: { color: '#ff7a33', radius: 5, life: 1.6, hits: 1, trait: 'Находит цель', turn: 5.5, sight: 320 },
-    mortar:  { color: '#ff8c33', radius: 8, life: 1, hits: 1.5, trait: 'Через стены', near: 90, far: 430, fire: 3, burn: 0.3 },
-    beam:    { color: '#9a7bff', radius: 4, life: 0.1, hits: 1.3, trait: 'Луч', reach: 380, cold: 0.7, heat: 0.7, warm: 1.5 }, // damage grows from cold by heat in warm seconds
-    orb:     { color: '#75c8ff', radius: 13, life: 3, hits: 1.7, trait: 'Бьёт вокруг', reach: 105, gap: 0.35, share: 0.4, most: 3 },
-    shard:   { color: '#a8f4ff', radius: 6, life: 1.6, hits: 1.4, trait: 'Осколки', bits: 5, fan: 0.55, share: 0.45 },
-    harpoon: { color: '#8fe9ff', radius: 5.5, life: 1.4, hits: 1.3, trait: 'Пригвождает', speed: 430, carry: 0.42, wall: 0.7, hold: 1.4 }
+    disc:    { color: '#ffd9a0', radius: 9, life: 3, hits: 1.8, trait: say('Возвращается'), out: 0.6 }, // out: seconds until it turns back
+    ball:    { color: '#ffb066', radius: 10, life: 2.6, hits: 1.25, trait: say('Отскакивает'), bounces: 5, grow: 1.25 },
+    rockets: { color: '#ff7a33', radius: 5, life: 1.6, hits: 1, trait: say('Находит цель'), turn: 5.5, sight: 320 },
+    mortar:  { color: '#ff8c33', radius: 8, life: 1, hits: 1.5, trait: say('Через стены'), near: 90, far: 430, fire: 3, burn: 0.3 },
+    beam:    { color: '#9a7bff', radius: 4, life: 0.1, hits: 1.3, trait: say('Луч'), reach: 380, cold: 0.7, heat: 0.7, warm: 1.5 }, // damage grows from cold by heat in warm seconds
+    orb:     { color: '#75c8ff', radius: 13, life: 3, hits: 1.7, trait: say('Бьёт вокруг'), reach: 105, gap: 0.35, share: 0.4, most: 3 },
+    shard:   { color: '#a8f4ff', radius: 6, life: 1.6, hits: 1.4, trait: say('Осколки'), bits: 5, fan: 0.55, share: 0.45 },
+    harpoon: { color: '#8fe9ff', radius: 5.5, life: 1.4, hits: 1.3, trait: say('Пригвождает'), speed: 430, carry: 0.42, wall: 0.7, hold: 1.4 }
   };
   IS.DRILL = { bite: 0.5, gap: 0.22 }; // a bite of a stuck drill as a share of its hit, seconds between bites
   IS.WEAPON_STYLE_LABELS = {
-    standard: 'Штурмовая', twin: 'Спаренная', shotgun: 'Картечь', flame: 'Огнемёт', heavy: 'Гаубица', acid: 'Кислотомёт',
-    plasma: 'Плазма', lightning: 'Катушка', gatling: 'Гатлинг', frost: 'Крио-копьё', rail: 'Рельсотрон', drill: 'Ледяной бур',
-    disc: 'Дискомёт', ball: 'Бомбарда', rockets: 'Ракетница', mortar: 'Мортира', beam: 'Лучемёт', orb: 'Шаровой разрядник',
-    shard: 'Осколочник', harpoon: 'Гарпунная пушка'
+    standard: say('Штурмовая'), twin: say('Спаренная'), shotgun: say('Картечь'), flame: say('Огнемёт'), heavy: say('Гаубица'), acid: say('Кислотомёт'),
+    plasma: say('Плазма'), lightning: say('Катушка'), gatling: say('Гатлинг'), frost: say('Крио-копьё'), rail: say('Рельсотрон'), drill: say('Ледяной бур'),
+    disc: say('Дискомёт'), ball: say('Бомбарда'), rockets: say('Ракетница'), mortar: say('Мортира'), beam: say('Лучемёт'), orb: say('Шаровой разрядник'),
+    shard: say('Осколочник'), harpoon: say('Гарпунная пушка')
   };
   IS.getWeaponClass = function (style) {
     return IS.TANK_CLASSES.find(function (c) { return c.nativeStyles.indexOf(style) !== -1; }) || null;
@@ -1565,14 +1570,14 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // goal: what to do, the same words in the line, on the card and on a route. why: one line for the card.
   IS.FLOOR_MODES = {
-    altars: { id: 'altars', goal: 'Разбейте кристаллы', why: 'За последним выйдет босс' },
-    siege: { id: 'siege', goal: 'Защитите Орла', why: 'Босс придёт с последней волной' },
-    escort: { id: 'escort', goal: 'Проводите Орла к порталу', why: 'Он едет, пока вы рядом' },
-    forges: { id: 'forges', goal: 'Захватите горны', why: 'Встаньте в круг, и горн начнёт бить врагов' },
-    hunt: { id: 'hunt', goal: 'Уничтожьте титанов', why: 'Они охотятся по одному, босс последний' },
-    rescue: { id: 'rescue', goal: 'Освободите экипаж', why: 'Клетку открывают, когда рядом нет врагов' },
-    hq: { id: 'hq', goal: 'Разбейте вражеский штаб', why: 'Оттуда идут отряды к Орлу' },
-    run: { id: 'run', goal: 'Бегите к порталу', why: 'С юга поднимается лава' }
+    altars: { id: 'altars', goal: say('Разбейте кристаллы'), why: say('За последним выйдет босс') },
+    siege: { id: 'siege', goal: say('Защитите Орла'), why: say('Босс придёт с последней волной') },
+    escort: { id: 'escort', goal: say('Проводите Орла к порталу'), why: say('Он едет, пока вы рядом') },
+    forges: { id: 'forges', goal: say('Захватите горны'), why: say('Встаньте в круг, и горн начнёт бить врагов') },
+    hunt: { id: 'hunt', goal: say('Уничтожьте титанов'), why: say('Они охотятся по одному, босс последний') },
+    rescue: { id: 'rescue', goal: say('Освободите экипаж'), why: say('Клетку открывают, когда рядом нет врагов') },
+    hq: { id: 'hq', goal: say('Разбейте вражеский штаб'), why: say('Оттуда идут отряды к Орлу') },
+    run: { id: 'run', goal: say('Бегите к порталу'), why: say('С юга поднимается лава') }
   };
 
   // Rare tasks: offered on these floors in place of one of the paths until taken, once in a run
@@ -1587,22 +1592,22 @@ window.IronSanctuary = window.IronSanctuary || {};
   // pay: what an enemy of this floor pays, so that a whole floor gives as much as one with altars.
   // gold: for a wave, a barricade, a forge or a titan, times the strength of the floor. boss: what he does, under the goal.
   IS.TASKS = {
-    altars: { crowd: 1, guard: 1, pay: 1.05, boss: 'Он идёт к Орлу' },
-    siege: { crowd: 0, guard: 0.2, pay: 1.33, gold: 26, boss: 'Он идёт к Орлу' },
-    escort: { crowd: 0.2, guard: 0.2, pay: 1.05, gold: 48, boss: 'Он перекрыл дорогу к порталу',
+    altars: { crowd: 1, guard: 1, pay: 1.05, boss: say('Он идёт к Орлу') },
+    siege: { crowd: 0, guard: 0.2, pay: 1.33, gold: 26, boss: say('Он идёт к Орлу') },
+    escort: { crowd: 0.2, guard: 0.2, pay: 1.05, gold: 48, boss: say('Он перекрыл дорогу к порталу'),
       groups: [0.68, 0.8, 0.92], // the crowd stands along the road, shares of the way, all far from the start of the Eagle
       ambush: [0.3, 0.6],              // here the road is closed and an ambush waits
       bossAt: 0.84, block: 62, wall: 12 },
-    forges: { crowd: 0.35, guard: 1.8, pay: 1.26, gold: 36, boss: 'Он идёт гасить горны',
+    forges: { crowd: 0.35, guard: 1.8, pay: 1.26, gold: 36, boss: say('Он идёт гасить горны'),
       damage: 0.3, range: 300, hp: 420, hpPower: 130 },
-    hunt: { crowd: 0.35, guard: 0.35, pay: 1.8, gold: 50, boss: 'Он последний из титанов',
+    hunt: { crowd: 0.35, guard: 0.35, pay: 1.8, gold: 50, boss: say('Он последний из титанов'),
       first: 3, next: 40, soon: 3 },
-    rescue: { crowd: 0.3, guard: 0.3, pay: 1.3, gold: 100, boss: 'Он сторожил клетку',
+    rescue: { crowd: 0.3, guard: 0.3, pay: 1.3, gold: 100, boss: say('Он сторожил клетку'),
       guards: 3,                       // usual packs around the cage
       from: 80, to: 300,               // how far from the cage they stand
       away: 480,                       // how far from the start of the tank the cage is
       radius: 74, clear: 230, open: 1.6 }, // the tank stands so near, no enemy so near, for so many seconds
-    hq: { crowd: 0.7, guard: 0.7, pay: 1.6, gold: 170, boss: 'Он вышел защищать штаб',
+    hq: { crowd: 0.7, guard: 0.7, pay: 1.6, gold: 170, boss: say('Он вышел защищать штаб'),
       hp: 6,                           // of an altar of this floor
       radius: 38, bossAt: 0.5,         // the boss comes when this share of it is left
       away: 480,                       // how far from the start of the tank it is
@@ -1617,50 +1622,55 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // The headquarters of the enemy is hurt by everything that hurts an altar
-  IS.HQ_ROLE = { id: 'hq', name: 'Штаб врага', color: '#ff4a3d' };
+  // Enemies with a name of their own: enemy.called
+  IS.FOE_NAMES = {
+    guard: say.later('Хранитель Реликвии'), gun: say.later('Пушка форта'), convoy: say.later('Золотой конвой'), rival: say.later('Танк-соперник'),
+    hunt1: say.later('🎯 Железный Жнец'), hunt2: say.later('🎯 Багровый Палач'), hunt3: say.later('🎯 Грозовой Сталкер')
+  };
+  IS.HQ_ROLE = { id: 'hq', name: say('Штаб врага'), color: '#ff4a3d' };
 
   // desc: what the altar does now; bossDesc: what the boss gets if it is still standing
   IS.ALTAR_ROLES = {
-    shield: { id: 'shield', name: 'Кристалл Щита', icon: '🛡️', color: '#63b8ff', desc: 'прикрывает остальные кристаллы', fell: 'Остальные остались без щита', bossDesc: 'у босса будет щит' },
-    blood:  { id: 'blood',  name: 'Кристалл Крови', icon: '🩸', color: '#ff4268', desc: 'лечит врагов рядом', fell: 'Враги больше не лечатся', bossDesc: 'босс будет лечиться попаданиями' },
-    wrath:  { id: 'wrath',  name: 'Кристалл Гнева', icon: '🔥', color: '#ff852b', desc: 'чаще шлёт отряды к Орлу', fell: 'Орла оставили в покое', bossDesc: 'босс будет быстрее' },
-    abyss:  { id: 'abyss',  name: 'Кристалл Бездны', icon: '🌑', color: '#b56eff', desc: 'на этаже темно', fell: 'На этаже снова светло', bossDesc: 'босс будет бить кольцами Бездны' }
+    shield: { id: 'shield', name: say('Кристалл Щита'), icon: '🛡️', color: '#63b8ff', desc: say('прикрывает остальные кристаллы'), fell: say('Остальные остались без щита'), bossDesc: say('у босса будет щит') },
+    blood:  { id: 'blood',  name: say('Кристалл Крови'), icon: '🩸', color: '#ff4268', desc: say('лечит врагов рядом'), fell: say('Враги больше не лечатся'), bossDesc: say('босс будет лечиться попаданиями') },
+    wrath:  { id: 'wrath',  name: say('Кристалл Гнева'), icon: '🔥', color: '#ff852b', desc: say('чаще шлёт отряды к Орлу'), fell: say('Орла оставили в покое'), bossDesc: say('босс будет быстрее') },
+    abyss:  { id: 'abyss',  name: say('Кристалл Бездны'), icon: '🌑', color: '#b56eff', desc: say('на этаже темно'), fell: say('На этаже снова светло'), bossDesc: say('босс будет бить кольцами Бездны') }
   };
 
   IS.BUILD_EVOLUTIONS = [
     {
       id: 'storm_net',
-      name: '⚡ Грозовая Сеть',
-      reqText: 'Дрон-спутник + Руна Шторма',
-      desc: 'Дроны бьют молниями врагов рядом с собой.'
+      name: say('⚡ Грозовая Сеть'),
+      reqText: say('Дрон-спутник + Руна Шторма'),
+      desc: say('Дроны бьют молниями врагов рядом с собой.')
     },
     {
       id: 'meteor_rain',
-      name: '☄️ Метеоритный Дождь',
-      reqText: 'Огненная Аура + Руна Инферно',
-      desc: 'Каждые 2.4 с на ближайшего врага падает метеор.'
+      name: say('☄️ Метеоритный Дождь'),
+      reqText: say('Огненная Аура + Руна Инферно'),
+      desc: say('Каждые 2.4 с на ближайшего врага падает метеор.')
     },
     {
       id: 'cryo_shatter_storm',
-      name: '❄️ Осколочный Шторм',
-      reqText: 'Сдвоенный Залп + Руна Мороза',
-      desc: 'Замедленный враг при гибели разлетается на 6 осколков.'
+      name: say('❄️ Осколочный Шторм'),
+      reqText: say('Сдвоенный Залп + Руна Мороза'),
+      desc: say('Замедленный враг при гибели разлетается на 6 осколков.')
     },
     {
       id: 'plague_harvest',
-      name: '☣️ Чумная Жатва',
-      reqText: 'Вампир Цитадели + Руна Чумы',
-      desc: 'Кислота чинит танк и Орла и переходит с убитых на соседей.'
+      name: say('☣️ Чумная Жатва'),
+      reqText: say('Вампир Цитадели + Руна Чумы'),
+      desc: say('Кислота чинит танк и Орла и переходит с убитых на соседей.')
     }
   ];
 
   IS.ABYSS_MUTATIONS = [
-    { id: 'split_kamikaze',    name: 'Деление Камикадзе', word: 'Из элиты вылетают камикадзе',  icon: '💣', desc: 'Убитая элита выпускает 2 камикадзе' },
-    { id: 'vamp_elites',       name: 'Кровожадные Элиты', word: 'Элита лечится, попадая по вам',  icon: '🩸', desc: 'Элита лечится, попадая по вам' },
-    { id: 'hyper_projectiles', name: 'Гипер-снаряды', word: 'Снаряды врагов быстрее',      icon: '⚡', desc: 'Снаряды врагов быстрее на 30%' },
-    { id: 'explosive_death',   name: 'Посмертный Взрыв', word: 'Убитые враги взрываются',   icon: '🔥', desc: 'Убитые враги взрываются через 0.9 с' },
-    { id: 'shielded_vanguard', name: 'Щиты Авангарда', word: 'У всех врагов щиты',     icon: '🛡️', desc: 'У всех врагов щит на 25% HP' },
-    { id: 'double_patrol',     name: 'Двойной Штурм', word: 'Вдвое больше налётов, больше золота',      icon: '🚨', desc: 'Двойные налёты, волны и золото +35%' }
+    { id: 'split_kamikaze',    name: say('Деление Камикадзе'), word: say('Из элиты вылетают камикадзе'),  icon: '💣', desc: say('Убитая элита выпускает 2 камикадзе') },
+    { id: 'vamp_elites',       name: say('Кровожадные Элиты'), word: say('Элита лечится, попадая по вам'),  icon: '🩸', desc: say('Элита лечится, попадая по вам') },
+    { id: 'hyper_projectiles', name: say('Гипер-снаряды'), word: say('Снаряды врагов быстрее'),      icon: '⚡', desc: say('Снаряды врагов быстрее на 30%') },
+    { id: 'explosive_death',   name: say('Посмертный Взрыв'), word: say('Убитые враги взрываются'),   icon: '🔥', desc: say('Убитые враги взрываются через 0.9 с') },
+    { id: 'shielded_vanguard', name: say('Щиты Авангарда'), word: say('У всех врагов щиты'),     icon: '🛡️', desc: say('У всех врагов щит на 25% HP') },
+    { id: 'double_patrol',     name: say('Двойной Штурм'), word: say('Вдвое больше налётов, больше золота'),      icon: '🚨', desc: say('Двойные налёты, волны и золото +35%') }
   ];
 
   // word: what a route card says about the rule. cost and gain with the numbers are in the hint over it;
@@ -1668,7 +1678,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.RIFT_MODIFIERS = [
     {
       id: 'normal',
-      name: 'Обычный спуск',
+      name: say('Обычный спуск'),
       icon: '🌀',
       cost: '',
       gain: '',
@@ -1676,82 +1686,82 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'mirror_ricochet',
-      name: 'Зеркальный Рикошет',
-      word: 'Снаряды рикошетят, редких вещей больше',
+      name: say('Зеркальный Рикошет'),
+      word: say('Снаряды рикошетят, редких вещей больше'),
       icon: '🪞',
-      cost: 'Все снаряды дважды отскакивают от стали',
-      gain: 'Редкие вещи чаще, золото +25%',
+      cost: say('Все снаряды дважды отскакивают от стали'),
+      gain: say('Редкие вещи чаще, золото +25%'),
       mods: { enemyHpMult: 1.05, enemyDmgMult: 1.05, eliteMult: 1.2, lootBonus: 30, goldMult: 1.25, xpMult: 1.20, mirrorRicochet: true }
     },
     {
       id: 'glass_world',
-      name: 'Стеклянный Мир',
-      word: 'Урон у всех вдвое выше, опыта больше',
+      name: say('Стеклянный Мир'),
+      word: say('Урон у всех вдвое выше, опыта больше'),
       icon: '💎',
-      cost: 'Весь урон ×2.2: и ваш, и вражеский',
-      gain: 'Опыт +60%, золото +50%',
+      cost: say('Весь урон ×2.2: и ваш, и вражеский'),
+      gain: say('Опыт +60%, золото +50%'),
       mods: { enemyHpMult: 0.9, enemyDmgMult: 2.2, playerDmgMult: 2.2, eliteMult: 1.3, lootBonus: 20, goldMult: 1.50, xpMult: 1.60, glassWorld: true }
     },
     {
       id: 'blood_pact',
-      name: 'Кровавый Договор',
-      word: 'Танк чинят только убийства',
+      name: say('Кровавый Договор'),
+      word: say('Танк чинят только убийства'),
       icon: '🩸',
-      cost: 'Ремкомплекты не работают',
-      gain: 'Убийство чинит 10% прочности, золото +40%',
+      cost: say('Ремкомплекты не работают'),
+      gain: say('Убийство чинит 10% прочности, золото +40%'),
       mods: { enemyHpMult: 1.15, enemyDmgMult: 1.15, eliteMult: 1.5, lootBonus: 25, goldMult: 1.40, xpMult: 1.30, bloodPact: true }
     },
     {
       id: 'breakout',
-      name: 'Прорыв из Окружения',
-      word: 'Старт в тылу врага, сундуков больше',
+      name: say('Прорыв из Окружения'),
+      word: say('Старт в тылу врага, сундуков больше'),
       icon: '🚨',
-      cost: 'Старт у портала, в тылу врага',
-      gain: '2 золотых сундука, опыт +45%',
+      cost: say('Старт у портала, в тылу врага'),
+      gain: say('2 золотых сундука, опыт +45%'),
       mods: { enemyHpMult: 1.10, enemyDmgMult: 1.12, eliteMult: 1.6, lootBonus: 28, goldMult: 1.45, xpMult: 1.45, breakout: true, extraChests: 2 }
     },
     {
       id: 'abyss_dark',
-      name: 'Затмение Бездны',
-      word: 'Темно, враги крепче, опыта больше',
+      name: say('Затмение Бездны'),
+      word: say('Темно, враги крепче, опыта больше'),
       icon: '🌑',
-      cost: 'Темно, у врагов +20% HP',
-      gain: 'Опыт +55%',
+      cost: say('Темно, у врагов +20% HP'),
+      gain: say('Опыт +55%'),
       mods: { enemyHpMult: 1.20, enemyDmgMult: 1.10, eliteMult: 1.3, lootBonus: 15, goldMult: 1.25, xpMult: 1.55, dark: true }
     },
     {
       id: 'iron_blitz',
-      name: 'Штурмовой Блиц',
-      word: 'Враги быстрее, сундуков больше',
+      name: say('Штурмовой Блиц'),
+      word: say('Враги быстрее, сундуков больше'),
       icon: '⚡',
-      cost: 'Враги быстрее на 22%',
-      gain: '2 золотых сундука, золото +60%',
+      cost: say('Враги быстрее на 22%'),
+      gain: say('2 золотых сундука, золото +60%'),
       mods: { enemyHpMult: 1.05, enemyDmgMult: 1.12, enemySpdMult: 1.22, eliteMult: 1.3, lootBonus: 18, goldMult: 1.60, xpMult: 1.15, extraChests: 2 }
     }
   ];
 
   // Progressive Roguelite Weapon Unlocks (permanently unlocked across runs)
   IS.WEAPON_UNLOCKS = [
-    { style: 'standard', name: 'Штурмовая пушка',       icon: '🔫', starter: true,  reqText: 'Открыто сразу' },
-    { style: 'twin',     name: 'Спаренный автопулемёт', icon: '💥', starter: true,  reqText: 'Открыто сразу' },
-    { style: 'heavy',    name: 'Осадная гаубица',       icon: '💣', starter: true,  reqText: 'Открыто сразу' },
-    { style: 'shotgun',  name: 'Осадная картечница',    icon: '💢', reqType: 'kills',  reqVal: 20, reqText: 'Убить 20 врагов' },
-    { style: 'flame',    name: 'Инферно-огнемёт',       icon: '🔥', reqType: 'bosses', reqVal: 1,  reqText: 'Победить босса' },
-    { style: 'rail',     name: 'Штормовой рельсотрон',  icon: '⇶',  reqType: 'level',  reqVal: 4,  reqText: 'Достичь 4-го уровня' },
-    { style: 'plasma',   name: 'Плазмомёт Теслы',       icon: '⚡', reqType: 'chests', reqVal: 4,  reqText: 'Открыть 4 сундука' },
-    { style: 'frost',    name: 'Крио-копьё',            icon: '❄️', reqType: 'floor',  reqVal: 2,  reqText: 'Дойти до 2-го этажа' },
-    { style: 'acid',     name: 'Чумной кислотомёт',     icon: '☣️', reqType: 'floor',  reqVal: 3,  reqText: 'Дойти до 3-го этажа' },
-    { style: 'gatling',  name: 'Вулкан-Гатлинг',        icon: '🌀', reqType: 'bosses', reqVal: 2,  reqText: 'Победить 2 боссов' },
-    { style: 'lightning', name: 'Грозовая катушка',     icon: '⚡', reqType: 'bosses', reqVal: 3,  reqText: 'Победить 3 боссов' },
-    { style: 'drill',    name: 'Ледяной бур',           icon: '❄️', reqType: 'floor', reqVal: 3,  reqText: 'Дойти до 3-го этажа' },
-    { style: 'disc',     name: 'Пильный дискомёт',      icon: '💥', reqType: 'bosses', reqVal: 4,  reqText: 'Победить 4 боссов' },
-    { style: 'rockets',  name: 'Залповая ракетница',    icon: '🔥', reqType: 'bosses', reqVal: 5,  reqText: 'Победить 5 боссов' },
-    { style: 'beam',     name: 'Призменный лучемёт',    icon: '⚡', reqType: 'bosses', reqVal: 5,  reqText: 'Победить 5 боссов' },
-    { style: 'shard',    name: 'Ледяной осколочник',    icon: '❄️', reqType: 'bosses', reqVal: 6,  reqText: 'Победить 6 боссов' },
-    { style: 'ball',     name: 'Крепостная бомбарда',   icon: '💣', reqType: 'bosses', reqVal: 7,  reqText: 'Победить 7 боссов' },
-    { style: 'mortar',   name: 'Огненная мортира',      icon: '🔥', reqType: 'bosses', reqVal: 8,  reqText: 'Победить 8 боссов' },
-    { style: 'orb',      name: 'Шаровой разрядник',     icon: '⚡', reqType: 'bosses', reqVal: 9,  reqText: 'Победить 9 боссов' },
-    { style: 'harpoon',  name: 'Гарпунная пушка',       icon: '❄️', reqType: 'bosses', reqVal: 10, reqText: 'Победить 10 боссов' }
+    { style: 'standard', name: say('Штурмовая пушка'),       icon: '🔫', starter: true,  reqText: say('Открыто сразу') },
+    { style: 'twin',     name: say('Спаренный автопулемёт'), icon: '💥', starter: true,  reqText: say('Открыто сразу') },
+    { style: 'heavy',    name: say('Осадная гаубица'),       icon: '💣', starter: true,  reqText: say('Открыто сразу') },
+    { style: 'shotgun',  name: say('Осадная картечница'),    icon: '💢', reqType: 'kills',  reqVal: 20, reqText: say('Убить 20 врагов') },
+    { style: 'flame',    name: say('Инферно-огнемёт'),       icon: '🔥', reqType: 'bosses', reqVal: 1,  reqText: say('Победить босса') },
+    { style: 'rail',     name: say('Штормовой рельсотрон'),  icon: '⇶',  reqType: 'level',  reqVal: 4,  reqText: say('Достичь 4-го уровня') },
+    { style: 'plasma',   name: say('Плазмомёт Теслы'),       icon: '⚡', reqType: 'chests', reqVal: 4,  reqText: say('Открыть 4 сундука') },
+    { style: 'frost',    name: say('Крио-копьё'),            icon: '❄️', reqType: 'floor',  reqVal: 2,  reqText: say('Дойти до 2-го этажа') },
+    { style: 'acid',     name: say('Чумной кислотомёт'),     icon: '☣️', reqType: 'floor',  reqVal: 3,  reqText: say('Дойти до 3-го этажа') },
+    { style: 'gatling',  name: say('Вулкан-Гатлинг'),        icon: '🌀', reqType: 'bosses', reqVal: 2,  reqText: say('Победить 2 боссов') },
+    { style: 'lightning', name: say('Грозовая катушка'),     icon: '⚡', reqType: 'bosses', reqVal: 3,  reqText: say('Победить 3 боссов') },
+    { style: 'drill',    name: say('Ледяной бур'),           icon: '❄️', reqType: 'floor', reqVal: 3,  reqText: say('Дойти до 3-го этажа') },
+    { style: 'disc',     name: say('Пильный дискомёт'),      icon: '💥', reqType: 'bosses', reqVal: 4,  reqText: say('Победить 4 боссов') },
+    { style: 'rockets',  name: say('Залповая ракетница'),    icon: '🔥', reqType: 'bosses', reqVal: 5,  reqText: say('Победить 5 боссов') },
+    { style: 'beam',     name: say('Призменный лучемёт'),    icon: '⚡', reqType: 'bosses', reqVal: 5,  reqText: say('Победить 5 боссов') },
+    { style: 'shard',    name: say('Ледяной осколочник'),    icon: '❄️', reqType: 'bosses', reqVal: 6,  reqText: say('Победить 6 боссов') },
+    { style: 'ball',     name: say('Крепостная бомбарда'),   icon: '💣', reqType: 'bosses', reqVal: 7,  reqText: say('Победить 7 боссов') },
+    { style: 'mortar',   name: say('Огненная мортира'),      icon: '🔥', reqType: 'bosses', reqVal: 8,  reqText: say('Победить 8 боссов') },
+    { style: 'orb',      name: say('Шаровой разрядник'),     icon: '⚡', reqType: 'bosses', reqVal: 9,  reqText: say('Победить 9 боссов') },
+    { style: 'harpoon',  name: say('Гарпунная пушка'),       icon: '❄️', reqType: 'bosses', reqVal: 10, reqText: say('Победить 10 боссов') }
   ];
 
   // 5 Mythic Weapon Evolution Recipes — normalized base DPS (~1.35x Rare + signature mechanics & 2 tactical branches!)
@@ -1763,71 +1773,71 @@ window.IronSanctuary = window.IronSanctuary || {};
     {
       id: 'armageddon_volcano',
       inputs: ['flame', 'heavy'],
-      name: 'Вулкан Армагеддона',
+      name: say('Вулкан Армагеддона'),
       icon: '☄️',
       style: 'heavy',
-      desc: 'Ядра поджигают, криты ломают сталь.',
+      desc: say('Ядра поджигают, криты ломают сталь.'),
       base: { dmg: 54, rof: 1.30, projSpeed: 430, brickPower: 4, splash: 98, burn: true, critBreaksSteel: true, knockback: 24, count: 1, spread: 0 },
       affixes: [{ key: 'damagePct', value: 24 }, { key: 'splash', value: 22 }, { key: 'critChance', value: 12 }],
       branches: [
-        { id: 'cataclysm', name: 'Катаклизм', word: 'Огромный взрыв, отбрасывает', desc: 'Радиус взрыва 128, +18% урона, отбрасывает', mods: { dmgMult: 1.18, splash: 128, knockback: 34 } },
-        { id: 'barrage',   name: 'Шквал Магмы', word: 'Три ядра, стреляет чаще',      desc: '3 ядра слабее обычных, +18% скорострельности', mods: { dmgMult: 0.45, count: 3, spread: 0.16, rofMult: 1.18, splash: 78 } }
+        { id: 'cataclysm', name: say('Катаклизм'), word: say('Огромный взрыв, отбрасывает'), desc: say('Радиус взрыва 128, +18% урона, отбрасывает'), mods: { dmgMult: 1.18, splash: 128, knockback: 34 } },
+        { id: 'barrage',   name: say('Шквал Магмы'), word: say('Три ядра, стреляет чаще'),      desc: say('3 ядра слабее обычных, +18% скорострельности'), mods: { dmgMult: 0.45, count: 3, spread: 0.16, rofMult: 1.18, splash: 78 } }
       ]
     },
     {
       id: 'zeus_lance',
       inputs: ['plasma', 'gatling'],
-      name: 'Копьё Зевса',
+      name: say('Копьё Зевса'),
       icon: '🌩️',
       style: 'lightning',
-      desc: 'Луч пробивает врагов и бьёт молнией соседних.',
+      desc: say('Луч пробивает врагов и бьёт молнией соседних.'),
       base: { dmg: 42, rof: 1.75, projSpeed: 880, brickPower: 3, pierce: 4, chainLightning: 5, critBreaksSteel: true, count: 1, spread: 0 },
       affixes: [{ key: 'critChance', value: 14 }, { key: 'critDmg', value: 42 }, { key: 'skillPower', value: 28 }],
       branches: [
-        { id: 'thunderlord', name: 'Владыка Бури', word: 'Молния по многим целям',  desc: 'Молния по 8 целям, +40% мощи умений', mods: { chainLightning: 8, extraAffix: { key: 'skillPower', value: 40 } } },
-        { id: 'sky_sniper',  name: 'Снайпер Небес', word: 'Бьёт насквозь, криты сильнее', desc: 'Пробитие 7, +16% урона, +55% урона крита', mods: { pierce: 7, dmgMult: 1.16, extraAffix: { key: 'critDmg', value: 55 } } }
+        { id: 'thunderlord', name: say('Владыка Бури'), word: say('Молния по многим целям'),  desc: say('Молния по 8 целям, +40% мощи умений'), mods: { chainLightning: 8, extraAffix: { key: 'skillPower', value: 40 } } },
+        { id: 'sky_sniper',  name: say('Снайпер Небес'), word: say('Бьёт насквозь, криты сильнее'), desc: say('Пробитие 7, +16% урона, +55% урона крита'), mods: { pierce: 7, dmgMult: 1.16, extraAffix: { key: 'critDmg', value: 55 } } }
       ]
     },
     {
       id: 'blizzard_scatter',
       inputs: ['frost', 'rail'],
-      name: 'Ледяной Шквал Бури',
+      name: say('Ледяной Шквал Бури'),
       icon: '❄️',
       style: 'frost',
-      desc: 'Веер осколков отбрасывает, криты замораживают.',
+      desc: say('Веер осколков отбрасывает, криты замораживают.'),
       base: { dmg: 10, rof: 1.55, projSpeed: 520, brickPower: 2, pierce: 2, chill: true, critFreeze: true, knockback: 24, count: 6, spread: 0.25 },
       affixes: [{ key: 'critChance', value: 14 }, { key: 'damagePct', value: 20 }, { key: 'fireRatePct', value: 12 }],
       branches: [
-        { id: 'winter_storm', name: 'Вечная Зима', word: 'Широкий веер, отбрасывает',    desc: '8 осколков, сильнее отбрасывает, −15% урона', mods: { count: 8, dmgMult: 0.85, spread: 0.30, knockback: 32 } },
-        { id: 'ice_needle',   name: 'Ледяная Игла', word: 'Кучный веер, бьёт насквозь',   desc: '4 осколка кучно, +45% урона, пробитие 5', mods: { count: 4, spread: 0.11, pierce: 5, dmgMult: 1.45 } }
+        { id: 'winter_storm', name: say('Вечная Зима'), word: say('Широкий веер, отбрасывает'),    desc: say('8 осколков, сильнее отбрасывает, −15% урона'), mods: { count: 8, dmgMult: 0.85, spread: 0.30, knockback: 32 } },
+        { id: 'ice_needle',   name: say('Ледяная Игла'), word: say('Кучный веер, бьёт насквозь'),   desc: say('4 осколка кучно, +45% урона, пробитие 5'), mods: { count: 4, spread: 0.11, pierce: 5, dmgMult: 1.45 } }
       ]
     },
     {
       id: 'plague_shredder',
       inputs: ['flame', 'acid'],
-      name: 'Чумной Шредер',
+      name: say('Чумной Шредер'),
       icon: '☣️',
       style: 'acid',
-      desc: 'Быстрая стрельба кислотой, пули рикошетят.',
+      desc: say('Быстрая стрельба кислотой, пули рикошетят.'),
       base: { dmg: 9.5, rof: 7.6, projSpeed: 590, brickPower: 2, rapid: true, acid: true, ricochet: 2, splash: 26, count: 1, spread: 0.09 },
       affixes: [{ key: 'lifesteal', value: 6 }, { key: 'fireRatePct', value: 16 }, { key: 'damagePct', value: 16 }],
       branches: [
-        { id: 'ricochet_vortex', name: 'Вихрь Рикошетов', word: 'Стреляет чаще, больше рикошетов', desc: '+18% скорострельности, 4 рикошета', mods: { rofMult: 1.18, ricochet: 4 } },
-        { id: 'plague_rain',     name: 'Чумной Дождь', word: 'Большой взрыв, лечит за урон',    desc: 'Радиус взрыва 52, +15% урона, +5% вампиризма', mods: { splash: 52, dmgMult: 1.15, extraAffix: { key: 'lifesteal', value: 5 } } }
+        { id: 'ricochet_vortex', name: say('Вихрь Рикошетов'), word: say('Стреляет чаще, больше рикошетов'), desc: say('+18% скорострельности, 4 рикошета'), mods: { rofMult: 1.18, ricochet: 4 } },
+        { id: 'plague_rain',     name: say('Чумной Дождь'), word: say('Большой взрыв, лечит за урон'),    desc: say('Радиус взрыва 52, +15% урона, +5% вампиризма'), mods: { splash: 52, dmgMult: 1.15, extraAffix: { key: 'lifesteal', value: 5 } } }
       ]
     },
     {
       id: 'imperial_triplex',
       inputs: ['twin', 'standard'],
-      name: 'Имперский Триплекс',
+      name: say('Имперский Триплекс'),
       icon: '👑',
       style: 'twin',
-      desc: 'Залп из нескольких стволов: пробивает и рикошетит.',
+      desc: say('Залп из нескольких стволов: пробивает и рикошетит.'),
       base: { dmg: 12, rof: 2.35, projSpeed: 600, brickPower: 2, pierce: 1, ricochet: 1, critChance: 16, count: 3, spread: 0.11 },
       affixes: [{ key: 'damagePct', value: 22 }, { key: 'critDmg', value: 38 }, { key: 'fireRatePct', value: 12 }],
       branches: [
-        { id: 'five_barrels',   name: 'Пятиствол Императора', word: 'Пять стволов, стреляет чаще', desc: '5 стволов, −32% урона каждого, +12% скорострельности', mods: { count: 5, spread: 0.15, dmgMult: 0.68, rofMult: 1.12 } },
-        { id: 'armor_arbiter',  name: 'Бронебойный Судья', word: 'Бьёт насквозь, криты ломают сталь',    desc: '3 ствола, пробитие 4, +18% урона, криты ломают сталь', mods: { count: 3, pierce: 4, critBreaksSteel: true, dmgMult: 1.18 } }
+        { id: 'five_barrels',   name: say('Пятиствол Императора'), word: say('Пять стволов, стреляет чаще'), desc: say('5 стволов, −32% урона каждого, +12% скорострельности'), mods: { count: 5, spread: 0.15, dmgMult: 0.68, rofMult: 1.12 } },
+        { id: 'armor_arbiter',  name: say('Бронебойный Судья'), word: say('Бьёт насквозь, криты ломают сталь'),    desc: say('3 ствола, пробитие 4, +18% урона, криты ломают сталь'), mods: { count: 3, pierce: 4, critBreaksSteel: true, dmgMult: 1.18 } }
       ]
     }
   ];
@@ -1837,50 +1847,50 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.BASE_UPGRADES = [
     {
       id: 'walls',
-      name: 'Цитадель',
+      name: say('Цитадель'),
       maxLevel: 4,
       gloryCost: [45, 95, 165, 260],
-      desc: 'Орёл и стены крепче'
+      desc: say('Орёл и стены крепче')
     },
     {
       id: 'towers',
-      name: 'Башни',
+      name: say('Башни'),
       maxLevel: 4,
       gloryCost: [55, 110, 180, 280],
-      desc: 'Ставит башню у Орла',
-      more: 'Башни сами стреляют по врагам'
+      desc: say('Ставит башню у Орла'),
+      more: say('Башни сами стреляют по врагам')
     },
     {
       id: 'beacon',
-      name: 'Маяк',
+      name: say('Маяк'),
       maxLevel: 4,
       gloryCost: [40, 85, 150, 240],
-      desc: 'Чинит Орла и ваш танк',
-      more: 'Танк чинится, пока стоит рядом с Орлом'
+      desc: say('Чинит Орла и ваш танк'),
+      more: say('Танк чинится, пока стоит рядом с Орлом')
     },
     {
       id: 'forge',
-      name: 'Кузница',
+      name: say('Кузница'),
       maxLevel: 4,
       gloryCost: [45, 95, 165, 260],
-      desc: 'Дешевле в кузнице',
-      more: 'И редкие вещи там попадаются чаще'
+      desc: say('Дешевле в кузнице'),
+      more: say('И редкие вещи там попадаются чаще')
     },
     {
       id: 'vault',
-      name: 'Сейф',
+      name: say('Сейф'),
       maxLevel: 4,
       gloryCost: [40, 80, 140, 220],
-      desc: 'Ещё место в сейфе',
-      more: 'И даёт немного золота в начале этажа'
+      desc: say('Ещё место в сейфе'),
+      more: say('И даёт немного золота в начале этажа')
     }
   ];
 
   IS.BUILD_BLUEPRINTS = [
-    { id: 'brick',  name: 'Кирпич',   icon: '🧱', art: 'ui_brick',    cost: 15, desc: 'Укрытие, 5 HP' },
-    { id: 'steel',  name: 'Сталь',    icon: '🛡️', art: 'ui_steel',    cost: 45, desc: 'Обычные снаряды её не пробивают' },
-    { id: 'mine',   name: 'Мина',     icon: '💣', art: 'ui_mine',     cost: 28, desc: 'Взрывается под врагом' },
-    { id: 'turret', name: 'Турель',   icon: '🗼', art: 'base_towers', cost: 85, desc: 'Стоит до конца этажа. Можно поставить 4' }
+    { id: 'brick',  name: say('Кирпич'),   icon: '🧱', art: 'ui_brick',    cost: 15, desc: say('Укрытие, 5 HP') },
+    { id: 'steel',  name: say('Сталь'),    icon: '🛡️', art: 'ui_steel',    cost: 45, desc: say('Обычные снаряды её не пробивают') },
+    { id: 'mine',   name: say('Мина'),     icon: '💣', art: 'ui_mine',     cost: 28, desc: say('Взрывается под врагом') },
+    { id: 'turret', name: say('Турель'),   icon: '🗼', art: 'base_towers', cost: 85, desc: say('Стоит до конца этажа. Можно поставить 4') }
   ];
 
   // ==================== BOSS TROPHIES (one per boss from floor 3; each changes a rule and has a price) ====================
@@ -1888,80 +1898,80 @@ window.IronSanctuary = window.IronSanctuary || {};
   // boss: only this boss offers it. The boss of floor 1 gives no trophy, so his saw is a common one.
   // good, bad: the words on a card; gain, cost: the exact rule, in the hint over it
   IS.TROPHIES = [
-    { id: 'saw',      name: 'Пила',               gain: 'Таран режет и сталь, а бьёт вдвое сильнее',             cost: 'Таран откатывается на 40% дольше',
-      good: 'Таран режет сталь и бьёт вдвое сильнее', bad: 'Таран перезаряжается дольше' },
-    { id: 'furnace',  name: 'Печь',               boss: 'moloch',           gain: 'Каждый 6-й выстрел добавляет снаряд мортиры',       cost: 'Танк на 10% медленнее',
-      good: 'Иногда выстрел добавляет снаряд мортиры', bad: 'Танк медленнее' },
-    { id: 'ice',      name: 'Вечный лёд',         boss: 'leviathan',        gain: 'Враги рядом с Орлом замедлены',                     cost: 'Огонь танка больше не поджигает',
-      good: 'Рядом с Орлом враги медленнее', bad: 'Ваш огонь не поджигает', notFor: 'pyro' },
-    { id: 'vat',      name: 'Чумной чан',         boss: 'behemoth',         gain: 'Убитые враги оставляют кислотную лужу',             cost: 'Лужа вредит и танку',
-      good: 'Убитые враги оставляют кислоту', bad: 'Кислота вредит и вам' },
-    { id: 'crown',    name: 'Железная корона',    boss: 'iron_lord',           gain: 'Убитая элита ещё 8 с воюет за вас',                cost: 'У элиты на 20% больше прочности',
-      good: 'Убитая элита недолго воюет за вас', bad: 'Элита крепче' },
-    { id: 'anchor',   name: 'Якорь',              boss: 'drowned_admiral',  gain: 'После секунды на месте выстрелы на 30% сильнее',           cost: 'На ходу выстрелы на 10% слабее',
-      good: 'Если постоять на месте, выстрелы сильнее', bad: 'На ходу выстрелы слабее', notFor: 'cryo_sniper' },
-    { id: 'sting',    name: 'Жало',               boss: 'dune_scorpion',    gain: 'Первый выстрел по целому врагу вдвое сильнее',          cost: 'Скорострельность ниже на 10%',
-      good: 'Первый выстрел по врагу вдвое сильнее', bad: 'Пушка стреляет реже' },
-    { id: 'coil',     name: 'Катушка',            boss: 'archon_tesla',     gain: 'Построенные стены бьют врагов током',         cost: 'Стройка дороже на 30%',
-      good: 'Ваши стены бьют врагов током', bad: 'Стройка дороже' },
-    { id: 'vow',      name: 'Обет',               boss: 'crimson_cardinal', gain: 'Ремкомплект чинит и Орла',                          cost: 'На один ремкомплект меньше',
-      good: 'Ремкомплект чинит и Орла', bad: 'Ремкомплектов меньше' },
-    { id: 'flywheel', name: 'Маховик',            boss: 'gear_juggernaut',  gain: 'Каждое убийство: +2% скорострельности, до 30%',     cost: 'Одно попадание по танку сбрасывает всё',
-      good: 'С каждым убийством пушка стреляет чаще', bad: 'Попадание по танку сбрасывает всё' },
-    { id: 'powder',   name: 'Пороховой погреб',   gain: 'Убитый враг взрывается и поджигает соседей',        cost: 'Танк получает на 10% больше урона',
-      good: 'Убитый враг взрывается и жжёт соседей', bad: 'Урон по танку выше' },
-    { id: 'sapper',   name: 'Сапёрная сумка',     gain: 'Таран оставляет за собой мину',                     cost: 'Таран тратит на 40% больше энергии',
-      good: 'Таран оставляет мину', bad: 'Таран тратит больше энергии' },
-    { id: 'stern',    name: 'Кормовое орудие',    gain: 'Каждый выстрел летит ещё и назад',                       cost: 'Вперёд снаряды на 10% слабее',
-      good: 'Каждый выстрел летит ещё и назад', bad: 'Выстрел вперёд слабее' },
-    { id: 'rime',     name: 'Иней',               gain: 'Крит замедляет врага',                              cost: 'Урон крита ниже на 20%',
-      good: 'Крит замедляет врага', bad: 'Крит слабее' },
-    { id: 'horn',     name: 'Охотничий рог',      gain: 'За убитую элиту: ремкомплект',                      cost: 'За обычных врагов ремкомплекта нет',
-      good: 'За убитую элиту даётся ремкомплект', bad: 'С обычных врагов ремкомплектов нет' },
-    { id: 'ransom',   name: 'Откуп',              gain: 'Треть урона по танку оплачивает золото',             cost: 'Единица урона стоит 1 золото',
-      good: 'Золото оплачивает треть урона по танку', bad: 'Золото тает в бою' },
-    { id: 'brink',    name: 'Последний рубеж',    gain: 'Прочность ниже трети: выстрелы на 40% сильнее',     cost: 'Ремкомплект чинит на треть меньше',
-      good: 'Подбитый танк стреляет сильнее', bad: 'Ремкомплект чинит меньше' },
-    { id: 'sentry',   name: 'Ледовый караул',     gain: 'Снаряды турелей замедляют врагов',                  cost: 'Урон турелей ниже на 20%',
-      good: 'Турели замедляют врагов', bad: 'Турели бьют слабее' },
-    { id: 'mirror',   name: 'Осколок зеркала',    gain: 'Отбитые щитом снаряды взрываются',                  cost: 'Щит откатывается на 30% дольше',
-      good: 'Отбитые щитом снаряды взрываются', bad: 'Щит перезаряжается дольше' },
-    { id: 'leash',    name: 'Цепь Орла',          gain: 'Рядом с Орлом умения откатываются в 1,5 раза быстрее', cost: 'Вдали от Орла: на 15% медленнее',
-      good: 'Возле Орла умения перезаряжаются быстрее', bad: 'Вдали от Орла медленнее' },
+    { id: 'saw',      name: say('Пила'),               gain: say('Таран режет и сталь, а бьёт вдвое сильнее'),             cost: say('Таран откатывается на 40% дольше'),
+      good: say('Таран режет сталь и бьёт вдвое сильнее'), bad: say('Таран перезаряжается дольше') },
+    { id: 'furnace',  name: say('Печь'),               boss: 'moloch',           gain: say('Каждый 6-й выстрел добавляет снаряд мортиры'),       cost: say('Танк на 10% медленнее'),
+      good: say('Иногда выстрел добавляет снаряд мортиры'), bad: say('Танк медленнее') },
+    { id: 'ice',      name: say('Вечный лёд'),         boss: 'leviathan',        gain: say('Враги рядом с Орлом замедлены'),                     cost: say('Огонь танка больше не поджигает'),
+      good: say('Рядом с Орлом враги медленнее'), bad: say('Ваш огонь не поджигает'), notFor: 'pyro' },
+    { id: 'vat',      name: say('Чумной чан'),         boss: 'behemoth',         gain: say('Убитые враги оставляют кислотную лужу'),             cost: say('Лужа вредит и танку'),
+      good: say('Убитые враги оставляют кислоту'), bad: say('Кислота вредит и вам') },
+    { id: 'crown',    name: say('Железная корона'),    boss: 'iron_lord',           gain: say('Убитая элита ещё 8 с воюет за вас'),                cost: say('У элиты на 20% больше прочности'),
+      good: say('Убитая элита недолго воюет за вас'), bad: say('Элита крепче') },
+    { id: 'anchor',   name: say('Якорь'),              boss: 'drowned_admiral',  gain: say('После секунды на месте выстрелы на 30% сильнее'),           cost: say('На ходу выстрелы на 10% слабее'),
+      good: say('Если постоять на месте, выстрелы сильнее'), bad: say('На ходу выстрелы слабее'), notFor: 'cryo_sniper' },
+    { id: 'sting',    name: say('Жало'),               boss: 'dune_scorpion',    gain: say('Первый выстрел по целому врагу вдвое сильнее'),          cost: say('Скорострельность ниже на 10%'),
+      good: say('Первый выстрел по врагу вдвое сильнее'), bad: say('Пушка стреляет реже') },
+    { id: 'coil',     name: say('Катушка'),            boss: 'archon_tesla',     gain: say('Построенные стены бьют врагов током'),         cost: say('Стройка дороже на 30%'),
+      good: say('Ваши стены бьют врагов током'), bad: say('Стройка дороже') },
+    { id: 'vow',      name: say('Обет'),               boss: 'crimson_cardinal', gain: say('Ремкомплект чинит и Орла'),                          cost: say('На один ремкомплект меньше'),
+      good: say('Ремкомплект чинит и Орла'), bad: say('Ремкомплектов меньше') },
+    { id: 'flywheel', name: say('Маховик'),            boss: 'gear_juggernaut',  gain: say('Каждое убийство: +2% скорострельности, до 30%'),     cost: say('Одно попадание по танку сбрасывает всё'),
+      good: say('С каждым убийством пушка стреляет чаще'), bad: say('Попадание по танку сбрасывает всё') },
+    { id: 'powder',   name: say('Пороховой погреб'),   gain: say('Убитый враг взрывается и поджигает соседей'),        cost: say('Танк получает на 10% больше урона'),
+      good: say('Убитый враг взрывается и жжёт соседей'), bad: say('Урон по танку выше') },
+    { id: 'sapper',   name: say('Сапёрная сумка'),     gain: say('Таран оставляет за собой мину'),                     cost: say('Таран тратит на 40% больше энергии'),
+      good: say('Таран оставляет мину'), bad: say('Таран тратит больше энергии') },
+    { id: 'stern',    name: say('Кормовое орудие'),    gain: say('Каждый выстрел летит ещё и назад'),                       cost: say('Вперёд снаряды на 10% слабее'),
+      good: say('Каждый выстрел летит ещё и назад'), bad: say('Выстрел вперёд слабее') },
+    { id: 'rime',     name: say('Иней'),               gain: say('Крит замедляет врага'),                              cost: say('Урон крита ниже на 20%'),
+      good: say('Крит замедляет врага'), bad: say('Крит слабее') },
+    { id: 'horn',     name: say('Охотничий рог'),      gain: say('За убитую элиту: ремкомплект'),                      cost: say('За обычных врагов ремкомплекта нет'),
+      good: say('За убитую элиту даётся ремкомплект'), bad: say('С обычных врагов ремкомплектов нет') },
+    { id: 'ransom',   name: say('Откуп'),              gain: say('Треть урона по танку оплачивает золото'),             cost: say('Единица урона стоит 1 золото'),
+      good: say('Золото оплачивает треть урона по танку'), bad: say('Золото тает в бою') },
+    { id: 'brink',    name: say('Последний рубеж'),    gain: say('Прочность ниже трети: выстрелы на 40% сильнее'),     cost: say('Ремкомплект чинит на треть меньше'),
+      good: say('Подбитый танк стреляет сильнее'), bad: say('Ремкомплект чинит меньше') },
+    { id: 'sentry',   name: say('Ледовый караул'),     gain: say('Снаряды турелей замедляют врагов'),                  cost: say('Урон турелей ниже на 20%'),
+      good: say('Турели замедляют врагов'), bad: say('Турели бьют слабее') },
+    { id: 'mirror',   name: say('Осколок зеркала'),    gain: say('Отбитые щитом снаряды взрываются'),                  cost: say('Щит откатывается на 30% дольше'),
+      good: say('Отбитые щитом снаряды взрываются'), bad: say('Щит перезаряжается дольше') },
+    { id: 'leash',    name: say('Цепь Орла'),          gain: say('Рядом с Орлом умения откатываются в 1,5 раза быстрее'), cost: say('Вдали от Орла: на 15% медленнее'),
+      good: say('Возле Орла умения перезаряжаются быстрее'), bad: say('Вдали от Орла медленнее') },
     // Opened by contracts: they join from the next run and never in the Daily Run
-    { id: 'pump',     contract: true, name: 'Кровавый насос',        gain: 'Каждое убийство чинит 2% прочности',             cost: 'Прочность танка ниже на 15%',
-      good: 'Каждое убийство чинит танк', bad: 'Прочность танка ниже' },
-    { id: 'core',     contract: true, name: 'Бронебойный сердечник', gain: 'Снаряды пробивают ещё двух врагов',              cost: 'Выстрелы на 12% слабее',
-      good: 'Снаряды пробивают врагов насквозь', bad: 'Выстрелы слабее' },
-    { id: 'rod',      contract: true, name: 'Громоотвод',            gain: 'Каждый 5-й выстрел бьёт током трёх врагов',      cost: 'Запас энергии меньше на 25%',
-      good: 'Иногда выстрел бьёт врагов током', bad: 'Запас энергии меньше' },
-    { id: 'clock',    contract: true, name: 'Часовой механизм',      gain: 'После умения пушка 3 с стреляет на 35% чаще',         cost: 'Умения тратят на 25% больше энергии',
-      good: 'После умения пушка стреляет чаще', bad: 'Умения тратят больше энергии' },
-    { id: 'surge',    contract: true, name: 'Разгон',                gain: 'После тарана следующий выстрел втрое сильнее',   cost: 'Сам таран бьёт вдвое слабее',
-      good: 'После тарана выстрел втрое сильнее', bad: 'Сам таран слабее' },
-    { id: 'purse',    contract: true, name: 'Казна',                 gain: 'За каждые 100 золота +2% урона, до 30%',         cost: 'В кузнице всё дороже на 25%',
-      good: 'Чем больше золота, тем сильнее выстрелы', bad: 'В кузнице всё дороже' },
-    { id: 'notches',  contract: true, webp: true, name: 'Зарубки на стволе',     gain: 'Каждый 10-й убитый враг перезаряжает все умения', cost: 'Сами умения откатываются на 25% дольше',
-      good: 'Каждый десятый враг перезаряжает умения', bad: 'Сами умения перезаряжаются дольше' },
-    { id: 'feather',  contract: true, webp: true, name: 'Перо Орла',             gain: 'Пока Орёл цел, выстрелы на 15% сильнее',         cost: 'Если Орёл повреждён, выстрелы на 10% слабее',
-      good: 'Пока Орёл цел, выстрелы сильнее', bad: 'Если Орёл повреждён, выстрелы слабее' },
-    { id: 'bottom',   contract: true, webp: true, name: 'Двойное дно',           gain: 'В каждом сундуке по две вещи',                   cost: 'Обычные враги вещей не роняют',
-      good: 'В каждом сундуке по две вещи', bad: 'Обычные враги вещей не роняют' },
-    { id: 'seal',     contract: true, webp: true, name: 'Пломба',                gain: 'Каждый этаж без покупок в кузнице: +5% урона, до 30%', cost: 'Любая покупка в кузнице срывает пломбу',
-      good: 'Не покупаете в кузнице: выстрелы сильнее', bad: 'Любая покупка срывает пломбу' },
-    { id: 'smoke',    contract: true, webp: true, name: 'Дымовая шашка',         gain: 'Таран оставляет дым, и враги 3 с целят в него',  cost: 'Таран откатывается на 30% дольше',
-      good: 'Таран оставляет дым, враги теряют вас', bad: 'Таран перезаряжается дольше' }
+    { id: 'pump',     contract: true, name: say('Кровавый насос'),        gain: say('Каждое убийство чинит 2% прочности'),             cost: say('Прочность танка ниже на 15%'),
+      good: say('Каждое убийство чинит танк'), bad: say('Прочность танка ниже') },
+    { id: 'core',     contract: true, name: say('Бронебойный сердечник'), gain: say('Снаряды пробивают ещё двух врагов'),              cost: say('Выстрелы на 12% слабее'),
+      good: say('Снаряды пробивают врагов насквозь'), bad: say('Выстрелы слабее') },
+    { id: 'rod',      contract: true, name: say('Громоотвод'),            gain: say('Каждый 5-й выстрел бьёт током трёх врагов'),      cost: say('Запас энергии меньше на 25%'),
+      good: say('Иногда выстрел бьёт врагов током'), bad: say('Запас энергии меньше') },
+    { id: 'clock',    contract: true, name: say('Часовой механизм'),      gain: say('После умения пушка 3 с стреляет на 35% чаще'),         cost: say('Умения тратят на 25% больше энергии'),
+      good: say('После умения пушка стреляет чаще'), bad: say('Умения тратят больше энергии') },
+    { id: 'surge',    contract: true, name: say('Разгон'),                gain: say('После тарана следующий выстрел втрое сильнее'),   cost: say('Сам таран бьёт вдвое слабее'),
+      good: say('После тарана выстрел втрое сильнее'), bad: say('Сам таран слабее') },
+    { id: 'purse',    contract: true, name: say('Казна'),                 gain: say('За каждые 100 золота +2% урона, до 30%'),         cost: say('В кузнице всё дороже на 25%'),
+      good: say('Чем больше золота, тем сильнее выстрелы'), bad: say('В кузнице всё дороже') },
+    { id: 'notches',  contract: true, webp: true, name: say('Зарубки на стволе'),     gain: say('Каждый 10-й убитый враг перезаряжает все умения'), cost: say('Сами умения откатываются на 25% дольше'),
+      good: say('Каждый десятый враг перезаряжает умения'), bad: say('Сами умения перезаряжаются дольше') },
+    { id: 'feather',  contract: true, webp: true, name: say('Перо Орла'),             gain: say('Пока Орёл цел, выстрелы на 15% сильнее'),         cost: say('Если Орёл повреждён, выстрелы на 10% слабее'),
+      good: say('Пока Орёл цел, выстрелы сильнее'), bad: say('Если Орёл повреждён, выстрелы слабее') },
+    { id: 'bottom',   contract: true, webp: true, name: say('Двойное дно'),           gain: say('В каждом сундуке по две вещи'),                   cost: say('Обычные враги вещей не роняют'),
+      good: say('В каждом сундуке по две вещи'), bad: say('Обычные враги вещей не роняют') },
+    { id: 'seal',     contract: true, webp: true, name: say('Пломба'),                gain: say('Каждый этаж без покупок в кузнице: +5% урона, до 30%'), cost: say('Любая покупка в кузнице срывает пломбу'),
+      good: say('Не покупаете в кузнице: выстрелы сильнее'), bad: say('Любая покупка срывает пломбу') },
+    { id: 'smoke',    contract: true, webp: true, name: say('Дымовая шашка'),         gain: say('Таран оставляет дым, и враги 3 с целят в него'),  cost: say('Таран откатывается на 30% дольше'),
+      good: say('Таран оставляет дым, враги теряют вас'), bad: say('Таран перезаряжается дольше') }
   ];
   // What two trophies give only together
   IS.TROPHY_PAIRS = [
-    { ids: ['vat', 'ice'],       text: 'Замедленному врагу лужа вредит вдвое' },
-    { ids: ['vat', 'rime'],      text: 'Замедленному врагу лужа вредит вдвое' },
-    { ids: ['vat', 'sentry'],    text: 'Замедленному врагу лужа вредит вдвое' },
-    { ids: ['vat', 'powder'],    text: 'Лужа горит' },
-    { ids: ['vat', 'coil'],      text: 'Ток из лужи бьёт ещё двух врагов' },
-    { ids: ['mirror', 'powder'], text: 'Отбитые снаряды поджигают' },
-    { ids: ['crown', 'powder'],  text: 'Союзная элита в конце взрывается' },
-    { ids: ['saw', 'sapper'],    text: 'Таран оставляет вторую мину в конце' }
+    { ids: ['vat', 'ice'],       text: say('замедленному врагу лужа вредит вдвое') },
+    { ids: ['vat', 'rime'],      text: say('замедленному врагу лужа вредит вдвое') },
+    { ids: ['vat', 'sentry'],    text: say('замедленному врагу лужа вредит вдвое') },
+    { ids: ['vat', 'powder'],    text: say('лужа горит') },
+    { ids: ['vat', 'coil'],      text: say('ток из лужи бьёт ещё двух врагов') },
+    { ids: ['mirror', 'powder'], text: say('отбитые снаряды поджигают') },
+    { ids: ['crown', 'powder'],  text: say('союзная элита в конце взрывается') },
+    { ids: ['saw', 'sapper'],    text: say('таран оставляет вторую мину в конце') }
   ];
   IS.trophy = function (id) {
     return IS.TROPHIES.find(function (t) { return t.id === id; }) || null;
@@ -1973,62 +1983,62 @@ window.IronSanctuary = window.IronSanctuary || {};
   // 'each' once with every tank, over all runs.
   // hint: a hidden contract shows this instead of its text until it is finished.
   IS.CONTRACTS = [
-    { id: 'dry',     n: 1,   mode: 'run', text: 'Победите босса без ремкомплектов',                         reward: { trophy: 'pump' } },
-    { id: 'paladin', n: 4,   mode: 'max', text: 'Дойдите Паладином до 4-го этажа',                          reward: { kit: 'paladin' },     tank: 'paladin' },
-    { id: 'calm',    n: 1,   mode: 'run', text: 'Пройдите этаж, на котором Орёл не получил урона',          reward: { paint: 'temple' } },
-    { id: 'ash',     n: 100, mode: 'sum', text: 'Сожгите 100 врагов',                                       reward: { paint: 'ash' } },
-    { id: 'rail',    n: 1,   mode: 'run', text: 'Снайпером убейте 3 врагов одним выстрелом рельсотрона', reward: { trophy: 'core' }, tank: 'cryo_sniper' },
-    { id: 'quick',   n: 1,   mode: 'run', text: 'Победите Молоха быстрее чем за минуту',                    reward: { paint: 'coal' } },
-    { id: 'mythic',  n: 1,   mode: 'run', text: 'Соберите мифическую пушку в Кубе',                         reward: { trophy: 'rod' } },
-    { id: 'pyro',    n: 5,   mode: 'max', text: 'Дойдите Пиромантом до 5-го этажа',                         reward: { kit: 'pyro' },        tank: 'pyro' },
-    { id: 'techno',  n: 5,   mode: 'max', text: 'Дойдите Инженером до 5-го этажа',                          reward: { kit: 'techno' },      tank: 'techno' },
-    { id: 'sniper',  n: 5,   mode: 'max', text: 'Дойдите Снайпером до 5-го этажа',                          reward: { kit: 'cryo_sniper' }, tank: 'cryo_sniper' },
-    { id: 'thaw',    n: 1,   mode: 'run', text: 'Победите Левиафана, ни разу не замёрзнув',                 reward: { paint: 'polar' } },
-    { id: 'pact',    n: 2,   mode: 'run', text: 'Пройдите 2 этажа с «Кровавым Договором» за один рейд',    reward: { paint: 'crimson' } },
-    { id: 'guard',   n: 1,   mode: 'run', text: 'Победите босса с 5-го этажа, сохранив Орла почти целым', more: 'У Орла должно остаться не меньше 90% прочности', reward: { trophy: 'clock' } },
-    { id: 'hard5',   n: 1,   mode: 'run', text: 'Победите босса 5-го этажа на «Тяжёлой»',                   reward: { paint: 'steel' } },
-    { id: 'throne',  n: 1,   mode: 'run', text: 'Победите босса 10-го этажа',                               reward: { paint: 'gold' } },
-    { id: 'ram',     n: 1,   mode: 'run', text: 'Убейте элиту тараном',                                     reward: { trophy: 'surge' },    hint: 'Танку не всегда нужна пушка' },
-    { id: 'purse',   n: 1,   mode: 'run', text: 'Держите при себе 1000 золота',                             reward: { trophy: 'purse' },    hint: 'Полный кошель тоже оружие' },
-    { id: 'proud',   n: 2,   mode: 'run', text: 'Откажитесь от двух трофеев за один рейд',                 reward: { paint: 'ghost' },     hint: 'Гордый уходит с пустыми руками' },
+    { id: 'dry',     n: 1,   mode: 'run', text: say('Победите босса без ремкомплектов'),                         reward: { trophy: 'pump' } },
+    { id: 'paladin', n: 4,   mode: 'max', text: say('Дойдите Паладином до 4-го этажа'),                          reward: { kit: 'paladin' },     tank: 'paladin' },
+    { id: 'calm',    n: 1,   mode: 'run', text: say('Пройдите этаж, на котором Орёл не получил урона'),          reward: { paint: 'temple' } },
+    { id: 'ash',     n: 100, mode: 'sum', text: say('Сожгите 100 врагов'),                                       reward: { paint: 'ash' } },
+    { id: 'rail',    n: 1,   mode: 'run', text: say('Снайпером убейте 3 врагов одним выстрелом рельсотрона'), reward: { trophy: 'core' }, tank: 'cryo_sniper' },
+    { id: 'quick',   n: 1,   mode: 'run', text: say('Победите Молоха быстрее чем за минуту'),                    reward: { paint: 'coal' } },
+    { id: 'mythic',  n: 1,   mode: 'run', text: say('Соберите мифическую пушку в Кубе'),                         reward: { trophy: 'rod' } },
+    { id: 'pyro',    n: 5,   mode: 'max', text: say('Дойдите Пиромантом до 5-го этажа'),                         reward: { kit: 'pyro' },        tank: 'pyro' },
+    { id: 'techno',  n: 5,   mode: 'max', text: say('Дойдите Инженером до 5-го этажа'),                          reward: { kit: 'techno' },      tank: 'techno' },
+    { id: 'sniper',  n: 5,   mode: 'max', text: say('Дойдите Снайпером до 5-го этажа'),                          reward: { kit: 'cryo_sniper' }, tank: 'cryo_sniper' },
+    { id: 'thaw',    n: 1,   mode: 'run', text: say('Победите Левиафана, ни разу не замёрзнув'),                 reward: { paint: 'polar' } },
+    { id: 'pact',    n: 2,   mode: 'run', text: say('Пройдите 2 этажа с «Кровавым Договором» за один рейд'),    reward: { paint: 'crimson' } },
+    { id: 'guard',   n: 1,   mode: 'run', text: say('Победите босса с 5-го этажа, сохранив Орла почти целым'), more: say('У Орла должно остаться не меньше 90% прочности'), reward: { trophy: 'clock' } },
+    { id: 'hard5',   n: 1,   mode: 'run', text: say('Победите босса 5-го этажа на «Тяжёлой»'),                   reward: { paint: 'steel' } },
+    { id: 'throne',  n: 1,   mode: 'run', text: say('Победите босса 10-го этажа'),                               reward: { paint: 'gold' } },
+    { id: 'ram',     n: 1,   mode: 'run', text: say('Убейте элиту тараном'),                                     reward: { trophy: 'surge' },    hint: say('Танку не всегда нужна пушка') },
+    { id: 'purse',   n: 1,   mode: 'run', text: say('Держите при себе 1000 золота'),                             reward: { trophy: 'purse' },    hint: say('Полный кошель тоже оружие') },
+    { id: 'proud',   n: 2,   mode: 'run', text: say('Откажитесь от двух трофеев за один рейд'),                 reward: { paint: 'ghost' },     hint: say('Гордый уходит с пустыми руками') },
     // The second half (specs/more-contracts)
-    { id: 'crystals', n: 1,  mode: 'run', text: 'Победите босса, не разбив ни одного кристалла',            reward: { trophy: 'notches' } },
-    { id: 'rams',    n: 30,  mode: 'sum', text: 'Паладином убейте тараном 30 врагов',                       reward: { kit: 'disc' },        tank: 'paladin' },
-    { id: 'rescue',  n: 3,   mode: 'sum', text: 'Освободите экипаж из клетки три раза',                     reward: { paint: 'forest' } },
-    { id: 'escort',  n: 1,   mode: 'run', text: 'Проводите Орла к порталу без единой царапины',             reward: { trophy: 'feather' } },
-    { id: 'forges',  n: 1,   mode: 'run', text: 'Победите босса, пока горят все горны',                     reward: { paint: 'rust' } },
-    { id: 'blaze',   n: 1,   mode: 'run', text: 'Пиромантом подожгите сразу 6 врагов',                      reward: { kit: 'rockets' },     tank: 'pyro' },
-    { id: 'crew',    n: 50,  mode: 'sum', text: 'Турелями Инженера убейте 50 врагов',                       reward: { kit: 'orb' },         tank: 'techno' },
-    { id: 'still',   n: 40,  mode: 'sum', text: 'Снайпером убейте 40 врагов заряженным выстрелом',          reward: { kit: 'harpoon' },     tank: 'cryo_sniper' },
-    { id: 'set',     n: 1,   mode: 'run', text: 'Наденьте полный комплект',                                 reward: { trophy: 'bottom' } },
-    { id: 'hq',      n: 1,   mode: 'run', text: 'Победите босса раньше, чем падёт его штаб',                reward: { eagle: 'bronze' } },
-    { id: 'lava',    n: 1,   mode: 'run', text: 'Убегите от лавы, ни разу не обжёгшись',                    reward: { eagle: 'black' } },
-    { id: 'thrift',  n: 1,   mode: 'run', text: 'Победите босса 5-го этажа, ничего не купив в кузнице',     reward: { trophy: 'seal' } },
-    { id: 'relics',  n: 1,   mode: 'run', text: 'Наденьте три уникальные вещи сразу',                       reward: { paint: 'tiger' } },
-    { id: 'hard10',  n: 1,   mode: 'run', text: 'Победите босса 10-го этажа на «Тяжёлой»',                  reward: { eagle: 'steel' } },
-    { id: 'four',    n: 4,   mode: 'each', text: 'Пройдите 10 этажей каждым из четырёх танков',             reward: { eagle: 'marble' } },
-    { id: 'barrel',  n: 1,   mode: 'run', text: 'Убейте трёх врагов одной бочкой',                          reward: { paint: 'winter' },    hint: 'Не каждый выстрел нужен врагу' },
-    { id: 'rival',   n: 1,   mode: 'run', text: 'Уничтожьте танк соперника',                                reward: { trophy: 'smoke' },    hint: 'Двоим здесь тесно' },
-    { id: 'convoy',  n: 1,   mode: 'run', text: 'Остановите золотой конвой',                                reward: { paint: 'snake' },     hint: 'Золото любит быстрых' }
+    { id: 'crystals', n: 1,  mode: 'run', text: say('Победите босса, не разбив ни одного кристалла'),            reward: { trophy: 'notches' } },
+    { id: 'rams',    n: 30,  mode: 'sum', text: say('Паладином убейте тараном 30 врагов'),                       reward: { kit: 'disc' },        tank: 'paladin' },
+    { id: 'rescue',  n: 3,   mode: 'sum', text: say('Освободите экипаж из клетки три раза'),                     reward: { paint: 'forest' } },
+    { id: 'escort',  n: 1,   mode: 'run', text: say('Проводите Орла к порталу без единой царапины'),             reward: { trophy: 'feather' } },
+    { id: 'forges',  n: 1,   mode: 'run', text: say('Победите босса, пока горят все горны'),                     reward: { paint: 'rust' } },
+    { id: 'blaze',   n: 1,   mode: 'run', text: say('Пиромантом подожгите сразу 6 врагов'),                      reward: { kit: 'rockets' },     tank: 'pyro' },
+    { id: 'crew',    n: 50,  mode: 'sum', text: say('Турелями Инженера убейте 50 врагов'),                       reward: { kit: 'orb' },         tank: 'techno' },
+    { id: 'still',   n: 40,  mode: 'sum', text: say('Снайпером убейте 40 врагов заряженным выстрелом'),          reward: { kit: 'harpoon' },     tank: 'cryo_sniper' },
+    { id: 'set',     n: 1,   mode: 'run', text: say('Наденьте полный комплект'),                                 reward: { trophy: 'bottom' } },
+    { id: 'hq',      n: 1,   mode: 'run', text: say('Победите босса раньше, чем падёт его штаб'),                reward: { eagle: 'bronze' } },
+    { id: 'lava',    n: 1,   mode: 'run', text: say('Убегите от лавы, ни разу не обжёгшись'),                    reward: { eagle: 'black' } },
+    { id: 'thrift',  n: 1,   mode: 'run', text: say('Победите босса 5-го этажа, ничего не купив в кузнице'),     reward: { trophy: 'seal' } },
+    { id: 'relics',  n: 1,   mode: 'run', text: say('Наденьте три уникальные вещи сразу'),                       reward: { paint: 'tiger' } },
+    { id: 'hard10',  n: 1,   mode: 'run', text: say('Победите босса 10-го этажа на «Тяжёлой»'),                  reward: { eagle: 'steel' } },
+    { id: 'four',    n: 4,   mode: 'each', text: say('Пройдите 10 этажей каждым из четырёх танков'),             reward: { eagle: 'marble' } },
+    { id: 'barrel',  n: 1,   mode: 'run', text: say('Убейте трёх врагов одной бочкой'),                          reward: { paint: 'winter' },    hint: say('Не каждый выстрел нужен врагу') },
+    { id: 'rival',   n: 1,   mode: 'run', text: say('Уничтожьте танк соперника'),                                reward: { trophy: 'smoke' },    hint: say('Двоим здесь тесно') },
+    { id: 'convoy',  n: 1,   mode: 'run', text: say('Остановите золотой конвой'),                                reward: { paint: 'snake' },     hint: say('Золото любит быстрых') }
   ];
   // Other starts for a tank: a cannon of its own kind and another first skill, equal strength.
   // The first one has the id of its tank. dmgMult levels the damage with the usual start.
   IS.KITS = {
     paladin: [
-      { id: 'paladin', name: 'Штурмовик', style: 'shotgun', skill: 'shield', weaponName: 'Картечница штурмовика', dmgMult: 1.25 },
-      { id: 'disc', name: 'Пильщик', style: 'disc', skill: 'overcharge', weaponName: 'Дискомёт пильщика', dmgMult: 1 }
+      { id: 'paladin', name: say('Штурмовик'), style: 'shotgun', skill: 'shield', weaponName: say.later('Картечница штурмовика'), dmgMult: 1.25 },
+      { id: 'disc', name: say('Пильщик'), style: 'disc', skill: 'overcharge', weaponName: say.later('Дискомёт пильщика'), dmgMult: 1 }
     ],
     pyro: [
-      { id: 'pyro', name: 'Осадный', style: 'heavy', skill: 'fan', weaponName: 'Гаубица осады', dmgMult: 1.04 },
-      { id: 'rockets', name: 'Ракетчик', style: 'rockets', skill: 'shield', weaponName: 'Полевая ракетница', dmgMult: 0.97 }
+      { id: 'pyro', name: say('Осадный'), style: 'heavy', skill: 'fan', weaponName: say.later('Гаубица осады'), dmgMult: 1.04 },
+      { id: 'rockets', name: say('Ракетчик'), style: 'rockets', skill: 'shield', weaponName: say.later('Полевая ракетница'), dmgMult: 0.97 }
     ],
     techno: [
-      { id: 'techno', name: 'Грозовой', style: 'lightning', skill: 'overcharge', weaponName: 'Грозовая катушка', dmgMult: 1.1 },
-      { id: 'orb', name: 'Шаровой', style: 'orb', skill: 'mortar', weaponName: 'Полевой разрядник', dmgMult: 1.05 }
+      { id: 'techno', name: say('Грозовой'), style: 'lightning', skill: 'overcharge', weaponName: say.later('Грозовая катушка'), dmgMult: 1.1 },
+      { id: 'orb', name: say('Шаровой'), style: 'orb', skill: 'mortar', weaponName: say.later('Полевой разрядник'), dmgMult: 1.05 }
     ],
     cryo_sniper: [
-      { id: 'cryo_sniper', name: 'Рельсовый', style: 'rail', skill: 'mortar', weaponName: 'Полевой рельсотрон', dmgMult: 0.86 },
-      { id: 'harpoon', name: 'Гарпунщик', style: 'harpoon', skill: 'fan', weaponName: 'Гарпун охотника', dmgMult: 0.96 }
+      { id: 'cryo_sniper', name: say('Рельсовый'), style: 'rail', skill: 'mortar', weaponName: say.later('Полевой рельсотрон'), dmgMult: 0.86 },
+      { id: 'harpoon', name: say('Гарпунщик'), style: 'harpoon', skill: 'fan', weaponName: say.later('Гарпун охотника'), dmgMult: 0.96 }
     ]
   };
   IS.kit = function (id) {
@@ -2036,33 +2046,33 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
   // Another metal for the Eagle: the same coat as a paint of a tank
   IS.EAGLES = [
-    { id: 'bronze', name: 'Бронзовый Орёл',  color: '#8a5a34', light: 1.25 },
-    { id: 'steel',  name: 'Стальной Орёл',   color: '#7b8794', light: 1.35 },
-    { id: 'black',  name: 'Чёрный Орёл',     color: '#3a3940', light: 0.9 },
-    { id: 'marble', name: 'Мраморный Орёл',  color: '#d9d4c8', light: 1.7 }
+    { id: 'bronze', name: say('Бронзовый Орёл'),  color: '#8a5a34', light: 1.25 },
+    { id: 'steel',  name: say('Стальной Орёл'),   color: '#7b8794', light: 1.35 },
+    { id: 'black',  name: say('Чёрный Орёл'),     color: '#3a3940', light: 0.9 },
+    { id: 'marble', name: say('Мраморный Орёл'),  color: '#d9d4c8', light: 1.7 }
   ];
   IS.eagle = function (id) {
     return IS.EAGLES.find(function (e) { return e.id === id; }) || null;
   };
   // color: the coat over the armour, muted as army paint is; light: how much the metal under it is lightened. cost: for Glory.
   IS.PAINTS = [
-    { id: 'temple',  name: 'Храмовая',  color: '#52705f', light: 1.35 },
-    { id: 'ash',     name: 'Пепельная', color: '#7d786f', light: 1.3 },
-    { id: 'coal',    name: 'Угольная',  color: '#46454a', light: 1.0 },
-    { id: 'polar',   name: 'Полярная',  color: '#b4bec1', light: 1.45 },
-    { id: 'crimson', name: 'Багровая',  color: '#7e2a26', light: 1.3 },
-    { id: 'steel',   name: 'Стальная',  color: '#4c627c', light: 1.4 },
-    { id: 'gold',    name: 'Золотая',   color: '#a07d34', light: 1.4 },
-    { id: 'ghost',   name: 'Призрачная', color: '#5f5478', light: 1.4 },
+    { id: 'temple',  name: say('Храмовая'),  color: '#52705f', light: 1.35 },
+    { id: 'ash',     name: say('Пепельная'), color: '#7d786f', light: 1.3 },
+    { id: 'coal',    name: say('Угольная'),  color: '#46454a', light: 1.0 },
+    { id: 'polar',   name: say('Полярная'),  color: '#b4bec1', light: 1.45 },
+    { id: 'crimson', name: say('Багровая'),  color: '#7e2a26', light: 1.3 },
+    { id: 'steel',   name: say('Стальная'),  color: '#4c627c', light: 1.4 },
+    { id: 'gold',    name: say('Золотая'),   color: '#a07d34', light: 1.4 },
+    { id: 'ghost',   name: say('Призрачная'), color: '#5f5478', light: 1.4 },
     // art: a pattern from assets/paints in place of one colour
-    { id: 'forest',  name: 'Лесная',    art: 'forest', light: 1.5 },
-    { id: 'rust',    name: 'Ржавая',    art: 'rust', light: 1.45 },
-    { id: 'tiger',   name: 'Тигровая',  art: 'tiger', light: 1.4 },
-    { id: 'winter',  name: 'Зимняя',    art: 'winter', light: 1.35 },
-    { id: 'snake',   name: 'Змеиная',   art: 'snake', light: 1.4 },
-    { id: 'marsh',   name: 'Болотная',  color: '#5c6236', light: 1.35, cost: 400 },
-    { id: 'sand',    name: 'Песчаная',  color: '#a08760', light: 1.4, cost: 700 },
-    { id: 'amber',   name: 'Янтарная',  color: '#9c5626', light: 1.35,  cost: 1200 }
+    { id: 'forest',  name: say('Лесная'),    art: 'forest', light: 1.5 },
+    { id: 'rust',    name: say('Ржавая'),    art: 'rust', light: 1.45 },
+    { id: 'tiger',   name: say('Тигровая'),  art: 'tiger', light: 1.4 },
+    { id: 'winter',  name: say('Зимняя'),    art: 'winter', light: 1.35 },
+    { id: 'snake',   name: say('Змеиная'),   art: 'snake', light: 1.4 },
+    { id: 'marsh',   name: say('Болотная'),  color: '#5c6236', light: 1.35, cost: 400 },
+    { id: 'sand',    name: say('Песчаная'),  color: '#a08760', light: 1.4, cost: 700 },
+    { id: 'amber',   name: say('Янтарная'),  color: '#9c5626', light: 1.35,  cost: 1200 }
   ];
   IS.paint = function (id) {
     return IS.PAINTS.find(function (p) { return p.id === id; }) || null;
@@ -2077,47 +2087,47 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.ITEM_SETS = {
     inferno: {
       id: 'inferno',
-      name: 'Комплект Пекла',
-      of: 'Пекла',
+      name: say('Комплект Пекла'),
+      of: say.later('Пекла'),
       color: '#ff6e2e',
       art: 'tal_fire_aura',
-      bonus2Title: 'Пылающий След',
-      bonus2Desc: 'Танк на ходу поджигает врагов рядом. Радиус взрыва +25%.',
-      bonus4Title: 'Детонация Пепла',
-      bonus4Desc: 'Горящий враг при гибели взрывается: 140% урона, поджигает соседей.'
+      bonus2Title: say('Пылающий След'),
+      bonus2Desc: say('Танк на ходу поджигает врагов рядом. Радиус взрыва +25%.'),
+      bonus4Title: say('Детонация Пепла'),
+      bonus4Desc: say('Горящий враг при гибели взрывается: 140% урона, поджигает соседей.')
     },
     storm: {
       id: 'storm',
-      name: 'Комплект Грозы',
-      of: 'Грозы',
+      name: say('Комплект Грозы'),
+      of: say.later('Грозы'),
       color: '#66b8ff',
       art: 'tal_chain',
-      bonus2Title: 'Грозовой Рывок',
-      bonus2Desc: 'Таран бьёт молниями вокруг и оглушает на 1.1 с. Его откат −25%.',
-      bonus4Title: 'Матрица Теслы',
-      bonus4Desc: 'Каждые 2.2 с молния бьёт 3 врагов. Умения дешевле на 25%.'
+      bonus2Title: say('Грозовой Рывок'),
+      bonus2Desc: say('Таран бьёт молниями вокруг и оглушает на 1.1 с. Его откат −25%.'),
+      bonus4Title: say('Матрица Теслы'),
+      bonus4Desc: say('Каждые 2.2 с молния бьёт 3 врагов. Умения дешевле на 25%.')
     },
     citadel: {
       id: 'citadel',
-      name: 'Комплект Цитадели',
-      of: 'Цитадели',
+      name: say('Комплект Цитадели'),
+      of: say.later('Цитадели'),
       color: '#ffd85e',
       art: 'base_walls',
-      bonus2Title: 'Благословение Орла',
-      bonus2Desc: 'Рядом с Орлом: +22% урона, −20% урона по танку. Каждый 3-й выстрел чинит Орла на 12 HP.',
-      bonus4Title: 'Несокрушимый Бастион',
-      bonus4Desc: 'Турели стреляют чаще на 45%. Раз в 8 с барьер гасит удар.'
+      bonus2Title: say('Благословение Орла'),
+      bonus2Desc: say('Рядом с Орлом: +22% урона, −20% урона по танку. Каждый 3-й выстрел чинит Орла на 12 HP.'),
+      bonus4Title: say('Несокрушимый Бастион'),
+      bonus4Desc: say('Турели стреляют чаще на 45%. Раз в 8 с барьер гасит удар.')
     },
     abyss: {
       id: 'abyss',
-      name: 'Комплект Пустоты',
-      of: 'Пустоты',
+      name: say('Комплект Пустоты'),
+      of: say.later('Пустоты'),
       color: '#d175ff',
       art: 'ui_rift',
-      bonus2Title: 'Жатва Крови',
-      bonus2Desc: '+10% вампиризма, +18% шанса крита. После крита враг получает +25% урона.',
-      bonus4Title: 'Эхо Пустоты',
-      bonus4Desc: 'Каждый 4-й выстрел: ещё 3 снаряда сквозь стены, 130% урона.'
+      bonus2Title: say('Жатва Крови'),
+      bonus2Desc: say('+10% вампиризма, +18% шанса крита. После крита враг получает +25% урона.'),
+      bonus4Title: say('Эхо Пустоты'),
+      bonus4Desc: say('Каждый 4-й выстрел: ещё 3 снаряда сквозь стены, 130% урона.')
     }
   };
   IS.ITEM_SET_IDS = ['inferno', 'storm', 'citadel', 'abyss'];

@@ -4,6 +4,7 @@
 // IS.BOSS_MOVES, the ways to aim, strike and draw in SHAPES below.
 (function (IS) {
   'use strict';
+  var say = IS.say;
   var Game = IS.Game, Renderer = IS.Renderer, U = IS.UTILS, TS = IS.TILE_SIZE, T = IS.TILES;
   var EAGLE_ROOM = 150; // a ram, a leap and a tunnel stop here
   var GUARDS = { leviathan: ['cryo'], behemoth: ['kamikaze'], iron_lord: ['tesla', 'kamikaze'] };
@@ -925,7 +926,7 @@
     boss.linkedPylon = best;
     boss.teslaWardActive = true;
     this.lightningArcs.push({ x1: best.x, y1: best.y, x2: boss.x, y2: boss.y, life: 0.4, maxLife: 0.4 });
-    this.ui.addLog('⚡ Архонт заряжается от пилона. Сбейте пилон, чтобы его оглушить');
+    this.ui.addLog(say('⚡ Архонт заряжается от пилона. Сбейте пилон, чтобы его оглушить'));
   };
 
   // ==================== HOW IT LOOKS ====================

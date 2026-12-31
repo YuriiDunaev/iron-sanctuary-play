@@ -1,6 +1,7 @@
 window.IronSanctuary = window.IronSanctuary || {};
 
 (function (IS) {
+  var say = IS.say;
   var T = IS.TILES;
   var TS = IS.TILE_SIZE;
   var U = IS.UTILS;
@@ -273,12 +274,12 @@ window.IronSanctuary = window.IronSanctuary || {};
         return;
       }
       if (code === 'KeyM' && !self.ui.riftOpen) {
-        self.ui.addLog(IS.Sound.toggleMute() ? 'Звук выключен [M]' : 'Звук включён [M]');
+        self.ui.addLog(IS.Sound.toggleMute() ? say('Звук выключен [M]') : say('Звук включён [M]'));
         return;
       }
       if (code === 'KeyN' && !self.ui.riftOpen) {
         var mMuted = IS.Sound.toggleMusicMute();
-        self.ui.addLog(mMuted ? 'Музыка выключена [N]' : 'Музыка включена [N]');
+        self.ui.addLog(mMuted ? say('Музыка выключена [N]') : say('Музыка включена [N]'));
         return;
       }
       if (self.ui.paused || self.ui.riftOpen) return;
@@ -470,7 +471,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         if (Array.isArray(raw.discoveredRecipes)) def.discoveredRecipes = raw.discoveredRecipes;
         if (Array.isArray(raw.vault)) {
           def.vault = raw.vault;
-          def.vault.forEach(IS.Loot.tidyName);
+          def.vault.forEach(IS.Loot.renew);
           if (IS.Loot && IS.Loot.syncUidCounter) IS.Loot.syncUidCounter(def.vault);
         }
         if (raw.baseUpgrades) def.baseUpgrades = Object.assign(def.baseUpgrades, raw.baseUpgrades);
@@ -610,8 +611,8 @@ window.IronSanctuary = window.IronSanctuary || {};
         if (this.ui && p && IS.isNativeWeapon(p.classId, u.style)) {
           IS.Sound.playLevelUp();
           // At the start of a floor the task is read, so the news is a quiet line
-          if (this.startHold) this.ui.addLog('Новое оружие: ' + u.name);
-          else this.ui.showBanner('Новое оружие: ' + u.icon + ' ' + u.name, 'unique');
+          if (this.startHold) this.ui.addLog(say('Новое оружие: {name}', { name: u.name }));
+          else this.ui.showBanner(say('Новое оружие: {name}', { name: u.icon + ' ' + u.name }), 'unique');
         }
       }
     }
@@ -654,8 +655,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (newlyUnlocked.length > 0) {
       if (!silent && this.ui) {
         IS.Sound.playLevelUp();
-        var names = newlyUnlocked.map(function (x) { return x.name + (x.hotkey ? ' [' + x.hotkey + ']' : ''); }).join(' и ');
-        this.ui.showBanner('Открыто: ' + names, 'unique');
+        var names = newlyUnlocked.map(function (x) { return x.name + (x.hotkey ? ' [' + x.hotkey + ']' : ''); }).reduce(function (a, b) { return say('{a} и {b}', { a: a, b: b }); });
+        this.ui.showBanner(say('Открыто: {what}', { what: names }), 'unique');
         this.ui.updateHud(true);
       }
     }
@@ -775,11 +776,11 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype.getBaseTier = function () {
     var b = (!this.fairDaily && this.meta && this.meta.baseUpgrades) || {};
     var sum = (b.walls || 0) + (b.towers || 0) + (b.beacon || 0) + (b.forge || 0) + (b.vault || 0);
-    if (sum >= 16) return { tier: 5, name: 'Имперский Храм Стали', total: sum };
-    if (sum >= 11) return { tier: 4, name: 'Золотая Цитадель', total: sum };
-    if (sum >= 6)  return { tier: 3, name: 'Укреплённый Бастион', total: sum };
-    if (sum >= 2)  return { tier: 2, name: 'Каменный Форпост', total: sum };
-    return { tier: 1, name: 'Руины Святилища', total: sum };
+    if (sum >= 16) return { tier: 5, name: say('Имперский Храм Стали'), total: sum };
+    if (sum >= 11) return { tier: 4, name: say('Золотая Цитадель'), total: sum };
+    if (sum >= 6)  return { tier: 3, name: say('Укреплённый Бастион'), total: sum };
+    if (sum >= 2)  return { tier: 2, name: say('Каменный Форпост'), total: sum };
+    return { tier: 1, name: say('Руины Святилища'), total: sum };
   };
 
   Game.prototype._spawnBaseDefenseTowers = function () {
@@ -1055,9 +1056,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     });
     fs.lootDrops.forEach(function (d) {
       if (OLD_BONUSES[d.kind]) d.kind = OLD_BONUSES[d.kind];
-      if (d.kind === 'item') IS.Loot.tidyUnique(d.data);
+      if (d.kind === 'item') IS.Loot.renew(d.data);
     });
-    fs.shopItems.forEach(IS.Loot.tidyUnique);
+    fs.shopItems.forEach(IS.Loot.renew);
   }
 
   Game.prototype._restoreFloorState = function (fs, portalOpen) {
@@ -1078,7 +1079,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     FLOOR_LISTS.forEach(function (k) { self[k] = fs[k]; });
     this.altars = fs.altars.map(function (o) {
       var al = reviveEntity(IS.DarkAltar, o);
-      al.roleMeta = IS.ALTAR_ROLES[al.role] || al.roleMeta; // an older save carries the older name
+      al.roleMeta = al.role === 'hq' ? IS.HQ_ROLE : IS.ALTAR_ROLES[al.role] || al.roleMeta; // the save carries older words
       return al;
     });
     this.altarsTotal = Math.max(this.altarsTotal, this.altars.length); // an older save has no total
@@ -1092,6 +1093,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     // shake off the enemies of a running cursed chest trial by leaving and coming back
     var trial = fs.activeEvent && fs.activeEvent.kind === 'cursed_chest' && fs.activeEvent.activated;
     this.enemies = portalOpen && !trial ? [] : fs.enemies.map(function (o) { return reviveEntity(IS.EnemyTank, o); });
+    this.enemies.forEach(function (e) { e.tellName(); });
     this.walls = this.enemies.filter(function (e) { return e.typeId === 'shieldbearer' && e.strikeOn && e.wing; });
     if (portalOpen) {
       this.siegeTriggered = true;
@@ -1225,7 +1227,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // "Тяжёлая" or "Вознесение 4"
   Game.prototype.difficultyLabel = function (id, level) {
-    return level > 0 ? 'Вознесение ' + level : IS.difficultyRules(id).name;
+    return level > 0 ? say('Вознесение {n}', { n: level }) : IS.difficultyRules(id).name;
   };
 
   Game.prototype._startLoop = function () {
@@ -1741,7 +1743,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // "Этаж 3", from the second circle on "Круг 2 · Этаж 3"
   Game.prototype.floorLabel = function (floor, circle, short) {
-    return (circle > 1 ? 'Круг ' + circle + ' · ' : '') + 'Этаж ' + this.shownFloor(floor, short);
+    return (circle > 1 ? say('Круг {n}', { n: circle }) + ' · ' : '') + say('Этаж {n}', { n: this.shownFloor(floor, short) });
   };
 
   Game.prototype.getPowerLevel = function () {
@@ -1855,7 +1857,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     p.energy = p.stats.maxEnergy;
     p.flaskCharges = p.maxFlaskCharges;
     this.loadFloor(1, IS.RIFT_MODIFIERS[0], 'altars');
-    this.ui.showBanner('Новый круг: ' + this.difficultyLabel(this.runDifficulty, this.activeAscension), 'unique');
+    this.ui.showBanner(say('Новый круг: {name}', { name: this.difficultyLabel(this.runDifficulty, this.activeAscension) }), 'unique');
     return true;
   };
 
@@ -1933,15 +1935,15 @@ window.IronSanctuary = window.IronSanctuary || {};
       p.hp = p.stats.maxHp;
       p.flaskCharges = Math.min(p.maxFlaskCharges, p.flaskCharges + 1);
       this.eagleHp = Math.min(this.eagleMaxHp, this.eagleHp + 350);
-      this.ui.addLog('🛡️ Привал: танк починен, Орлу +350 HP, +1 ремкомплект');
+      this.ui.addLog(say('🛡️ Привал: танк починен, Орлу +350 HP, +1 ремкомплект'));
     } else if (bonusId === 'vault') {
       var nRoom = this.map.rooms[0];
       var spot = nRoom && this._findFreeSpotInRoom(nRoom, 0);
       if (spot) this.chests.push(new IS.TreasureChest(spot.x, spot.y, 'golden'));
-      this.ui.addLog('💎 Тайник: лишний золотой сундук, золото +25%');
+      this.ui.addLog(say('💎 Тайник: лишний золотой сундук, золото +25%'));
     } else if (bonusId === 'forge') {
       this.map.rebuildEagleWalls(true, [p], this.getBaseUpgradeLevel('walls'));
-      this.ui.addLog('🔨 Полевая кузница: стены крепче, цены −30%');
+      this.ui.addLog(say('🔨 Полевая кузница: стены крепче, цены −30%'));
     } else if (bonusId === 'elite') {
       // He is promised on the card of the path: if his room is full, he stands at the nearest free place
       var eRoom = this.map.rooms[1] || this.map.rooms[0];
@@ -1949,10 +1951,10 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (eSpot) {
         var guard = new IS.EnemyTank(eSpot.x, eSpot.y, 'heavy', this.map.floor, 'unique', (this.activeRift && this.activeRift.mods) || {}, this.abyssMutations);
         guard.uid = this.entitySeq++;
-        guard.name = 'Хранитель Реликвии';
+        guard.tellName('guard');
         guard.guaranteedUniqueDrop = true;
         this.enemies.push(guard);
-        this.ui.addLog('⚔️ На этаже Хранитель Реликвии. С него выпадет уникальный предмет');
+        this.ui.addLog(say('⚔️ На этаже Хранитель Реликвии. С него выпадет уникальный предмет'));
       }
     }
   };
@@ -1972,8 +1974,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     var secs = Math.floor((this.runElapsedSec || 0) % 60);
     var tStr = mins + ':' + (secs < 10 ? '0' : '') + secs;
     var ePct = this.eagleMaxHp > 0 ? Math.round((this.eagleHp / this.eagleMaxHp) * 100) : 0;
-    var tag = info && info.victory ? '🏆 Победа' : ('Этаж ' + (info.floor || 1) + '/' + (IS.CAMPAIGN_FLOORS || 10));
-    return 'TANKONAUT · ' + seed + ' | ' + clsDef.name + ' | ' + tag + ' | Счёт: ' + (info.dailyScore || 0) + ' | Время ' + tStr + ' | Орёл ' + ePct + '%' + (this.touchAim ? ' | Автоприцел' : '');
+    var tag = info && info.victory ? say('🏆 Победа') : say('Этаж {n}/{all}', { n: info.floor || 1, all: IS.CAMPAIGN_FLOORS || 10 });
+    return ['TANKONAUT · ' + seed, clsDef.name, tag, say('Счёт: {n}', { n: info.dailyScore || 0 }), say('Время {time}', { time: tStr }), say('Орёл {n}%', { n: ePct })]
+      .concat(this.touchAim ? say('Автоприцел') : []).join(' | ');
   };
 
   // The day a Daily Run belongs to: it may end after midnight
@@ -2120,10 +2123,9 @@ window.IronSanctuary = window.IronSanctuary || {};
         var fx = rObj.cx * TS + TS / 2;
         var fy = rObj.cy * TS + TS / 2;
         this.map.setTile(rObj.cx, rObj.cy, T.FLOOR);
-        this.forgeZones.push({ x: fx, y: fy, radius: 74, progress: 0, captured: false, spawnCd: 1, label: 'Горн' });
+        this.forgeZones.push({ x: fx, y: fy, radius: 74, progress: 0, captured: false, spawnCd: 1 });
       }
     } else if (this.floorMode === 'hunt') {
-      var names = ['Железный Жнец', 'Багровый Палач', 'Грозовой Сталкер'];
       this.huntTargetsTotal = 3;
       this.huntTargetsKilled = 0;
       this.huntEnrageTimer = 22;
@@ -2140,7 +2142,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         var hType = kinds[(from + hi) % kinds.length];
         var titan = new IS.EnemyTank(hSpot.x, hSpot.y, hType, floorNum, 'unique', rm, this.abyssMutations);
         titan.uid = this.entitySeq++;
-        titan.name = '🎯 ' + names[hi];
+        titan.tellName('hunt' + (hi + 1));
         titan.isHuntTarget = true;
         titan.maxHp = Math.round(titan.maxHp * 1.45);
         titan.hp = titan.maxHp;
@@ -2265,7 +2267,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var gun = new IS.EnemyTank(at.x + (k % 2 ? 2 : -2) * TS, at.y + (k > 1 ? 2 : -2) * TS, rule.gun, floorNum, 'normal', rm, this.abyssMutations);
       gun.uid = this.entitySeq++;
       gun.fixed = true;
-      gun.name = 'Пушка форта';
+      gun.tellName('gun');
       gun.range = rule.gunRange;
       gun.hp = gun.maxHp = Math.round(gun.maxHp * rule.gunHp);
       this.enemies.push(gun);
@@ -2301,10 +2303,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!this.siegeTriggered) this._startBossSiege();
     else if (!this.activeBoss) {
       this._leaveOpen(hq.x, hq.y);
-      this.ui.showBanner('Штаб разбит, портал открыт', 'unique');
+      this.ui.showBanner(say('Штаб разбит, портал открыт'), 'unique');
       return;
     }
-    this.ui.showBanner('Штаб разбит, отрядов больше не будет', 'unique');
+    this.ui.showBanner(say('Штаб разбит, отрядов больше не будет'), 'unique');
   };
 
   // "Run for the portal": the Eagle is there already, the portal is lit, the find of the boss lies before it
@@ -2383,7 +2385,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     IS.Contracts.note(this, 'cleared', { rule: this.activeRift && this.activeRift.id });
     IS.Contracts.note(this, 'away');
     IS.Sound.playLevelUp();
-    this.ui.showBanner('Вы ушли от лавы', 'unique');
+    this.ui.showBanner(say('Вы ушли от лавы'), 'unique');
   };
 
   // The floor is done: the portal opens here
@@ -2506,16 +2508,16 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype.getFloorGoal = function () {
     var p = this.player, eagle = this.map.getEagleWorldPos();
     var ends = this.isShortRun && this.map.floor === IS.SHORT.last; // with its boss, and no portal
-    var out = { step: 0, text: '', note: ends ? 'Дальше: последний босс' : 'Дальше: босс и портал', targets: [], target: null, top: 46, done: 0, total: 0, share: null };
+    var out = { step: 0, text: '', note: ends ? say('Дальше: последний босс') : say('Дальше: босс и портал'), targets: [], target: null, top: 46, done: 0, total: 0, share: null };
     if (this.map.portalOpen) {
       out.step = 2;
-      out.text = 'Заезжайте в портал';
+      out.text = say('Заезжайте в портал');
       out.note = '';
       out.top = 56;
       out.targets = [this.map.getPortalWorldPos()];
     } else if (this.activeBoss || (this.siegeTriggered && !this._hqStands())) {
       out.step = 1;
-      out.text = 'Уничтожьте босса';
+      out.text = say('Уничтожьте босса');
       out.note = (IS.TASKS[this.floorMode] || IS.TASKS.altars).boss;
       out.top = 74;
       out.targets = this.activeBoss ? [this.activeBoss] : [];
@@ -2526,17 +2528,17 @@ window.IronSanctuary = window.IronSanctuary || {};
         out.total = 4;
         out.done = Math.max(0, this.siegePrepTimer > 0 ? this.siegeWave : this.siegeWave - 1);
         if (this.siegePrepTimer > 0) {
-          out.note = { left: 'Волна придёт слева', right: 'Волна придёт справа' }[(this.siegeDoor || {}).side] || 'Волна придёт от портала';
-          if (IS.Lessons.open(this, 'build')) out.note += '. Стройка: B';
+          out.note = { left: say('Волна придёт слева'), right: say('Волна придёт справа') }[(this.siegeDoor || {}).side] || say('Волна придёт от портала');
+          if (IS.Lessons.open(this, 'build')) out.note += say('. Стройка: B');
         }
       } else if (this.floorMode === 'escort') {
         var block = this.roadBlock();
         out.targets = [block || eagle];
         out.lights = [block || eagle, this.map.getPortalWorldPos()]; // who is driven and where to
         out.share = Math.min(1, this.escortProgress / IS.TASKS.escort.bossAt);
-        if (block) out.note = 'Дорогу закрыла баррикада. Расстреляйте её';
-        else if (U.dist(p.x, p.y, eagle.x, eagle.y) >= 240) out.note = 'Вернитесь к Орлу, без вас он стоит';
-        else if (this._enemyWithin(eagle.x, eagle.y, 62)) out.note = 'Враг не даёт Орлу проехать';
+        if (block) out.note = say('Дорогу закрыла баррикада. Расстреляйте её');
+        else if (U.dist(p.x, p.y, eagle.x, eagle.y) >= 240) out.note = say('Вернитесь к Орлу, без вас он стоит');
+        else if (this._enemyWithin(eagle.x, eagle.y, 62)) out.note = say('Враг не даёт Орлу проехать');
       } else if (this.floorMode === 'forges') {
         out.targets = this.forgeZones.filter(function (z) { return !z.captured; });
         out.total = this.forgeZones.length;
@@ -2547,7 +2549,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         out.targets = titans.concat(sleeper);
         out.arrow = titans.length ? titans : sleeper; // the boss is the last one
         out.total = this.huntTargetsTotal + sleeper.length;
-        if (sleeper.length) out.note = 'Последним проснётся босс';
+        if (sleeper.length) out.note = say('Последним проснётся босс');
         out.done = this.huntTargetsKilled;
         out.top = 78;
       } else if (this.floorMode === 'rescue' && this.cage) {
@@ -2556,21 +2558,21 @@ window.IronSanctuary = window.IronSanctuary || {};
         out.lights = [{ x: cage.x, y: cage.y - 60 }]; // behind the cage, so that the man in it is seen
         out.top = 84;
         out.share = cage.guards ? 1 - guards / cage.guards : 1;
-        if (cage.shut) out.note = U.dist(p.x, p.y, cage.x, cage.y) <= IS.TASKS.rescue.radius ? 'Враги рядом не дают открыть клетку' : 'Разбейте охрану у клетки';
-        else out.note = 'Путь свободен. Подъезжайте к клетке';
+        if (cage.shut) out.note = U.dist(p.x, p.y, cage.x, cage.y) <= IS.TASKS.rescue.radius ? say('Враги рядом не дают открыть клетку') : say('Разбейте охрану у клетки');
+        else out.note = say('Путь свободен. Подъезжайте к клетке');
       } else if (this.floorMode === 'hq' && this._hqStands()) {
         var hq = this._hqStands();
         out.targets = [hq];
         out.lights = [{ x: hq.x, y: hq.y - 62 }];
         out.top = 88;
         out.share = 1 - hq.hp / hq.maxHp;
-        out.note = this.siegeTriggered ? 'Босса больше нет, остался штаб' : 'Когда он наполовину разбит, выйдет босс';
+        out.note = this.siegeTriggered ? say('Босса больше нет, остался штаб') : say('Когда он наполовину разбит, выйдет босс');
       } else if (this.floorMode === 'run' && this.lava) {
         var gate = this.map.getPortalWorldPos();
         out.targets = [gate];
         out.top = 56;
         out.share = U.clamp(1 - U.dist(p.x, p.y, gate.x, gate.y) / this.lava.way, 0, 1);
-        out.note = 'Портал уже открыт';
+        out.note = say('Портал уже открыт');
       } else {
         out.targets = this.altars;
         out.top = 68;
@@ -3026,7 +3028,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     IS.Bestiary.update(this);
 
     if (this.player.dead || this.player.hp <= 0) {
-      this._triggerGameOver(this.inLava(this.player) ? 'Танк сгорел в лаве' : 'Танк уничтожен');
+      this._triggerGameOver(this.inLava(this.player) ? say('Танк сгорел в лаве') : say('Танк уничтожен'));
       return;
     }
 
@@ -3361,7 +3363,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype.toggleAutoFire = function () {
     this.setAutoFire(!this.autoFire);
-    this.ui.showBanner(this.autoFire ? 'Автоогонь включён' : 'Автоогонь выключен. Огонь: ЛКМ', '');
+    this.ui.showBanner(this.autoFire ? say('Автоогонь включён') : say('Автоогонь выключен. Огонь: ЛКМ'), '');
     this.ui.updateHud();
   };
 
@@ -3390,7 +3392,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype.triggerLevelShockwave = function () {
     var p = this.player;
     this.spawnParticles(p.x, p.y, '#ffd85e', 34, 210);
-    this.addFloatingText(p.x, p.y - 30, 'Уровень ' + p.level, '#ffd85e', 20);
+    this.addFloatingText(p.x, p.y - 30, say('Уровень {n}', { n: p.level }), '#ffd85e', 20);
     var waveDmg = Math.round(p.stats.finalDmg * 2.4);
     for (var i = this.enemies.length - 1; i >= 0; i--) {
       var e = this.enemies[i];
@@ -4067,7 +4069,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!p || this.fightStands() || !IS.Lessons.open(this, 'skill' + (slotIdx + 1))) return;
     if (!p.isSkillSlotUnlocked(slotIdx)) {
       var req = IS.ACTIVE_SLOTS[slotIdx] ? IS.ACTIVE_SLOTS[slotIdx].unlockLevel : 2;
-      this.addFloatingText(p.x, p.y - 24, 'Слот с уровня ' + req, '#b8a894', 11);
+      this.addFloatingText(p.x, p.y - 24, say('Слот с уровня {n}', { n: req }), '#b8a894', 11);
       return;
     }
     var sid = p.skillLoadout[slotIdx];
@@ -4346,7 +4348,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var ord = IS.CREW_ORDERS && IS.CREW_ORDERS[this.selectedCrewOrderId];
     var def = IS.CREW_ROSTER.find(function (c) { return c.id === this.selectedCrewOrderId; }.bind(this));
     if (this.ui && ord && def) {
-      this.ui.addLog('🎖️ Приказ [V]: ' + ord.name);
+      this.ui.addLog(say('🎖️ Приказ [V]: {name}', { name: ord.name }));
       this.ui.updateHud(true);
     }
   };
@@ -4356,7 +4358,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!p || p.dead || this.fightStands()) return false;
     var cid = this.getActiveCrewOrderId();
     if (!cid) {
-      if (this.ui && this.isCrewLessonOpen('commander')) this.ui.addLog('Приказы откроются на этаже 2');
+      if (this.ui && this.isCrewLessonOpen('commander')) this.ui.addLog(say('Приказы откроются на этаже 2'));
       return false;
     }
     if ((this.crewOrderCd || 0) > 0) return false;
@@ -4378,7 +4380,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (best) {
         best.markedTimer = 8.0;
         this.spawnShockRing(best.x, best.y, 85, '#ffd85e');
-        this.addFloatingText(best.x, best.y - best.radius - 14, 'Метка: +35% урона', '#ffd85e', 14);
+        this.addFloatingText(best.x, best.y - best.radius - 14, say('Метка: +35% урона'), '#ffd85e', 14);
       } else {
         p.overchargeTimer = Math.max(p.overchargeTimer || 0, 3.0);
         this.spawnShockRing(p.x, p.y, 90, '#ffd85e');
@@ -4390,7 +4392,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.driverSurgeTimer = 4.5;
       this.spawnShockRing(p.x, p.y, 95, '#ff8a3d');
       this.spawnParticles(p.x, p.y, '#ff9c38', 22, 160);
-      this.addFloatingText(p.x, p.y - 26, 'Форсаж +' + healAmt + ' HP', '#ffad42', 14);
+      this.addFloatingText(p.x, p.y - 26, say('Форсаж +{n} HP', { n: healAmt }), '#ffad42', 14);
       IS.Sound.playSkill('dash');
     } else if (cid === 'gunner') {
       var ang = p.turretAngle;
@@ -4405,7 +4407,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         style: 'rail', color: '#ff5268', life: 0.9
       }));
       IS.Sound.playSkill('overcharge');
-      this.addFloatingText(p.x, p.y - 26, 'Пробой', '#ff5268', 14);
+      this.addFloatingText(p.x, p.y - 26, say('Пробой'), '#ff5268', 14);
     } else if (cid === 'loader') {
       var enGain = Math.round(p.stats.maxEnergy * 0.60);
       p.energy = Math.min(p.stats.maxEnergy, p.energy + enGain);
@@ -4414,7 +4416,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
       this.spawnShockRing(p.x, p.y, 115, '#6ec6ff');
       this.spawnParticles(p.x, p.y, '#8ef0ff', 24, 170);
-      this.addFloatingText(p.x, p.y - 26, '+' + enGain + ' энергии', '#6ec6ff', 14);
+      this.addFloatingText(p.x, p.y - 26, say('+{n} энергии', { n: enGain }), '#6ec6ff', 14);
       IS.Sound.playSkill('shield');
     }
 
@@ -4436,7 +4438,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (this.buildMode) {
       this.ui.closeModals();
       this.ui.renderBuildBar();
-      if (!IS.Gamepad.on) this.ui.addLog(IS.Touch.on ? '🏗️ Стройка: коснитесь пола' : '🏗️ Стройка: клик по полу. Выбор: 1–4, выход: ПКМ или Esc');
+      if (!IS.Gamepad.on) this.ui.addLog(IS.Touch.on ? say('🏗️ Стройка: коснитесь пола') : say('🏗️ Стройка: клик по полу. Выбор: 1–4, выход: ПКМ или Esc'));
     }
   };
 
@@ -4455,7 +4457,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var p = this.player;
     var price = this.blueprintCost(bp);
     if (p.gold < price) {
-      this.ui.addLog(bp.name + ': нужно ' + price + '●');
+      this.ui.addLog(say('{name}: нужно {n}●', { name: bp.name, n: price }));
       return false;
     }
     var c = Math.floor(wx / TS);
@@ -4497,7 +4499,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     } else if (bp.id === 'turret') {
       var permCount = this.turrets.filter(function (t) { return t.permanent && !t.isBaseTower && !t.forge; }).length;
       if (permCount >= 4) {
-        this.ui.addLog('На этаже уже 4 турели, больше нельзя');
+        this.ui.addLog(say('На этаже уже 4 турели, больше нельзя'));
         return false;
       }
       var tDmg = Math.round(p.stats.finalDmg * 0.85 * (1 + p.stats.skillPower / 100) * (1 + (p.stats.turretDmgBonus || 0)));
@@ -4662,7 +4664,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (this.fightStands()) return;
     var rm = (this.activeRift && this.activeRift.mods) || {};
     if (rm.bloodPact) {
-      this.addFloatingText(p.x, p.y - 24, 'Чинят только убийства', '#ff5c77', 11);
+      this.addFloatingText(p.x, p.y - 24, say('Чинят только убийства'), '#ff5c77', 11);
       return;
     }
     if (p.dead || p.hp <= 0 || p.flaskCharges <= 0) return;
@@ -4738,8 +4740,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   // What a new item changed, for the pickup card: the biggest changes first.
   Game.prototype._statChanges = function (a, b) {
     var list = [
-      ['Урон', 'finalDmg'], ['Прочность', 'maxHp'], ['Броня', 'armor'],
-      ['Скорость', 'moveSpeed'], ['Энергия', 'maxEnergy']
+      [say('Урон'), 'finalDmg'], [say('Прочность'), 'maxHp'], [say('Броня'), 'armor'],
+      [say('Скорость'), 'moveSpeed'], [say('Энергия'), 'maxEnergy']
     ].map(function (s) {
       var d = Math.round((b[s[1]] || 0) - (a[s[1]] || 0));
       return { text: s[0] + ' ' + (d > 0 ? '+' : '−') + Math.abs(d), good: d > 0, d: d, rel: Math.abs(d) / Math.max(1, a[s[1]] || 1) };
@@ -4762,7 +4764,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var res = this.player.equipDirect(item);
     IS.Sound.playLootDrop(item.rarity);
     var changes = this._statChanges(before, this.player.stats);
-    if (res.soldGold > 0) changes.push({ text: 'старое продано +' + res.soldGold + ' ●', good: true });
+    if (res.soldGold > 0) changes.push({ text: say('старое продано +{n} ●', { n: res.soldGold }), good: true });
     this.addFloatingText(this.player.x, this.player.y - 26, '▲ ' + item.name, '#7bff8d', 14);
     this.ui.showPickupCard(IS.Icons.itemSrc(item), item.name, changes, IS.RARITIES[item.rarity].color);
     this.ui.updateHud();
@@ -4778,7 +4780,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.player.gold += gold;
     this.goldEarned += gold;
     IS.Sound.playGold();
-    this.addFloatingText(this.player.x, this.player.y - 22, '+' + gold + ' ● продано', '#ffd54f', 12);
+    this.addFloatingText(this.player.x, this.player.y - 22, say('+{n} ● продано', { n: gold }), '#ffd54f', 12);
     return true;
   };
 
@@ -4868,18 +4870,19 @@ window.IronSanctuary = window.IronSanctuary || {};
       var it = this.lootDrops[dropIdx].data;
       var sign = this.compareToWorn(it).sign;
       var sellG = Math.max(5, Math.round(it.value * 0.65));
-      var tag = sign > 0 ? '▲ лучше' : (sign < 0 ? '▼ хуже' : 'почти как надетая');
-      if (IS.Touch.on) this.ui.setContextPrompt((sign > 0 ? 'Лучше: ' : (sign < 0 ? 'Хуже: ' : 'Почти такая же: ')) + it.name, [['Надеть', 'equipNearestGroundItem'], ['Продать: ' + sellG + '●', 'sellNearestGroundItem']]);
-      else if (IS.Gamepad.on) this.ui.setContextPrompt('[Z] Надеть: ' + it.name + ' ' + tag + ' · держать: продать ' + sellG + '●');
-      else this.ui.setContextPrompt('[Z] Надеть: ' + it.name + ' (' + tag + ') · [X] Продать за ' + sellG + '●');
+      var tag = sign > 0 ? say('▲ лучше') : (sign < 0 ? say('▼ хуже') : say('почти как надетая'));
+      var names = { name: it.name, tag: tag, n: sellG };
+      if (IS.Touch.on) this.ui.setContextPrompt((sign > 0 ? say('Лучше: {name}', names) : (sign < 0 ? say('Хуже: {name}', names) : say('Почти такая же: {name}', names))), [[say('Надеть'), 'equipNearestGroundItem'], [say('Продать: {n}●', names), 'sellNearestGroundItem']]);
+      else if (IS.Gamepad.on) this.ui.setContextPrompt(say('[Z] Надеть: {name} {tag} · держать: продать {n}●', names));
+      else this.ui.setContextPrompt(say('[Z] Надеть: {name} ({tag}) · [X] Продать за {n}●', names));
       return;
     }
     if (this.map.portalOpen) {
       var pt = this.map.getPortalWorldPos();
       if (U.dist(p.x, p.y, pt.x, pt.y) < 92) {
         this.ui.setContextPrompt(this.portalGraceTimer > 0
-          ? 'Соберите добычу. Портал через ' + Math.ceil(this.portalGraceTimer) + ' с'
-          : 'Заезжайте в портал: ' + (this.circleNext ? 'новый круг' : 'этаж ' + this.shownFloor(this.map.floor + 1, this.isShortRun)));
+          ? say('Соберите добычу. Портал через {n} с', { n: Math.ceil(this.portalGraceTimer) })
+          : this.circleNext ? say('Заезжайте в портал: новый круг') : say('Заезжайте в портал: этаж {n}', { n: this.shownFloor(this.map.floor + 1, this.isShortRun) }));
         return;
       }
     }
@@ -4899,7 +4902,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     // From the table: an altar in an older save carries the older texts
     var meta = best && IS.ALTAR_ROLES[best.role];
     if (!meta) return '';
-    return meta.name + ': ' + meta.desc + (this.siegeTriggered || !IS.Lessons.open(this, 'early') ? '' : '. Если уцелеет, ' + meta.bossDesc);
+    return meta.name + ': ' + (this.siegeTriggered || !IS.Lessons.open(this, 'early') ? meta.desc
+      : say('{what}. Если уцелеет, {boss}', { what: meta.desc, boss: meta.bossDesc }));
   };
 
   Game.prototype._findFreeSpotNear = function (wx, wy, rad) {
@@ -5334,7 +5338,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     next.aggro = true;
     this.spawnShockRing(next.x, next.y, 90, '#ff4d4d');
     IS.Sound.playAlarm();
-    this.ui.showBanner('🎯 Титан вышел на охоту за вами', 'danger');
+    this.ui.showBanner(say('🎯 Титан вышел на охоту за вами'), 'danger');
   };
 
   // A captured forge shoots at everybody near it until the floor ends or somebody puts it out
@@ -5376,7 +5380,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             this.turrets.push(new IS.SentryTurret(prp.x, prp.y, tDmg, 9999, true));
             IS.Sound.playLevelUp();
             this.spawnShockRing(prp.x, prp.y, 85, '#6eff80');
-            this.addFloatingText(prp.x, prp.y - 24, 'Турель захвачена', '#6eff80', 14);
+            this.addFloatingText(prp.x, prp.y - 24, say('Турель захвачена'), '#6eff80', 14);
             this.props.splice(i, 1);
           }
         } else if (prp.capture > 0) {
@@ -5399,7 +5403,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.spawnParticles(b.x, b.y, col, 26, 200);
     this.spawnShockRing(b.x, b.y, rad, col);
     this.spawnBlast(b.x, b.y, rad, b.element === 'cryo' || b.element === 'acid' ? b.element : 'fire');
-    this.addFloatingText(b.x, b.y - 20, b.element === 'cryo' ? 'Холод' : (b.element === 'acid' ? 'Кислота' : 'Взрыв'), col, 14);
+    this.addFloatingText(b.x, b.y - 20, b.element === 'cryo' ? say('Холод') : (b.element === 'acid' ? say('Кислота') : say('Взрыв')), col, 14);
 
     // Apply elemental effect + chain reactions to all enemies in radius!
     for (var i = this.enemies.length - 1; i >= 0; i--) {
@@ -5433,7 +5437,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var dmg = Math.round(this.player.stats.finalDmg * 1.9);
     IS.Sound.playSkill('overcharge');
     this.spawnShockRing(pylon.x, pylon.y, 110, '#c48aff');
-    this.addFloatingText(pylon.x, pylon.y - 22, 'Разряд', '#d4a6ff', 13);
+    this.addFloatingText(pylon.x, pylon.y - 22, say('Разряд'), '#d4a6ff', 13);
     for (var i = this.enemies.length - 1; i >= 0; i--) {
       if (i >= this.enemies.length) i = this.enemies.length - 1;
       if (i < 0) break;
@@ -5454,7 +5458,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.lightningArcs.push({ x1: pylon.x, y1: pylon.y, x2: ab.x, y2: ab.y, life: 0.55, maxLife: 0.55 });
       this.spawnShockRing(ab.x, ab.y, 135, '#78d2ff');
       ab.takeDamage(shockDmg, true, this, true);
-      this.addFloatingText(ab.x, ab.y - ab.radius - 16, 'Оглушён', '#78d2ff', 16);
+      this.addFloatingText(ab.x, ab.y - ab.radius - 16, say('Оглушён'), '#78d2ff', 16);
     }
     // Arc to another Tesla Pylon!
     for (var pi = 0; pi < this.props.length; pi++) {
@@ -5480,7 +5484,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (kind === 'convoy') {
       var conv = new IS.EnemyTank(sp.x, sp.y, 'scout', this.map.floor, 'unique', rm, this.abyssMutations);
       conv.uid = this.entitySeq++;
-      conv.name = 'Золотой конвой';
+      conv.tellName('convoy');
       conv.color = '#d99e26';
       conv.trim = '#fff099';
       conv.isConvoy = true;
@@ -5489,14 +5493,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       conv.hp = conv.maxHp;
       this.enemies.push(conv);
       this.activeEvent = { kind: 'convoy', entity: conv, timer: 28, coinTick: 1.0, x: conv.x, y: conv.y };
-      this.ui.showBanner('💰 Золотой конвой уходит к порталу', 'unique');
+      this.ui.showBanner(say('💰 Золотой конвой уходит к порталу'), 'unique');
     } else if (kind === 'cursed_chest') {
       this.activeEvent = { kind: 'cursed_chest', x: sp.x, y: sp.y, activated: false, timer: 18, spawnCd: 2.0 };
-      this.ui.showBanner('☠️ На этаже проклятый сундук', 'unique');
+      this.ui.showBanner(say('☠️ На этаже проклятый сундук'), 'unique');
     } else {
       var riv = new IS.EnemyTank(sp.x, sp.y, 'soldier', this.map.floor, 'unique', rm, this.abyssMutations);
       riv.uid = this.entitySeq++;
-      riv.name = 'Танк-соперник';
+      riv.tellName('rival');
       riv.color = '#6e1b4f';
       riv.trim = '#ff66cc';
       riv.isRival = true;
@@ -5506,7 +5510,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       riv.hp = riv.maxHp;
       this.enemies.push(riv);
       this.activeEvent = { kind: 'rival', entity: riv, x: riv.x, y: riv.y };
-      this.ui.showBanner('⚔️ На этаже танк-соперник', 'danger');
+      this.ui.showBanner(say('⚔️ На этаже танк-соперник'), 'danger');
     }
   };
 
@@ -5544,7 +5548,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (ev.timer <= 0 || U.dist(cEn.x, cEn.y, pt.x, pt.y) < 50) {
         var idx = this.enemies.indexOf(cEn);
         if (idx !== -1) this.enemies.splice(idx, 1);
-        this.ui.addLog('💰 Золотой конвой ушёл');
+        this.ui.addLog(say('💰 Золотой конвой ушёл'));
         this.activeEvent = null;
       }
     } else if (ev.kind === 'cursed_chest') {
@@ -5552,7 +5556,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         if (U.dist(p.x, p.y, ev.x, ev.y) < 42) {
           ev.activated = true;
           IS.Sound.playAlarm();
-          this.ui.showBanner('☠️ Продержитесь 18 с', 'danger');
+          this.ui.showBanner(say('☠️ Продержитесь 18 с'), 'danger');
         }
       } else {
         ev.timer -= dt;
@@ -5633,7 +5637,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             if (en.typeId === 'gear_juggernaut' && !(en.steamVulnerableTimer > 0)) {
               en.steamVulnerableTimer = 6.5;
               this.spawnShockRing(en.x, en.y, 95, '#ffcf5c');
-              this.addFloatingText(en.x, en.y - 30, 'Броня вскрыта', '#ffcf5c', 14);
+              this.addFloatingText(en.x, en.y - 30, say('Броня вскрыта'), '#ffcf5c', 14);
             }
             en.takeDamage(Math.round(14 * this.getPowerLevel()), false, this, true);
           }
@@ -5799,7 +5803,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.raidWarning = Object.assign(this._raidDoor(), { left: R.warn });
     IS.Sound.playBossHorn();
     if (!IS.Lessons.saysNext(this, 'eagle') && !IS.Lessons.saysNext(this, 'raid')) {
-      this.ui.showBanner(this.raidWarning.hq ? 'Из штаба вышел отряд к Орлу' : { left: 'Отряд прорывается к Орлу слева', right: 'Отряд прорывается к Орлу справа', front: 'Отряд врага идёт к Орлу' }[this.raidWarning.side], 'danger');
+      this.ui.showBanner(this.raidWarning.hq ? say('Из штаба вышел отряд к Орлу') : { left: say('Отряд прорывается к Орлу слева'), right: say('Отряд прорывается к Орлу справа'), front: say('Отряд врага идёт к Орлу') }[this.raidWarning.side], 'danger');
     }
   };
 
@@ -5898,8 +5902,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (this.time > this.siegeConfirmUntil) {
       this.siegeConfirmUntil = this.time + 3.5;
       var bonus = this.floorMode === 'altars' ? this.altars.length : 0;
-      var extraMsg = bonus > 0 ? (' Он будет сильнее, но уникальных предметов: +' + bonus) : '';
-      this.ui.showBanner('Нажмите ещё раз, чтобы вызвать босса.' + extraMsg, bonus > 0 ? 'unique' : '');
+      var extraMsg = bonus > 0 ? ' ' + say('Он будет сильнее, но уникальных предметов: +{n}', { n: bonus }) : '';
+      this.ui.showBanner(say('Нажмите ещё раз, чтобы вызвать босса.') + extraMsg, bonus > 0 ? 'unique' : '');
       return;
     }
     this._startBossSiege(this.running && !!this.rafId);
@@ -5986,7 +5990,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     // Floor 11+ Abyss Chimera Boss: inherits a second boss's special attack kit!
     if (this.map.theme.chimeraBossId) {
       boss.chimeraBossId = this.map.theme.chimeraBossId;
-      boss.name = 'Химера: ' + boss.name;
+      boss.tellName();
     }
     return boss;
   };
@@ -6097,7 +6101,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         e.speed *= 1.48;
         e.fireRate *= 0.72;
         this.spawnParticles(e.x, e.y, '#ff3636', 18, 150);
-        this.addFloatingText(e.x, e.y - 22, 'Берсерк', '#ff4747', 14);
+        this.addFloatingText(e.x, e.y - 22, say('Берсерк'), '#ff4747', 14);
       }
 
       // Decide target & aggro: wake up on proximity, LOS, damage, or raider/boss duty
@@ -7010,7 +7014,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       t.rest = rule.rest;
       idle.slice(0, rule.calls).forEach(function (e) { e.aggro = true; });
       IS.Sound.playAlarm();
-      self.addFloatingText(p.x, p.y - 30, 'Вас заметили', '#ff8a5c', 14);
+      self.addFloatingText(p.x, p.y - 30, say('Вас заметили'), '#ff8a5c', 14);
     });
   };
 
@@ -7154,7 +7158,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (pr.critFreeze && pr.isCrit && en.stunImmunity <= 0 && Math.random() < Math.min(1, pCoeff * 1.15)) {
         en.stunTimer = Math.max(en.stunTimer, en.tier === 'boss' ? 0.55 : 1.7);
         if (en.tier === 'boss') en.stunImmunity = 3.0;
-        this.addFloatingText(en.x, en.y - 20, 'Заморожен', '#8cf5ff', 12);
+        this.addFloatingText(en.x, en.y - 20, say('Заморожен'), '#8cf5ff', 12);
       }
     }
     // Corrosive Acid DoT + 20% armor melt!
@@ -7181,7 +7185,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var extraJumps = en.acidTimer > 0 ? 3 : 0;
       var elecMult = en.acidTimer > 0 ? 1.45 : 1.0;
       if (extraJumps > 0) {
-        this.addFloatingText(en.x, en.y - 26, 'Электролиз', '#a3ff66', 14);
+        this.addFloatingText(en.x, en.y - 26, say('Электролиз'), '#a3ff66', 14);
         this.spawnShockRing(en.x, en.y, 64, '#9cff5c');
       }
       this._doChainLightning(en, pr.damage * 0.65 * elecMult, pr.chainLightning + extraJumps);
@@ -7501,7 +7505,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             al.hp -= altarDmg;
             al.hitFlash = 0.1;
             IS.Sound.playHit(pr.isCrit);
-            this.addFloatingText(al.x, al.y - 20, shieldAltarMult < 1 ? (altarDmg + ' (щит)') : String(altarDmg), shieldAltarMult < 1 ? '#73c2ff' : '#ff85a2', 13);
+            this.addFloatingText(al.x, al.y - 20, shieldAltarMult < 1 ? say('{n} (щит)', { n: altarDmg }) : String(altarDmg), shieldAltarMult < 1 ? '#73c2ff' : '#ff85a2', 13);
             this.spawnParticles(pr.x, pr.y, al.roleMeta ? al.roleMeta.color : '#ff3870', 6, 90);
             if (al.hp <= 0) {
               this._onAltarDestroyed(a);
@@ -7578,7 +7582,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             p.shieldHp = Math.max(0, p.shieldHp - Math.round(pr.damage * 0.25));
             if (p.shieldHp <= 0) p.shieldTimer = 0; // Claude fix: drop visual shield when depleted!
             IS.Sound.playSteelHit();
-            this.addFloatingText(p.x, p.y - 20, 'Отражено', '#73c2ff', 12);
+            this.addFloatingText(p.x, p.y - 20, say('Отражено'), '#73c2ff', 12);
             continue;
           }
 
@@ -7630,7 +7634,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     en._shatterIcd = this.time + 0.55;
     en.slowTimer = 0;
     var shatterDmg = Math.round(baseDmg * 1.45);
-    this.addFloatingText(en.x, en.y - 28, 'Раскол', '#8cf5ff', 15);
+    this.addFloatingText(en.x, en.y - 28, say('Раскол'), '#8cf5ff', 15);
     this.spawnParticles(en.x, en.y, '#9cf8ff', 20, 190);
     this.spawnShockRing(en.x, en.y, 92, '#80f4ff');
     IS.Sound.playSkill('nova');
@@ -7651,7 +7655,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var wx = c * TS + TS / 2;
     var wy = r * TS + TS / 2;
     this.spawnParticles(wx, wy, '#ff7326', 12, 110);
-    this.addFloatingText(wx, wy - 12, 'Пожар', '#ff8c33', 11);
+    this.addFloatingText(wx, wy - 12, say('Пожар'), '#ff8c33', 11);
     for (var i = this.enemies.length - 1; i >= 0; i--) {
       if (i >= this.enemies.length) i = this.enemies.length - 1;
       if (i < 0) break;
@@ -7777,7 +7781,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           if (U.dist(m.x, m.y, en.x, en.y) <= m.radius + en.radius) {
             if (en.typeId === 'gear_juggernaut' && !(en.steamVulnerableTimer > 0)) {
               en.steamVulnerableTimer = 6.5;
-              this.addFloatingText(en.x, en.y - 30, 'Броня вскрыта', '#ffcf5c', 14);
+              this.addFloatingText(en.x, en.y - 30, say('Броня вскрыта'), '#ffcf5c', 14);
             }
             if (en.slowTimer > 0 || en.stunTimer > 0) this._triggerShatter(en, m.damage * 0.7);
             en.takeDamage(en.tier === 'boss' ? Math.round(m.damage * bMult) : m.damage, true, this);
@@ -7899,12 +7903,12 @@ window.IronSanctuary = window.IronSanctuary || {};
       // Far away, and not told a moment ago
       if (this.time > this.eagleSaid + 15 && U.dist(pos.x, pos.y, this.player.x, this.player.y) > IS.QUICK.near) {
         this.eagleSaid = this.time;
-        this.ui.showBanner('Орёл под огнём', 'danger');
+        this.ui.showBanner(say('Орёл под огнём'), 'danger');
       }
     }
     if (this.eagleHp <= 0) {
       IS.Sound.playExplosion(true);
-      this._triggerGameOver('Орёл разрушен');
+      this._triggerGameOver(say('Орёл разрушен'));
     }
   };
 
@@ -7971,7 +7975,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       p.flaskKills = 0;
       if (p.flaskCharges < p.maxFlaskCharges) {
         p.flaskCharges++;
-        this.addFloatingText(p.x, p.y - 26, '+1 ремкомплект', '#ff8570', 12);
+        this.addFloatingText(p.x, p.y - 26, say('+1 ремкомплект'), '#ff8570', 12);
       }
     }
     p.flywheel = Math.min(15, p.flywheel + 1);
@@ -8133,8 +8137,8 @@ window.IronSanctuary = window.IronSanctuary || {};
           this.dropLoot(en.x + U.rand(-48, 48), en.y + U.rand(-48, 48), 'item', bItem);
         });
       }
-      if (!shortEnd) this.ui.showBanner(hqStands ? 'Босс уничтожен, остался штаб' : 'Босс уничтожен, портал открыт', 'unique');
-      if (eagleWhole && !shortEnd) this.ui.showBanner('Орёл цел, за это ещё одна находка');
+      if (!shortEnd) this.ui.showBanner(hqStands ? say('Босс уничтожен, остался штаб') : say('Босс уничтожен, портал открыт'), 'unique');
+      if (eagleWhole && !shortEnd) this.ui.showBanner(say('Орёл цел, за это ещё одна находка'));
 
       if (shortEnd && !this.victoryShown) this._shortWon();
 
@@ -8256,18 +8260,18 @@ window.IronSanctuary = window.IronSanctuary || {};
         } else if (d.kind === 'mana') {
           p.energy = Math.min(p.stats.maxEnergy, p.energy + 35);
           IS.Sound.playGold();
-          this.addFloatingText(p.x, p.y - 18, '+35 энергии', '#73c2ff', 12);
+          this.addFloatingText(p.x, p.y - 18, say('+35 энергии'), '#73c2ff', 12);
           this._pickupFx('mana', 'drop_mana', '#73c2ff');
           this.lootDrops.splice(i, 1);
         } else if (d.kind === 'frost_seal') {
           this.freezeTimer = 5.5;
           IS.Sound.playSkill('shield');
-          this._powerCard('drop_frost_seal', 'Печать стужи', [{ text: 'враги замёрзли', good: true }], '#7ef5ff');
+          this._powerCard('drop_frost_seal', say('Печать стужи'), [{ text: say('враги замёрзли'), good: true }], '#7ef5ff');
           this.lootDrops.splice(i, 1);
         } else if (d.kind === 'reliquary') {
           p.invulnTimer = 6.0;
           IS.Sound.playSkill('shield');
-          this._powerCard('drop_reliquary', 'Святой реликварий', [{ text: 'танк ненадолго неуязвим', good: true }], '#ffe169');
+          this._powerCard('drop_reliquary', say('Святой реликварий'), [{ text: say('танк ненадолго неуязвим'), good: true }], '#ffe169');
           this.lootDrops.splice(i, 1);
         } else if (d.kind === 'censer') {
           IS.Sound.playExplosion(true);
@@ -8282,7 +8286,7 @@ window.IronSanctuary = window.IronSanctuary || {};
               ge.takeDamage(gDmg, true, this, true);
             }
           }
-          this._powerCard('drop_censer', 'Кадило гнева', [{ text: 'взрыв задел всех врагов рядом', good: true }], '#ff8533');
+          this._powerCard('drop_censer', say('Кадило гнева'), [{ text: say('взрыв задел всех врагов рядом'), good: true }], '#ff8533');
           this.lootDrops.splice(i, 1);
         } else if (d.kind === 'item') {
           var rar = IS.RARITIES[d.data.rarity];
@@ -8335,7 +8339,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             } else if (d.age > 2) {
               d.age = 0;
               d.stays = true;
-              this.addFloatingText(p.x, p.y - 22, IS.Touch.on || IS.Gamepad.on ? 'Рюкзак полон' : 'Рюкзак полон. [Z] Надеть', '#7bff8d', 12);
+              this.addFloatingText(p.x, p.y - 22, IS.Touch.on || IS.Gamepad.on ? say('Рюкзак полон') : say('Рюкзак полон. [Z] Надеть'), '#7bff8d', 12);
             }
           }
         }
@@ -8469,9 +8473,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       p.gold += gained;
       this.goldEarned += gained;
       IS.Sound.playGold();
-      this.ui.showBanner('Продано вещей: ' + count + ', +' + gained + '●', '');
+      this.ui.showBanner(say('Продано вещей: {n}, +{gold}●', { n: count, gold: gained }), '');
     } else {
-      this.ui.showBanner('Слабых вещей в рюкзаке нет', '');
+      this.ui.showBanner(say('Слабых вещей в рюкзаке нет'), '');
     }
   };
 
@@ -8498,9 +8502,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     IS.Sound.playLevelUp();
     var newTier = p.getTankTier();
     if (newTier.code !== prevTier) {
-      this.ui.showBanner('Новый танк: ' + newTier.code + ' ' + newTier.name, 'unique');
+      this.ui.showBanner(say('Новый танк: {name}', { name: newTier.code + ' ' + newTier.name }), 'unique');
     } else {
-      this.ui.showBanner(def.name + ': уровень ' + p.upgrades[upgId], '');
+      this.ui.showBanner(say('{name}: уровень {n}', { name: def.name, n: p.upgrades[upgId] }), '');
     }
     this.ui.updateHud();
     return true;

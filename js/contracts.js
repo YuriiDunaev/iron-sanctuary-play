@@ -6,6 +6,7 @@
 window.IronSanctuary = window.IronSanctuary || {};
 (function (IS) {
   'use strict';
+  var say = IS.say;
 
   // What a contract looks at. game: the current state, d: the event, f: facts of this run.
   // Returns how much the contract moves: true is 1, a number is added (or compared, for 'max').
@@ -183,15 +184,15 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (g.runGoals) g.runGoals.done.push(c.id);
       g.saveMeta();
       IS.Sound.playLevelUp();
-      g.ui.showBanner('Контракт выполнен: ' + this.rewardText(c), 'unique');
+      g.ui.showBanner(say('Контракт выполнен: {what}', { what: this.rewardText(c) }), 'unique');
     },
 
     rewardText: function (c) {
       var r = c.reward;
-      if (r.trophy) return 'трофей «' + IS.trophy(r.trophy).name + '»';
-      if (r.kit) return 'набор «' + IS.kit(r.kit).name + '»';
+      if (r.trophy) return say('трофей «{name}»', { name: IS.trophy(r.trophy).name });
+      if (r.kit) return say('набор «{name}»', { name: IS.kit(r.kit).name });
       if (r.eagle) return IS.eagle(r.eagle).name;
-      return 'окраска «' + IS.paint(r.paint).name + '»';
+      return say('окраска «{name}»', { name: IS.paint(r.paint).name });
     },
 
     // Open goals, the nearest to the end first; at equal distance the easier one, in the order of

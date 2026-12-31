@@ -1,6 +1,7 @@
 window.IronSanctuary = window.IronSanctuary || {};
 
 (function (IS) {
+  var say = IS.say;
   var U = IS.UTILS;
   var TS = IS.TILE_SIZE;
 
@@ -556,7 +557,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.levelUp();
       if (this.level % 2 && game && game.ui) {
         var treeOpen = (!game.isSystemUnlocked || game.isSystemUnlocked('tree')) && this.canSpendTreePoint();
-        if (treeOpen) game.ui.showBanner('Выберите ветку танка [P]', ''); // the level itself flies up over the tank
+        if (treeOpen) game.ui.showBanner(say('Выберите ветку танка [P]'), ''); // the level itself flies up over the tank
       }
       this.recomputeStats(false);
       this.hp = this.stats.maxHp;
@@ -656,7 +657,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           this.skillLoadout[s] = pick;
           this.newSkillBadge++;
           if (game && game.ui) {
-            game.ui.showBanner('Новое умение [' + sl.keyLabel + ']: ' + IS.SKILLS[pick].name, 'unique');
+            game.ui.showBanner(say('Новое умение [{key}]: {name}', { key: sl.keyLabel, name: IS.SKILLS[pick].name }), 'unique');
           }
         }
       }
@@ -668,7 +669,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         var uId = newlyUnlocked[k];
         if (this.skillLoadout.indexOf(uId) === -1) {
           this.newSkillBadge++;
-          game.ui.showBanner('Открыто умение: ' + IS.SKILLS[uId].name + ' [K]', '');
+          game.ui.showBanner(say('Открыто умение: {name} [K]', { name: IS.SKILLS[uId].name }), '');
         }
       }
     }
@@ -706,7 +707,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         m.xpToNext = Math.round(130 * Math.pow(1.52, m.level - 1));
         leveledAny = true;
         var perkUnlocked = (m.level === def.perks.tier1.reqLevel || m.level === def.perks.tier2.reqLevel);
-        if (perkUnlocked && game && game.ui) game.ui.showBanner(def.name + ': новый навык [Tab]', 'unique');
+        if (perkUnlocked && game && game.ui) game.ui.showBanner(say('{name}: новый навык [Tab]', { name: def.name }), 'unique');
       }
     }
     if (leveledAny) {
@@ -779,14 +780,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       IS.Sound.playSkill('shield');
       if (game) {
         game.spawnShockRing(this.x, this.y, 68, '#ffd85e');
-        game.addFloatingText(this.x, this.y - 24, 'Барьер', '#ffd85e', 13);
+        game.addFloatingText(this.x, this.y - 24, say('Барьер'), '#ffd85e', 13);
       }
       return 0;
     }
     if (this.stats.dodgeChance > 0 && Math.random() * 100 < this.stats.dodgeChance) {
       game.spawnShockRing(this.x, this.y, 44, '#6ef2ff');
       game.spawnParticles(this.x, this.y, '#8ef8ff', 10, 135);
-      game.addFloatingText(this.x, this.y - 20, 'Уклонение', '#6ef2ff', 13);
+      game.addFloatingText(this.x, this.y - 20, say('Уклонение'), '#6ef2ff', 13);
       return 0;
     }
 
@@ -800,7 +801,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var absorbed = Math.min(this.shieldHp, dmg);
       this.shieldHp -= absorbed;
       dmg -= absorbed;
-      game.addFloatingText(this.x, this.y - 20, 'Щит', '#78c2ff', 12);
+      game.addFloatingText(this.x, this.y - 20, say('Щит'), '#78c2ff', 12);
       if (this.shieldHp <= 0) this.shieldTimer = 0;
     }
 
@@ -809,7 +810,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var held = Math.min(this.cover.hp, dmg);
       this.cover.hp -= held;
       dmg -= held;
-      if (held > 0) game.addFloatingText(this.x, this.y - 20, 'Щит', '#ffd85e', 12);
+      if (held > 0) game.addFloatingText(this.x, this.y - 20, say('Щит'), '#ffd85e', 12);
     }
 
     if (dmg > 0 && this.hasTrophy('ransom')) {
@@ -819,7 +820,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
 
     if (dmg > 0) {
-      if (this.flywheel >= 5 && this.hasTrophy('flywheel')) game.addFloatingText(this.x, this.y - 34, 'Маховик встал', '#b8a894', 12);
+      if (this.flywheel >= 5 && this.hasTrophy('flywheel')) game.addFloatingText(this.x, this.y - 34, say('Маховик встал'), '#b8a894', 12);
       this.flywheel = 0;
       var low = this.stats.maxHp * 0.3, wasFine = this.hp >= low;
       this.hp = Math.max(0, this.hp - dmg);
@@ -846,7 +847,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         IS.Sound.playSkill('shield');
         game.spawnShockRing(this.x, this.y, 76, '#73c2ff');
         game.spawnParticles(this.x, this.y, '#73c2ff', 24, 160);
-        game.addFloatingText(this.x, this.y - 28, 'Аварийный щит', '#73c2ff', 14);
+        game.addFloatingText(this.x, this.y - 28, say('Аварийный щит'), '#73c2ff', 14);
       }
     }
     return dmg;
@@ -878,6 +879,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.strafeDir = IS.RNG.next() < 0.5 ? -1 : 1;
     this.targetEagle = false;
     this.affixes = [];
+    this.called = '';
     this.shieldHp = 0;
     this.shieldMaxHp = 0;
     this.shieldRegenCd = 0;
@@ -1039,6 +1041,18 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.affixes.push(IS.ELITE_TRICKS.find(function (t) { return t.id === id; }));
   };
 
+  // The words of the enemy from the tables, for a new name and after a save is loaded. called: a key of IS.FOE_NAMES
+  EnemyTank.prototype.tellName = function (called) {
+    var self = this, boss = this.tier === 'boss', def = (boss ? IS.BOSSES : IS.ENEMY_TYPES)[this.typeId];
+    this.called = called || this.called || Object.keys(IS.FOE_NAMES).find(function (id) { return IS.FOE_NAMES[id] === self.name; }) || '';
+    if (this.called) this.name = say(IS.FOE_NAMES[this.called]);
+    else if (def) this.name = this.chimeraBossId ? say('Химера: {name}', { name: def.name }) : def.name;
+    if (boss && def) this.subtitle = def.subtitle;
+    this.affixes = this.affixes.map(function (a) {
+      return IS.ELITE_AFFIXES.concat(IS.ELITE_TRICKS).find(function (own) { return own.id === a.id; }) || a;
+    });
+  };
+
   EnemyTank.prototype.mainTrait = function () {
     for (var i = 0; i < IS.ELITE_MAIN.length; i++) {
       for (var k = 0; k < this.affixes.length; k++) {
@@ -1073,7 +1087,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (this.tier === 'boss' && (this.phaseInvulnTimer || 0) > 0) {
       if (!silent) IS.Sound.playSteelHit();
       if (game && game.addFloatingText && Math.random() < 0.35) {
-        game.addFloatingText(this.x, this.y - this.radius - 10, 'Щит', '#ff9c38', 11);
+        game.addFloatingText(this.x, this.y - this.radius - 10, say('Щит'), '#ff9c38', 11);
       }
       return;
     }
@@ -1103,7 +1117,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         shieldMult = 0.45;
         if (!silent) IS.Sound.playSteelHit();
         if (game && game.addFloatingText) {
-          game.addFloatingText(this.x, this.y - this.radius - 10, 'Блок', '#73c2ff', 10);
+          game.addFloatingText(this.x, this.y - this.radius - 10, say('Блок'), '#73c2ff', 10);
         }
       }
     }
@@ -1129,7 +1143,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           this.phaseInvulnTimer = 1.2;
           this.hitFlash = 0.2;
           if (game && game.spawnShockRing) game.spawnShockRing(this.x, this.y, 130, '#ff7326');
-          if (game && game.addFloatingText) game.addFloatingText(this.x, this.y - this.radius - 16, 'Фаза II', '#ffd85e', 16);
+          if (game && game.addFloatingText) game.addFloatingText(this.x, this.y - this.radius - 16, say('Фаза II'), '#ffd85e', 16);
           if (game && game.promisedReward) game.promisedReward(this, false);
           return;
         } else if ((this.phaseGateStage || 0) === 1 && (this.hp - dmg) <= gate2Hp) {
@@ -1139,7 +1153,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           this.phaseInvulnTimer = 1.2;
           this.hitFlash = 0.2;
           if (game && game.spawnShockRing) game.spawnShockRing(this.x, this.y, 150, '#ff2e4d');
-          if (game && game.addFloatingText) game.addFloatingText(this.x, this.y - this.radius - 16, 'Фаза III', '#ff5947', 16);
+          if (game && game.addFloatingText) game.addFloatingText(this.x, this.y - this.radius - 16, say('Фаза III'), '#ff5947', 16);
           if (game && game.promisedReward) game.promisedReward(this, false);
           return;
         }
@@ -1169,7 +1183,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.y = y;
     this.radius = 20;
     this.role = roleId || 'wrath';
-    this.roleMeta = (this.role === 'hq' && IS.HQ_ROLE) || (IS.ALTAR_ROLES && IS.ALTAR_ROLES[this.role]) || { id: 'wrath', name: 'Кристалл Тьмы', icon: '🔥', color: '#ff3864', desc: '' };
+    this.roleMeta = (this.role === 'hq' && IS.HQ_ROLE) || (IS.ALTAR_ROLES && IS.ALTAR_ROLES[this.role]) || { id: 'wrath', name: say('Кристалл Тьмы'), icon: '🔥', color: '#ff3864', desc: '' };
     var altarCurve = [150, 260, 520, 860, 1400];
     var aIdx = Math.max(0, (floor || 1) - 1);
     this.maxHp = aIdx < altarCurve.length ? altarCurve[aIdx] : Math.round(1400 * Math.pow(1.38, aIdx - 4));
@@ -1296,7 +1310,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (this.hp <= 0) {
         IS.Sound.playExplosion(false);
         game.spawnParticles(this.x, this.y, '#ff6e2e', 16, 150);
-        if (!this.body) game.addFloatingText(this.x, this.y - 16, this.forge ? 'Горн погас' : 'Турель разбита', '#ff6b57', 12);
+        if (!this.body) game.addFloatingText(this.x, this.y - 16, this.forge ? say('Горн погас') : say('Турель разбита'), '#ff6b57', 12);
       }
     }
   };

@@ -1,179 +1,209 @@
 window.IronSanctuary = window.IronSanctuary || {};
 
 (function (IS) {
+  var say = IS.say;
   var U = IS.UTILS;
   var nextItemUid = 1;
 
   // Radically distinct weapon archetypes so every cannon drop plays & feels completely different!
   var CANNON_BASES = [
-    { name: 'Штурмовая пушка', gender: 'f',       noun: 'Пушка', style: 'standard', dmg: 32, rof: 2.25, projSpeed: 500, brickPower: 1, critChance: 12, spread: 0, count: 1 },
-    { name: 'Спаренный автопулемёт', gender: 'm', noun: 'Автопулемёт', style: 'twin',     dmg: 14, rof: 2.60, projSpeed: 510, brickPower: 1, spread: 0.08, count: 2 },
-    { name: 'Осадная гаубица', gender: 'f',       noun: 'Гаубица', style: 'heavy',    dmg: 62, rof: 1.05, projSpeed: 390, brickPower: 3, splash: 74, knockback: 18, spread: 0, count: 1 },
-    { name: 'Инферно-огнемёт', gender: 'm',       noun: 'Огнемёт', style: 'flame',    dmg: 19, rof: 3.20, projSpeed: 380, brickPower: 1, burn: true, splash: 42, spread: 0.08, count: 1 },
-    { name: 'Штормовой рельсотрон', gender: 'm',  noun: 'Рельсотрон', style: 'rail',     dmg: 46, rof: 1.45, projSpeed: 840, brickPower: 2, pierce: 3, critChance: 10, spread: 0, count: 1 },
-    { name: 'Осадная картечница', gender: 'f',    noun: 'Картечница', style: 'shotgun',  dmg: 12, rof: 1.35, projSpeed: 430, brickPower: 2, knockback: 22, spread: 0.28, count: 6 },
-    { name: 'Плазмомёт Теслы', gender: 'm',       noun: 'Плазмомёт', style: 'plasma',   dmg: 40, rof: 2.00, projSpeed: 530, brickPower: 1, chainLightning: 3, spread: 0.02, count: 1 },
-    { name: 'Крио-копьё', gender: 'n',            noun: 'Копьё', style: 'frost',    dmg: 25, rof: 2.40, projSpeed: 560, brickPower: 1, chill: true, pierce: 1, spread: 0.01, count: 1 },
-    { name: 'Чумной кислотомёт', gender: 'm',     noun: 'Кислотомёт', style: 'acid',     dmg: 28, rof: 1.70, projSpeed: 420, brickPower: 1, acid: true, splash: 54, spread: 0.04, count: 1 },
-    { name: 'Вулкан-Гатлинг', gender: 'm',        noun: 'Гатлинг', style: 'gatling',  dmg: 8,  rof: 7.40, projSpeed: 560, brickPower: 1, ricochet: 1, spread: 0.11, count: 1 },
-    { name: 'Грозовая катушка', gender: 'f',      noun: 'Катушка', style: 'lightning', dmg: 38, rof: 1.30, projSpeed: 600, brickPower: 1, chainLightning: 5, spread: 0, count: 1 },
+    { name: say.later('Штурмовая пушка'), inside: say.later('f|штурмовая пушка'), noun: say.later('Пушка'), style: 'standard', dmg: 32, rof: 2.25, projSpeed: 500, brickPower: 1, critChance: 12, spread: 0, count: 1 },
+    { name: say.later('Спаренный автопулемёт'), inside: say.later('m|спаренный автопулемёт'), noun: say.later('Автопулемёт'), style: 'twin',     dmg: 14, rof: 2.60, projSpeed: 510, brickPower: 1, spread: 0.08, count: 2 },
+    { name: say.later('Осадная гаубица'), inside: say.later('f|осадная гаубица'), noun: say.later('Гаубица'), style: 'heavy',    dmg: 62, rof: 1.05, projSpeed: 390, brickPower: 3, splash: 74, knockback: 18, spread: 0, count: 1 },
+    { name: say.later('Инферно-огнемёт'), inside: say.later('m|инферно-огнемёт'), noun: say.later('Огнемёт'), style: 'flame',    dmg: 19, rof: 3.20, projSpeed: 380, brickPower: 1, burn: true, splash: 42, spread: 0.08, count: 1 },
+    { name: say.later('Штормовой рельсотрон'), inside: say.later('m|штормовой рельсотрон'), noun: say.later('Рельсотрон'), style: 'rail',     dmg: 46, rof: 1.45, projSpeed: 840, brickPower: 2, pierce: 3, critChance: 10, spread: 0, count: 1 },
+    { name: say.later('Осадная картечница'), inside: say.later('f|осадная картечница'), noun: say.later('Картечница'), style: 'shotgun',  dmg: 12, rof: 1.35, projSpeed: 430, brickPower: 2, knockback: 22, spread: 0.28, count: 6 },
+    { name: say.later('Плазмомёт Теслы'), inside: say.later('m|плазмомёт Теслы'), noun: say.later('Плазмомёт'), whose: true, style: 'plasma',   dmg: 40, rof: 2.00, projSpeed: 530, brickPower: 1, chainLightning: 3, spread: 0.02, count: 1 },
+    { name: say.later('Крио-копьё'), inside: say.later('n|крио-копьё'), noun: say.later('Копьё'), style: 'frost',    dmg: 25, rof: 2.40, projSpeed: 560, brickPower: 1, chill: true, pierce: 1, spread: 0.01, count: 1 },
+    { name: say.later('Чумной кислотомёт'), inside: say.later('m|чумной кислотомёт'), noun: say.later('Кислотомёт'), style: 'acid',     dmg: 28, rof: 1.70, projSpeed: 420, brickPower: 1, acid: true, splash: 54, spread: 0.04, count: 1 },
+    { name: say.later('Вулкан-Гатлинг'), inside: say.later('m|вулкан-гатлинг'), noun: say.later('Гатлинг'), style: 'gatling',  dmg: 8,  rof: 7.40, projSpeed: 560, brickPower: 1, ricochet: 1, spread: 0.11, count: 1 },
+    { name: say.later('Грозовая катушка'), inside: say.later('f|грозовая катушка'), noun: say.later('Катушка'), style: 'lightning', dmg: 38, rof: 1.30, projSpeed: 600, brickPower: 1, chainLightning: 5, spread: 0, count: 1 },
     // drill: how many times the shell bites the enemy it is stuck in
-    { name: 'Ледяной бур', gender: 'm',           noun: 'Бур', style: 'drill',    dmg: 25, rof: 0.95, projSpeed: 400, brickPower: 2, drill: 4, chill: true, spread: 0, count: 1 },
-    { name: 'Пильный дискомёт', gender: 'm',      noun: 'Дискомёт', style: 'disc',     dmg: 32, rof: 1.25, projSpeed: 460, brickPower: 1, spread: 0, count: 1 },
-    { name: 'Крепостная бомбарда', gender: 'f',   noun: 'Бомбарда', style: 'ball',     dmg: 64, rof: 1.00, projSpeed: 340, brickPower: 2, knockback: 26, spread: 0, count: 1 },
-    { name: 'Залповая ракетница', gender: 'f',    noun: 'Ракетница', style: 'rockets', dmg: 20, rof: 1.25, projSpeed: 330, brickPower: 1, burn: true, splash: 34, spread: 0.24, count: 3 },
-    { name: 'Огненная мортира', gender: 'f',      noun: 'Мортира', style: 'mortar',    dmg: 43, rof: 0.95, projSpeed: 520, brickPower: 3, burn: true, splash: 64, spread: 0, count: 1 },
-    { name: 'Призменный лучемёт', gender: 'm',    noun: 'Лучемёт', style: 'beam',      dmg: 7,  rof: 10, projSpeed: 600, brickPower: 1, spread: 0, count: 1 },
-    { name: 'Шаровой разрядник', gender: 'm',     noun: 'Разрядник', style: 'orb',     dmg: 48, rof: 0.80, projSpeed: 150, brickPower: 2, spread: 0, count: 1 },
-    { name: 'Ледяной осколочник', gender: 'm',    noun: 'Осколочник', style: 'shard',  dmg: 50, rof: 1.25, projSpeed: 520, brickPower: 1, chill: true, spread: 0, count: 1 },
-    { name: 'Гарпунная пушка', gender: 'f',       noun: 'Гарпун', style: 'harpoon',    dmg: 62, rof: 0.95, projSpeed: 620, brickPower: 2, spread: 0, count: 1 }
+    { name: say.later('Ледяной бур'), inside: say.later('m|ледяной бур'), noun: say.later('Бур'), style: 'drill',    dmg: 25, rof: 0.95, projSpeed: 400, brickPower: 2, drill: 4, chill: true, spread: 0, count: 1 },
+    { name: say.later('Пильный дискомёт'), inside: say.later('m|пильный дискомёт'), noun: say.later('Дискомёт'), style: 'disc',     dmg: 32, rof: 1.25, projSpeed: 460, brickPower: 1, spread: 0, count: 1 },
+    { name: say.later('Крепостная бомбарда'), inside: say.later('f|крепостная бомбарда'), noun: say.later('Бомбарда'), style: 'ball',     dmg: 64, rof: 1.00, projSpeed: 340, brickPower: 2, knockback: 26, spread: 0, count: 1 },
+    { name: say.later('Залповая ракетница'), inside: say.later('f|залповая ракетница'), noun: say.later('Ракетница'), style: 'rockets', dmg: 20, rof: 1.25, projSpeed: 330, brickPower: 1, burn: true, splash: 34, spread: 0.24, count: 3 },
+    { name: say.later('Огненная мортира'), inside: say.later('f|огненная мортира'), noun: say.later('Мортира'), style: 'mortar',    dmg: 43, rof: 0.95, projSpeed: 520, brickPower: 3, burn: true, splash: 64, spread: 0, count: 1 },
+    { name: say.later('Призменный лучемёт'), inside: say.later('m|призменный лучемёт'), noun: say.later('Лучемёт'), style: 'beam',      dmg: 7,  rof: 10, projSpeed: 600, brickPower: 1, spread: 0, count: 1 },
+    { name: say.later('Шаровой разрядник'), inside: say.later('m|шаровой разрядник'), noun: say.later('Разрядник'), style: 'orb',     dmg: 48, rof: 0.80, projSpeed: 150, brickPower: 2, spread: 0, count: 1 },
+    { name: say.later('Ледяной осколочник'), inside: say.later('m|ледяной осколочник'), noun: say.later('Осколочник'), style: 'shard',  dmg: 50, rof: 1.25, projSpeed: 520, brickPower: 1, chill: true, spread: 0, count: 1 },
+    { name: say.later('Гарпунная пушка'), inside: say.later('f|гарпунная пушка'), noun: say.later('Гарпун'), style: 'harpoon',    dmg: 62, rof: 0.95, projSpeed: 620, brickPower: 2, spread: 0, count: 1 }
   ];
 
   var HULL_BASES = [
-    { kind: 'riveted', name: 'Клёпаный корпус', gender: 'm', noun: 'Корпус', hp: 55, armor: 5 },
-    { kind: 'cuirass', name: 'Катакомбная кираса', gender: 'f', noun: 'Кираса', hp: 80, armor: 8 },
-    { kind: 'bastion', name: 'Бастионная броня', gender: 'f', noun: 'Броня', hp: 105, armor: 12 },
-    { kind: 'gothic', name: 'Готический панцирь', gender: 'm', noun: 'Панцирь', hp: 70, armor: 10 }
+    { kind: 'riveted', name: say.later('Клёпаный корпус'), inside: say.later('m|клёпаный корпус'), noun: say.later('Корпус'), hp: 55, armor: 5 },
+    { kind: 'cuirass', name: say.later('Катакомбная кираса'), inside: say.later('f|катакомбная кираса'), noun: say.later('Кираса'), hp: 80, armor: 8 },
+    { kind: 'bastion', name: say.later('Бастионная броня'), inside: say.later('f|бастионная броня'), noun: say.later('Броня'), hp: 105, armor: 12 },
+    { kind: 'gothic', name: say.later('Готический панцирь'), inside: say.later('m|готический панцирь'), noun: say.later('Панцирь'), hp: 70, armor: 10 }
   ];
 
   var TRACK_BASES = [
-    { kind: 'steel', name: 'Стальные траки', gender: 'p', noun: 'Траки', speed: 18, dashCd: 0.06 },
-    { kind: 'assault', name: 'Штурмовые гусеницы', gender: 'p', noun: 'Гусеницы', speed: 30, dashCd: 0.12 },
-    { kind: 'spiked', name: 'Шипованный привод', gender: 'm', noun: 'Привод', speed: 24, dashCd: 0.08 },
-    { kind: 'phantom', name: 'Призрачные звенья', gender: 'p', noun: 'Звенья', speed: 36, dashCd: 0.15 }
+    { kind: 'steel', name: say.later('Стальные траки'), inside: say.later('p|стальные траки'), noun: say.later('Траки'), speed: 18, dashCd: 0.06 },
+    { kind: 'assault', name: say.later('Штурмовые гусеницы'), inside: say.later('p|штурмовые гусеницы'), noun: say.later('Гусеницы'), speed: 30, dashCd: 0.12 },
+    { kind: 'spiked', name: say.later('Шипованный привод'), inside: say.later('m|шипованный привод'), noun: say.later('Привод'), speed: 24, dashCd: 0.08 },
+    { kind: 'phantom', name: say.later('Призрачные звенья'), inside: say.later('p|призрачные звенья'), noun: say.later('Звенья'), speed: 36, dashCd: 0.15 }
   ];
 
   var RELIC_BASES = [
-    { kind: 'seal', name: 'Печать Святилища', gender: 'f', noun: 'Печать', energy: 22, energyRegen: 2.4 },
-    { kind: 'crystal', name: 'Кристалл Орла', gender: 'm', noun: 'Кристалл', energy: 30, energyRegen: 3.0 },
-    { kind: 'heart', name: 'Сердце Кузни', gender: 'n', noun: 'Сердце', energy: 26, energyRegen: 3.4 },
-    { kind: 'eye', name: 'Око Бездны', gender: 'n', noun: 'Око', energy: 35, energyRegen: 2.6 }
+    { kind: 'seal', name: say.later('Печать Святилища'), inside: say.later('f|печать Святилища'), noun: say.later('Печать'), whose: true, energy: 22, energyRegen: 2.4 },
+    { kind: 'crystal', name: say.later('Кристалл Орла'), inside: say.later('m|кристалл Орла'), noun: say.later('Кристалл'), whose: true, energy: 30, energyRegen: 3.0 },
+    { kind: 'heart', name: say.later('Сердце Кузни'), inside: say.later('n|сердце Кузни'), noun: say.later('Сердце'), whose: true, energy: 26, energyRegen: 3.4 },
+    { kind: 'eye', name: say.later('Око Бездны'), inside: say.later('n|око Бездны'), noun: say.later('Око'), whose: true, energy: 35, energyRegen: 2.6 }
   ];
 
-  // Adjectives agree with the noun: he, she, it, they (gender of a base)
+  // ==================== NAMES ====================
+  // A thing keeps the parts of its name: named = { pre: 'cursed', end: 'doom' }, both for a magic one, only the end for a
+  // rare one, none for a plain one; star: melted into a mythic one; own: a Russian name from an old save that has no parts.
+  // The words of the parts are marked with say.later: the Cube takes its chance from the Russian name in every language.
+  // The gender in front of the words of a base chooses the form of an adjective: he, she, it, they. A language without
+  // genders gives one form
+  var GENDERS = 'mfnp';
   var PREFIXES = [
-    { m: 'Кровавый', f: 'Кровавая', n: 'Кровавое', p: 'Кровавые' },
-    { m: 'Железный', f: 'Железная', n: 'Железное', p: 'Железные' },
-    { m: 'Пылающий', f: 'Пылающая', n: 'Пылающее', p: 'Пылающие' },
-    { m: 'Древний', f: 'Древняя', n: 'Древнее', p: 'Древние' },
-    { m: 'Проклятый', f: 'Проклятая', n: 'Проклятое', p: 'Проклятые' },
-    { m: 'Штормовой', f: 'Штормовая', n: 'Штормовое', p: 'Штормовые' },
-    { m: 'Священный', f: 'Священная', n: 'Священное', p: 'Священные' },
-    { m: 'Титановый', f: 'Титановая', n: 'Титановое', p: 'Титановые' },
-    { m: 'Багровый', f: 'Багровая', n: 'Багровое', p: 'Багровые' }
+    { id: 'blood', text: say.later('Кровавый|Кровавая|Кровавое|Кровавые') },
+    { id: 'iron', text: say.later('Железный|Железная|Железное|Железные') },
+    { id: 'burning', text: say.later('Пылающий|Пылающая|Пылающее|Пылающие') },
+    { id: 'ancient', text: say.later('Древний|Древняя|Древнее|Древние') },
+    { id: 'cursed', text: say.later('Проклятый|Проклятая|Проклятое|Проклятые') },
+    { id: 'storm', text: say.later('Штормовой|Штормовая|Штормовое|Штормовые') },
+    { id: 'holy', text: say.later('Священный|Священная|Священное|Священные') },
+    { id: 'titan', text: say.later('Титановый|Титановая|Титановое|Титановые') },
+    { id: 'crimson', text: say.later('Багровый|Багровая|Багровое|Багровые') }
   ];
   // Adjectives that repeat the base or argue with it; the next one is taken instead
   var PREFIX_CLASH = {
-    'Штормовой рельсотрон': ['Штормовой'],
-    'Крио-копьё': ['Пылающий'],
-    'Ледяной бур': ['Пылающий'],
-    'Грозовая катушка': ['Штормовой'],
-    'Ледяной осколочник': ['Пылающий'],
-    'Огненная мортира': ['Пылающий'],
-    'Стальные траки': ['Железный', 'Титановый'],
-    'Печать Святилища': ['Священный']
+    rail: ['storm'], lightning: ['storm'], frost: ['burning'], drill: ['burning'], shard: ['burning'], mortar: ['burning'],
+    steel: ['iron', 'titan'], seal: ['holy']
   };
-  var SUFFIXES = ['Тирана', 'Рока', 'Бездны', 'Стража', 'Ярости', 'Молнии', 'Осады', 'Вампира', 'Пепла'];
-
-  // 'Печать Святилища' after an adjective: 'печать Святилища'
-  function lowerFirstWord(name) {
-    return name.replace(/^\S+/, function (w) { return w.toLowerCase(); });
-  }
-
-  function magicName(base, affixCount) {
-    var at = PREFIXES.indexOf(U.pick(PREFIXES));
-    while ((PREFIX_CLASH[base.name] || []).indexOf(PREFIXES[at].m) !== -1) at = (at + 1) % PREFIXES.length;
-    var name = PREFIXES[at][base.gender] + ' ' + lowerFirstWord(base.name);
-    if (affixCount >= 2) {
-      var suffix = U.pick(SUFFIXES);
-      // 'Око Бездны' already says whose it is
-      if (!/ [А-ЯЁ]/.test(base.name)) name += ' ' + suffix;
-    }
-    return name;
-  }
-
-  // Names in older saves: every adjective was masculine, every noun in small letters
-  // Unique items from saves made before their ids changed: the name tells which one it is
-  function tidyUnique(item) {
-    nameByPicture(item);
-    if (!item || !item.uniqueId || !item.name) return item;
-    if (UNIQUE_TEMPLATES.some(function (u) { return u.uniqueId === item.uniqueId; })) return item;
-    var name = item.name.replace('★ ', '');
-    var own = UNIQUE_TEMPLATES.find(function (u) { return u.slot === item.slot && u.name === name; });
-    if (own) item.uniqueId = own.uniqueId;
-    return item;
-  }
-
-  function tidyName(item) {
-    if (!item || !item.name) return item;
-    tidyUnique(item);
-    var star = item.name.indexOf('★ ') === 0 ? '★ ' : '';
-    var name = item.name.slice(star.length);
-    var pre = PREFIXES.find(function (x) { return name.indexOf(x.m + ' ') === 0; });
-    if (!pre) return item;
-    var rest = name.slice(pre.m.length + 1);
-    var bases = BASES[item.slot] || [];
-    var base = bases.find(function (b) { return rest.toLowerCase().indexOf(b.name.toLowerCase()) === 0; });
-    if (base) item.name = star + pre[base.gender] + ' ' + lowerFirstWord(base.name) + rest.slice(base.name.length);
-    return item;
-  }
-
-  var RARE_SECOND = ['Стали', 'Тьмы', 'Орла', 'Кузни', 'Бездны', 'Огня', 'Черепа', 'Рока', 'Титана'];
-  var RARE_CLASH = { 'Огнемёт': ['Огня'], 'Копьё': ['Огня'], 'Бур': ['Огня'], 'Осколочник': ['Огня'] };
-  var OLD_RARE = new RegExp('^(?:★ )?(?:Гнев|Клык|Молот|Щит|Ужас|Коготь|Клинок|Гром|Оплот) (' + RARE_SECOND.concat('Цитадели').join('|') + ')(?: · .+)?$');
+  var SUFFIXES = [
+    { id: 'tyrant', text: say.later('Тирана') },
+    { id: 'doom', text: say.later('Рока') },
+    { id: 'abyss', text: say.later('Бездны') },
+    { id: 'guard', text: say.later('Стража') },
+    { id: 'rage', text: say.later('Ярости') },
+    { id: 'lightning', text: say.later('Молнии') },
+    { id: 'siege', text: say.later('Осады') },
+    { id: 'vampire', text: say.later('Вампира') },
+    { id: 'ash', text: say.later('Пепла') }
+  ];
+  // The second word of a rare thing, and what it must not say about its picture
+  var RARE_SECOND = [
+    { id: 'steel', text: say.later('Стали') },
+    { id: 'dark', text: say.later('Тьмы') },
+    { id: 'eagle', text: say.later('Орла') },
+    { id: 'forge', text: say.later('Кузни') },
+    { id: 'abyss', text: say.later('Бездны') },
+    { id: 'fire', text: say.later('Огня') },
+    { id: 'skull', text: say.later('Черепа') },
+    { id: 'doom', text: say.later('Рока') },
+    { id: 'titan', text: say.later('Титана') }
+  ];
+  var RARE_CLASH = { flame: ['fire'], frost: ['fire'], drill: ['fire'], shard: ['fire'], crystal: ['eagle'], heart: ['forge'], eye: ['abyss'] };
   var BASES = { cannon: CANNON_BASES, hull: HULL_BASES, tracks: TRACK_BASES, relic: RELIC_BASES };
+  var STARTERS = { hull: say.later('Клёпаный корпус ополченца'), tracks: say.later('Старые траки'), relic: say.later('Тусклый амулет Орла') };
+  var PLAIN = { pre: say.later('{pre} {base}'), whose: say.later('{pre} {base} {end}'), rare: say.later('{noun} {end}') };
 
-  // A rare item is called by what is on its picture: "Печать Черепа". A piece of a set has the word of
-  // the set in the second place, and no other item has these words: "Печать Грозы", "Кираса Грозы".
+  function byId(list, id) { return list.find(function (x) { return x.id === id; }); }
+  function kindOfBase(base) { return base.kind || base.style; }
   function baseOf(item) {
     var kind = getItemKind(item);
-    return BASES[item.slot].find(function (b) { return (b.kind || b.style) === kind; }) || BASES[item.slot][0];
+    return BASES[item.slot].find(function (b) { return kindOfBase(b) === kind; }) || BASES[item.slot][0];
   }
-  function rareName(base, second) {
-    var at = Math.max(0, RARE_SECOND.indexOf(second)), name; // a word of a set in an older name is not used
-    do {
-      name = base.noun + ' ' + RARE_SECOND[at];
-      at = (at + 1) % RARE_SECOND.length;
-    } while (name === base.name || (RARE_CLASH[base.noun] || []).indexOf(name.slice(base.noun.length + 1)) !== -1);
-    return name;
+
+  function rollMagic(base, affixCount) {
+    var at = PREFIXES.indexOf(U.pick(PREFIXES)), named = {};
+    while ((PREFIX_CLASH[kindOfBase(base)] || []).indexOf(PREFIXES[at].id) !== -1) at = (at + 1) % PREFIXES.length;
+    named.pre = PREFIXES[at].id;
+    if (affixCount >= 2) {
+      var end = U.pick(SUFFIXES);
+      if (!base.whose) named.end = end.id; // 'Око Бездны' already says whose it is
+    }
+    return named;
   }
-  // Pieces of sets, and rare items from older saves: their first word was drawn by lot
-  function nameByPicture(item) {
-    if (!item || !item.name || item.uniqueId || !BASES[item.slot]) return item;
-    var set = item.setId && IS.ITEM_SETS[item.setId], old = OLD_RARE.exec(item.name);
-    if (!set && !old) return item;
-    var base = baseOf(item);
-    item.kind = base.kind || base.style;
-    item.name = (item.name.indexOf('★ ') === 0 ? '★ ' : '') + (set ? base.noun + ' ' + set.of : rareName(base, old[1]));
+
+  // A rare item is called by what is on its picture: "Печать Черепа"
+  function rareEnd(base, id) {
+    var at = Math.max(0, RARE_SECOND.indexOf(byId(RARE_SECOND, id)));
+    while ((RARE_CLASH[kindOfBase(base)] || []).indexOf(RARE_SECOND[at].id) !== -1) at = (at + 1) % RARE_SECOND.length;
+    return RARE_SECOND[at].id;
+  }
+
+  function starterText(item) {
+    if (item.slot !== 'cannon') return STARTERS[item.slot];
+    var one = IS.TANK_CLASSES.find(function (c) { return c.weaponStyle === item.style; }) ||
+      Object.keys(IS.KITS).reduce(function (all, id) { return all.concat(IS.KITS[id]); }, []).find(function (k) { return k.style === item.style; });
+    return one && one.weaponName;
+  }
+
+  // The name in the language of the game, or in Russian with say.russian for the door
+  function titleOf(item, door) {
+    var d = door || say, named = item.named, base = baseOf(item), set = item.setId && IS.ITEM_SETS[item.setId], text;
+    var recipe = byId(IS.FUSION_RECIPES, item.uniqueId), unique = recipe ? null : UNIQUE_TEMPLATES.find(function (u) { return u.uniqueId === item.uniqueId; });
+    if (recipe) {
+      var branch = byId(recipe.branches, item.branchId);
+      text = recipe.name + (branch ? ' · ' + branch.name : '');
+    } else if (unique) text = d(unique.name);
+    else if (named.own && (!IS.WORDS || d === say.russian)) text = named.own;
+    // A piece of a set has the word of the set in the second place, and no other item has these words: "Печать Грозы"
+    else if (set && !item.uniqueId) text = d(PLAIN.rare, { noun: d(base.noun), end: d(set.of) });
+    else if (item.isStarter && starterText(item)) text = d(starterText(item));
+    else if (named.pre) {
+      var words = d(base.inside).split('|'), forms = d(byId(PREFIXES, named.pre).text).split('|');
+      text = d(named.end ? PLAIN.whose : PLAIN.pre, {
+        pre: forms[GENDERS.indexOf(words[0])] || forms[0], base: words[words.length - 1], end: named.end && d(byId(SUFFIXES, named.end).text)
+      });
+    } else if (named.end) text = d(PLAIN.rare, { noun: d(base.noun), end: d(byId(RARE_SECOND, named.end).text) });
+    else text = d(base.name);
+    return (named.star ? '★ ' : '') + text;
+  }
+
+  // What the thing says about itself, written anew in the language of the game: after a save is loaded, and when a new one is made
+  function renew(item) {
+    if (!item || !BASES[item.slot]) return item;
+    if (!item.named) item.named = IS.OldNames.read(item);
+    item.name = titleOf(item);
+    [item.affixes, item.full && item.full.affixes].forEach(function (list) {
+      (list || []).forEach(function (a) { if (affixOf(a.key)) a.text = gift(a.key, a.value).text; });
+    });
+    var recipe = byId(IS.FUSION_RECIPES, item.uniqueId), branch = recipe && byId(recipe.branches, item.branchId);
+    var unique = UNIQUE_TEMPLATES.find(function (u) { return u.uniqueId === item.uniqueId; });
+    if (branch) item.uniqueDesc = branch.name + ': ' + branch.desc;
+    else if (recipe || unique) item.uniqueDesc = recipe ? recipe.desc : unique.uniqueDesc;
+    else if (item.named.star) item.uniqueDesc = say('Выковано в кубе из двух вещей.');
     return item;
+  }
+
+  function affixOf(key) { return AFFIX_POOL.find(function (p) { return p.key === key; }); }
+  function gift(key, value) {
+    var meta = affixOf(key);
+    return { key: key, value: value, text: meta ? meta.label.replace('{v}', value) : key + ' +' + value };
   }
 
   var AFFIX_POOL = [
-    { key: 'damagePct', word: 'сильнее бьёт', label: '+{v}% урона', min: 8, max: 22, slots: ['cannon', 'relic'] },
-    { key: 'fireRatePct', word: 'чаще стреляет', label: '+{v}% скорострельности', min: 6, max: 18, slots: ['cannon', 'tracks'] },
-    { key: 'critChance', word: 'чаще криты', label: '+{v}% шанса крита', min: 4, max: 12, slots: ['cannon', 'relic'] },
-    { key: 'critDmg', word: 'сильнее криты', label: '+{v}% урона крита', min: 15, max: 40, slots: ['cannon', 'relic'] },
-    { key: 'maxHp', word: 'больше прочности', label: '+{v} HP', min: 25, max: 75, slots: ['hull', 'relic'] },
-    { key: 'armor', word: 'крепче броня', label: '+{v} брони', min: 3, max: 11, slots: ['hull', 'tracks'] },
-    { key: 'hpRegen', word: 'чинит танк', label: '+{v} HP/с', min: 1, max: 4, slots: ['hull', 'relic'] },
-    { key: 'moveSpeed', word: 'быстрее едет', label: '+{v} к скорости', min: 10, max: 28, slots: ['tracks'] },
-    { key: 'lifesteal', word: 'лечит за урон', label: '+{v}% вампиризма', min: 3, max: 8, slots: ['cannon', 'relic'] },
-    { key: 'splash', word: 'шире взрыв', label: '+{v} к радиусу взрыва', min: 14, max: 32, slots: ['cannon'] },
-    { key: 'ricochet', word: 'рикошет', label: '+{v} к рикошетам', min: 1, max: 2, flat: true, slots: ['cannon'] },
-    { key: 'pierce', word: 'пробивает насквозь', label: '+{v} к пробитию', min: 1, max: 2, flat: true, slots: ['cannon'] },
-    { key: 'maxEnergy', word: 'больше энергии', label: '+{v} энергии', min: 15, max: 40, slots: ['relic', 'hull'] },
-    { key: 'skillPower', word: 'сильнее умения', label: '+{v}% мощи умений', min: 10, max: 28, slots: ['relic', 'cannon'] },
-    { key: 'goldFind', word: 'больше золота', label: '+{v}% золота', min: 12, max: 35, slots: ['relic', 'tracks'] },
-    { key: 'eagleAura', word: 'чинит Орла', label: 'Орлу +{v} HP/с', min: 2, max: 6, slots: ['relic', 'hull'] }
+    { key: 'damagePct', word: say('сильнее бьёт'), label: say('+{v}% урона'), min: 8, max: 22, slots: ['cannon', 'relic'] },
+    { key: 'fireRatePct', word: say('чаще стреляет'), label: say('+{v}% скорострельности'), min: 6, max: 18, slots: ['cannon', 'tracks'] },
+    { key: 'critChance', word: say('чаще криты'), label: say('+{v}% шанса крита'), min: 4, max: 12, slots: ['cannon', 'relic'] },
+    { key: 'critDmg', word: say('сильнее криты'), label: say('+{v}% урона крита'), min: 15, max: 40, slots: ['cannon', 'relic'] },
+    { key: 'maxHp', word: say('больше прочности'), label: '+{v} HP', min: 25, max: 75, slots: ['hull', 'relic'] },
+    { key: 'armor', word: say('крепче броня'), label: say('+{v} брони'), min: 3, max: 11, slots: ['hull', 'tracks'] },
+    { key: 'hpRegen', word: say('чинит танк'), label: say('+{v} HP/с'), min: 1, max: 4, slots: ['hull', 'relic'] },
+    { key: 'moveSpeed', word: say('быстрее едет'), label: say('+{v} к скорости'), min: 10, max: 28, slots: ['tracks'] },
+    { key: 'lifesteal', word: say('лечит за урон'), label: say('+{v}% вампиризма'), min: 3, max: 8, slots: ['cannon', 'relic'] },
+    { key: 'splash', word: say('шире взрыв'), label: say('+{v} к радиусу взрыва'), min: 14, max: 32, slots: ['cannon'] },
+    { key: 'ricochet', word: say('рикошет'), label: say('+{v} к рикошетам'), min: 1, max: 2, flat: true, slots: ['cannon'] },
+    { key: 'pierce', word: say('пробивает насквозь'), label: say('+{v} к пробитию'), min: 1, max: 2, flat: true, slots: ['cannon'] },
+    { key: 'maxEnergy', word: say('больше энергии'), label: say('+{v} энергии'), min: 15, max: 40, slots: ['relic', 'hull'] },
+    { key: 'skillPower', word: say('сильнее умения'), label: say('+{v}% мощи умений'), min: 10, max: 28, slots: ['relic', 'cannon'] },
+    { key: 'goldFind', word: say('больше золота'), label: say('+{v}% золота'), min: 12, max: 35, slots: ['relic', 'tracks'] },
+    { key: 'eagleAura', word: say('чинит Орла'), label: say('Орлу +{v} HP/с'), min: 2, max: 6, slots: ['relic', 'hull'] }
   ];
 
   var UNIQUE_TEMPLATES = [
     {
       slot: 'cannon',
-      name: 'Гнев Бастиона',
+      name: say.later('Гнев Бастиона'),
       style: 'heavy',
       uniqueId: 'bastion_wrath',
-      uniqueDesc: 'Залп из 3 разрывных снарядов.',
+      uniqueDesc: say('Залп из 3 разрывных снарядов.'),
       base: { dmg: 18, rof: 1.95, projSpeed: 490, brickPower: 3, splash: 36, count: 3, spread: 0.17 },
       fixedAffixes: [
         { key: 'damagePct', value: 20 },
@@ -183,10 +213,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       slot: 'cannon',
-      name: 'Клык Бездны',
+      name: say.later('Клык Бездны'),
       style: 'flame',
       uniqueId: 'abyss_fang',
-      uniqueDesc: 'Снаряды пробивают и поджигают врагов.',
+      uniqueDesc: say('Снаряды пробивают и поджигают врагов.'),
       base: { dmg: 38, rof: 2.25, projSpeed: 540, brickPower: 2, pierce: 2, burn: true, splash: 26, count: 1, spread: 0 },
       fixedAffixes: [
         { key: 'lifesteal', value: 9 },
@@ -196,10 +226,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       slot: 'cannon',
-      name: 'Молот Грозы',
+      name: say.later('Молот Грозы'),
       style: 'lightning',
       uniqueId: 'storm_hammer',
-      uniqueDesc: 'Снаряды бьют молнией соседних врагов.',
+      uniqueDesc: say('Снаряды бьют молнией соседних врагов.'),
       base: { dmg: 34, rof: 2.4, projSpeed: 600, brickPower: 2, chainLightning: 3, count: 1, spread: 0 },
       fixedAffixes: [
         { key: 'fireRatePct', value: 18 },
@@ -209,10 +239,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       slot: 'cannon',
-      name: 'Ледяной Жнец',
+      name: say.later('Ледяной Жнец'),
       style: 'frost',
       uniqueId: 'ice_reaper',
-      uniqueDesc: '3 копья замедляют врагов, криты замораживают.',
+      uniqueDesc: say('3 копья замедляют врагов, криты замораживают.'),
       base: { dmg: 22, rof: 2.15, projSpeed: 540, brickPower: 1, pierce: 1, chill: true, critFreeze: true, count: 3, spread: 0.14 },
       fixedAffixes: [
         { key: 'critChance', value: 14 },
@@ -222,10 +252,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       slot: 'cannon',
-      name: 'Вулкан Преисподней',
+      name: say.later('Вулкан Преисподней'),
       style: 'gatling',
       uniqueId: 'hell_vulcan',
-      uniqueDesc: 'Пули рикошетят от стали и поджигают врагов.',
+      uniqueDesc: say('Пули рикошетят от стали и поджигают врагов.'),
       base: { dmg: 11, rof: 7.4, projSpeed: 570, brickPower: 1, burn: true, count: 1, spread: 0.08 },
       fixedAffixes: [
         { key: 'ricochet', value: 2 },
@@ -235,10 +265,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       slot: 'cannon',
-      name: 'Чумная Пасть',
+      name: say.later('Чумная Пасть'),
       style: 'acid',
       uniqueId: 'plague_maw',
-      uniqueDesc: '2 кислотные бомбы. Враг в кислоте получает +22% урона.',
+      uniqueDesc: say('2 кислотные бомбы. Враг в кислоте получает +22% урона.'),
       base: { dmg: 21, rof: 2.1, projSpeed: 450, brickPower: 2, acid: true, splash: 46, count: 2, spread: 0.12 },
       fixedAffixes: [
         { key: 'splash', value: 20 },
@@ -248,10 +278,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       slot: 'cannon',
-      name: 'Осадный Громобой',
+      name: say.later('Осадный Громобой'),
       style: 'shotgun',
       uniqueId: 'siege_thunderer',
-      uniqueDesc: 'Залп из 7 снарядов ломает кирпич и отбрасывает врагов.',
+      uniqueDesc: say('Залп из 7 снарядов ломает кирпич и отбрасывает врагов.'),
       base: { dmg: 12, rof: 1.75, projSpeed: 460, brickPower: 3, knockback: 26, count: 7, spread: 0.28 },
       fixedAffixes: [
         { key: 'damagePct', value: 24 },
@@ -261,10 +291,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       slot: 'cannon',
-      name: 'Копьё Звёздного Огня',
+      name: say.later('Копьё Звёздного Огня'),
       style: 'rail',
       uniqueId: 'starfire_rail',
-      uniqueDesc: 'Пробивает врагов и бьёт молнией, криты ломают сталь.',
+      uniqueDesc: say('Пробивает врагов и бьёт молнией, криты ломают сталь.'),
       base: { dmg: 44, rof: 1.75, projSpeed: 740, brickPower: 3, pierce: 4, chainLightning: 2, critBreaksSteel: true, count: 1, spread: 0 },
       fixedAffixes: [
         { key: 'critChance', value: 16 },
@@ -274,9 +304,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       slot: 'hull',
-      name: 'Панцирь Вечного Бастиона',
+      name: say.later('Панцирь Вечного Бастиона'),
       uniqueId: 'bastion_hull',
-      uniqueDesc: 'Отражает 35% урона.',
+      uniqueDesc: say('Отражает 35% урона.'),
       base: { hp: 165, armor: 18 },
       fixedAffixes: [
         { key: 'maxHp', value: 85 },
@@ -286,9 +316,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       slot: 'hull',
-      name: 'Броня Железного Инквизитора',
+      name: say.later('Броня Железного Инквизитора'),
       uniqueId: 'inquisitor_hull',
-      uniqueDesc: 'Самый прочный корпус.',
+      uniqueDesc: say('Самый прочный корпус.'),
       base: { hp: 195, armor: 22 },
       fixedAffixes: [
         { key: 'maxHp', value: 110 },
@@ -298,9 +328,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       slot: 'tracks',
-      name: 'Призрачные Траки Хаоса',
+      name: say.later('Призрачные Траки Хаоса'),
       uniqueId: 'phantom_tracks',
-      uniqueDesc: 'Таран оставляет мины. Его откат −35%.',
+      uniqueDesc: say('Таран оставляет мины. Его откат −35%.'),
       base: { speed: 46, dashCd: 0.35 },
       fixedAffixes: [
         { key: 'moveSpeed', value: 26 },
@@ -310,9 +340,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       slot: 'relic',
-      name: 'Эгида Золотого Орла',
+      name: say.later('Эгида Золотого Орла'),
       uniqueId: 'eagle_aegis',
-      uniqueDesc: '+14 энергии за убийство.',
+      uniqueDesc: say('+14 энергии за убийство.'),
       base: { energy: 55, energyRegen: 5.5 },
       fixedAffixes: [
         { key: 'eagleAura', value: 10 },
@@ -322,9 +352,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       slot: 'relic',
-      name: 'Реактор Первородной Кузни',
+      name: say.later('Реактор Первородной Кузни'),
       uniqueId: 'forge_reactor',
-      uniqueDesc: 'Усиливает урон, криты и умения.',
+      uniqueDesc: say('Усиливает урон, криты и умения.'),
       base: { energy: 65, energyRegen: 6.2 },
       fixedAffixes: [
         { key: 'damagePct', value: 24 },
@@ -357,7 +387,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var meta = AFFIX_POOL.find(function (p) { return p.key === a.key; });
       if (!meta || meta.flat) return Object.assign({}, a);
       var v = Math.max(1, Math.round(a.value * pct));
-      return { key: a.key, value: v, text: meta.label.replace('{v}', v) };
+      return gift(a.key, v);
     });
     item.level = level;
     item.value = Math.max(5, Math.round(src.value * (45 + level * 22) / (45 + from * 22)));
@@ -374,7 +404,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   }
 
   function refitItem(item, power) {
-    tidyName(item);
+    renew(item);
     if (!item || !item.full) return item;
     if (power >= item.full.level) return releaseItem(item);
     scaleItem(item, item.full, power);
@@ -399,14 +429,13 @@ window.IronSanctuary = window.IronSanctuary || {};
     var cls = IS.TANK_CLASSES.find(function (c) { return c.id === classId; }) || IS.TANK_CLASSES[0];
     var start = kit ? kit.style : cls.weaponStyle;
     var baseCannon = CANNON_BASES.find(function (b) { return b.style === start; }) || CANNON_BASES[0];
-    return {
+    var set = {
       cannon: {
         uid: nextItemUid++,
         slot: 'cannon',
         rarity: classId && classId !== 'paladin' ? 'magic' : 'common',
         level: 1,
         isStarter: true,
-        name: (kit || cls).weaponName || 'Ржавая 75-мм пушка',
         style: baseCannon.style,
         temper: 0,
         rune: null,
@@ -436,7 +465,6 @@ window.IronSanctuary = window.IronSanctuary || {};
         rarity: 'common',
         level: 1,
         isStarter: true,
-        name: 'Клёпаный корпус ополченца',
         stats: { hp: 50, armor: 4 },
         affixes: [],
         value: 15
@@ -447,7 +475,6 @@ window.IronSanctuary = window.IronSanctuary || {};
         rarity: 'common',
         level: 1,
         isStarter: true,
-        name: 'Старые траки',
         stats: { speed: 12, dashCd: 0 },
         affixes: [],
         value: 15
@@ -458,12 +485,13 @@ window.IronSanctuary = window.IronSanctuary || {};
         rarity: 'common',
         level: 1,
         isStarter: true,
-        name: 'Тусклый амулет Орла',
         stats: { energy: 15, energyRegen: 2.0 },
         affixes: [],
         value: 15
       }
     };
+    Object.keys(set).forEach(function (slot) { set[slot].named = {}; renew(set[slot]); });
+    return set;
   }
 
   function rollRarity(floor, bonusChance) {
@@ -532,37 +560,31 @@ window.IronSanctuary = window.IronSanctuary || {};
       var uAffixes = ut.fixedAffixes.map(function (a) {
         var meta = AFFIX_POOL.find(function (p) { return p.key === a.key; });
         var v = meta && meta.flat ? a.value : Math.round(a.value * (1 + (lvl - 1) * 0.12));
-        return {
-          key: a.key,
-          value: v,
-          text: meta ? meta.label.replace('{v}', v) : (a.key + ' +' + v)
-        };
+        return gift(a.key, v);
       });
 
-      return {
+      return renew({
         uid: nextItemUid++,
         slot: ut.slot,
         rarity: 'unique',
         level: lvl,
-        name: ut.name,
+        named: {},
         style: ut.style || 'standard',
         uniqueId: ut.uniqueId,
-        uniqueDesc: ut.uniqueDesc,
         setId: rollSetForItem(ut.slot, ut.style || 'standard', ut.uniqueId, 'unique'),
         stats: uStats,
         affixes: uAffixes,
         value: Math.round((45 + lvl * 22) * rar.valueMult)
-      };
+      });
     }
 
     var slot = forcedSlot || U.pick(['cannon', 'hull', 'tracks', 'relic']);
-    var base, stats = {}, style = 'standard', baseName;
+    var base, stats = {}, style = 'standard';
 
     if (slot === 'cannon') {
       var cannonPool = CANNON_BASES.filter(fits);
       if (!cannonPool.length) cannonPool = CANNON_BASES.filter(function (b) { return !classId || IS.isNativeWeapon(classId, b.style); });
       base = U.pick(cannonPool);
-      baseName = base.name;
       style = base.style;
       stats = {
         dmg: scaleVal(base.dmg, lvl, rar.powerMult),
@@ -585,21 +607,18 @@ window.IronSanctuary = window.IronSanctuary || {};
       };
     } else if (slot === 'hull') {
       base = U.pick(HULL_BASES);
-      baseName = base.name;
       stats = {
         hp: scaleVal(base.hp, lvl, rar.powerMult),
         armor: scaleVal(base.armor, lvl, rar.powerMult)
       };
     } else if (slot === 'tracks') {
       base = U.pick(TRACK_BASES);
-      baseName = base.name;
       stats = {
         speed: Math.round(base.speed * rar.powerMult + (lvl - 1) * 3),
         dashCd: +(base.dashCd * rar.powerMult).toFixed(2)
       };
     } else {
       base = U.pick(RELIC_BASES);
-      baseName = base.name;
       stats = {
         energy: scaleVal(base.energy, lvl, rar.powerMult),
         energyRegen: +(base.energyRegen * rar.powerMult + (lvl - 1) * 0.35).toFixed(1)
@@ -615,28 +634,24 @@ window.IronSanctuary = window.IronSanctuary || {};
       var pick = pool.splice(pickIdx, 1)[0];
       var raw = Math.round(U.randInt(pick.min, pick.max) * (rar.affixMult || 1));
       var val = pick.flat ? raw : Math.round(raw * (1 + (lvl - 1) * 0.14));
-      affixes.push({
-        key: pick.key,
-        value: val,
-        text: pick.label.replace('{v}', val)
-      });
+      affixes.push(gift(pick.key, val));
     }
 
-    var name = baseName;
+    var named = {};
     if (rarityId === 'magic') {
-      name = magicName(base, affixes.length);
+      named = rollMagic(base, affixes.length);
     } else if (rarityId === 'rare') {
       IS.RNG.next(); // once the first word; the order of rolls stays as it was
-      name = rareName(base, U.pick(RARE_SECOND));
+      named.end = rareEnd(base, U.pick(RARE_SECOND).id);
     }
 
-    return nameByPicture({
+    return renew({
       uid: nextItemUid++,
       slot: slot,
       kind: slot === 'cannon' ? style : base.kind,
       rarity: rarityId,
       level: lvl,
-      name: name,
+      named: named,
       style: style,
       setId: rollSetForItem(slot, style, null, rarityId),
       stats: stats,
@@ -659,9 +674,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (item.kind) return item.kind;
     var bases = BASES[item.slot];
     if (item.isStarter) return bases[0].kind;
-    var low = (item.name || '').toLowerCase();
-    var named = bases.find(function (b) { return low.indexOf(b.name.toLowerCase()) !== -1; });
-    if (named) return named.kind;
+    var called = IS.OldNames.kind(item, bases);
+    if (called) return called;
     var st = item.stats || {};
     var ratio = function (o) {
       if (item.slot === 'hull') return o.hp / Math.max(1, o.armor);
@@ -679,27 +693,26 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!item) return '';
     if (item.slot === 'cannon') {
       var st = item.stats || {};
-      var multi = st.count > 1 ? (' ×' + st.count) : '';
-      var trait = '';
-      if (IS.GUN_WAYS[item.style]) trait = ' · ' + IS.GUN_WAYS[item.style].trait;
-      else if (st.drill > 0) trait = ' · Сверлит';
-      else if (st.chainLightning > 0) trait = ' · Цепь ×' + st.chainLightning;
-      else if (st.pierce > 0) trait = ' · Пробитие ' + st.pierce;
-      else if (st.splash >= 40) trait = ' · Взрыв ' + st.splash;
-      else if (st.ricochet > 0) trait = ' · Рикошет';
-      else if (st.burn) trait = ' · Огонь';
-      else if (st.chill) trait = ' · Крио';
-      else if (st.acid) trait = ' · Кислота';
-      else if (st.critChance > 0) trait = ' · Крит +' + st.critChance + '%';
-      return 'Урон ' + st.dmg + multi + ' · ' + st.rof + '/с' + trait;
+      var parts = [say('Урон {n}', { n: st.dmg }) + (st.count > 1 ? ' ×' + st.count : ''), say('{n}/с', { n: st.rof })];
+      if (IS.GUN_WAYS[item.style]) parts.push(IS.GUN_WAYS[item.style].trait);
+      else if (st.drill > 0) parts.push(say('Сверлит'));
+      else if (st.chainLightning > 0) parts.push(say('Цепь ×{n}', { n: st.chainLightning }));
+      else if (st.pierce > 0) parts.push(say('Пробитие {n}', { n: st.pierce }));
+      else if (st.splash >= 40) parts.push(say('Взрыв {n}', { n: st.splash }));
+      else if (st.ricochet > 0) parts.push(say('Рикошет'));
+      else if (st.burn) parts.push(say('Огонь'));
+      else if (st.chill) parts.push(say('Крио'));
+      else if (st.acid) parts.push(say('Кислота'));
+      else if (st.critChance > 0) parts.push(say('Крит +{n}%', { n: st.critChance }));
+      return parts.join(' · ');
     }
     if (item.slot === 'hull') {
-      return 'HP +' + item.stats.hp + ' · Броня +' + item.stats.armor;
+      return say('HP +{n}', { n: item.stats.hp }) + ' · ' + say('Броня +{n}', { n: item.stats.armor });
     }
     if (item.slot === 'tracks') {
-      return 'Скорость +' + item.stats.speed;
+      return say('Скорость +{n}', { n: item.stats.speed });
     }
-    return 'Энергия +' + item.stats.energy + ' · +' + item.stats.energyRegen + '/с';
+    return say('Энергия +{n}', { n: item.stats.energy }) + ' · ' + say('+{n}/с', { n: item.stats.energyRegen });
   }
 
   // What a point of a property is worth. The same whether it is in the base of an item or among its affixes.
@@ -765,44 +778,44 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // [more, less, now has it, has it no more]
   var CHANGE_WORDS = {
-    dmg: ['сильнее бьёт', 'слабее бьёт'],
-    rof: ['чаще стреляет', 'реже стреляет'],
-    unique: ['выше качество', 'ниже качество', 'особая сила', 'без особой силы'],
-    rune: ['есть руна', 'без руны'],
-    marks: ['сильнее закалка', 'слабее закалка'],
-    maxHp: ['больше прочности', 'меньше прочности'],
-    armor: ['крепче броня', 'слабее броня'],
-    hpRegen: ['лучше чинит танк', 'хуже чинит танк', 'чинит танк', 'не чинит танк'],
-    eagleAura: ['лучше чинит Орла', 'хуже чинит Орла', 'чинит Орла', 'не чинит Орла'],
-    moveSpeed: ['быстрее едет', 'медленнее едет'],
-    dashCd: ['чаще таран', 'реже таран'],
-    maxEnergy: ['больше энергии', 'меньше энергии'],
-    energyRegen: ['быстрее копит энергию', 'медленнее копит энергию'],
-    splash: ['шире взрыв', 'меньше взрыв'],
-    pierce: ['лучше пробивает', 'хуже пробивает', 'пробивает насквозь', 'не пробивает насквозь'],
-    ricochet: ['больше рикошетов', 'меньше рикошетов', 'есть рикошет', 'нет рикошета'],
-    critChance: ['чаще криты', 'реже криты'],
-    critDmg: ['сильнее криты', 'слабее криты'],
-    lifesteal: ['больше лечит за урон', 'меньше лечит за урон', 'лечит за урон', 'не лечит за урон'],
-    burn: ['поджигает', 'не поджигает'],
-    chill: ['замедляет врагов', 'не замедляет врагов'],
-    acid: ['разъедает врагов', 'не разъедает врагов'],
-    drill: ['дольше сверлит', 'меньше сверлит', 'сверлит врага', 'не сверлит врага'],
-    chainLightning: ['больше молний', 'меньше молний', 'бьёт молнией', 'не бьёт молнией'],
-    damagePct: ['сильнее бьёт', 'слабее бьёт'],
-    fireRatePct: ['чаще стреляет', 'реже стреляет'],
-    skillPower: ['сильнее умения', 'слабее умения'],
-    goldFind: ['больше золота', 'меньше золота']
+    dmg: [say('сильнее бьёт'), say('слабее бьёт')],
+    rof: [say('чаще стреляет'), say('реже стреляет')],
+    unique: [say('выше качество'), say('ниже качество'), say('особая сила'), say('без особой силы')],
+    rune: [say('есть руна'), say('без руны')],
+    marks: [say('сильнее закалка'), say('слабее закалка')],
+    maxHp: [say('больше прочности'), say('меньше прочности')],
+    armor: [say('крепче броня'), say('слабее броня')],
+    hpRegen: [say('лучше чинит танк'), say('хуже чинит танк'), say('чинит танк'), say('не чинит танк')],
+    eagleAura: [say('лучше чинит Орла'), say('хуже чинит Орла'), say('чинит Орла'), say('не чинит Орла')],
+    moveSpeed: [say('быстрее едет'), say('медленнее едет')],
+    dashCd: [say('чаще таран'), say('реже таран')],
+    maxEnergy: [say('больше энергии'), say('меньше энергии')],
+    energyRegen: [say('быстрее копит энергию'), say('медленнее копит энергию')],
+    splash: [say('шире взрыв'), say('меньше взрыв')],
+    pierce: [say('лучше пробивает'), say('хуже пробивает'), say('пробивает насквозь'), say('не пробивает насквозь')],
+    ricochet: [say('больше рикошетов'), say('меньше рикошетов'), say('есть рикошет'), say('нет рикошета')],
+    critChance: [say('чаще криты'), say('реже криты')],
+    critDmg: [say('сильнее криты'), say('слабее криты')],
+    lifesteal: [say('больше лечит за урон'), say('меньше лечит за урон'), say('лечит за урон'), say('не лечит за урон')],
+    burn: [say('поджигает'), say('не поджигает')],
+    chill: [say('замедляет врагов'), say('не замедляет врагов')],
+    acid: [say('разъедает врагов'), say('не разъедает врагов')],
+    drill: [say('дольше сверлит'), say('меньше сверлит'), say('сверлит врага'), say('не сверлит врага')],
+    chainLightning: [say('больше молний'), say('меньше молний'), say('бьёт молнией'), say('не бьёт молнией')],
+    damagePct: [say('сильнее бьёт'), say('слабее бьёт')],
+    fireRatePct: [say('чаще стреляет'), say('реже стреляет')],
+    skillPower: [say('сильнее умения'), say('слабее умения')],
+    goldFind: [say('больше золота'), say('меньше золота')]
   };
   // The same properties in the hint with numbers. No unit: a plain number; 'yes': the item has it or not.
   var FACTS = {
-    dmg: ['Урон выстрела'], rof: ['Выстрелов в секунду'],
-    maxHp: ['Прочность'], armor: ['Броня'], hpRegen: ['Ремонт танка'], eagleAura: ['Ремонт Орла'],
-    moveSpeed: ['Скорость'], dashCd: ['Таран чаще', '%'], maxEnergy: ['Энергия'], energyRegen: ['Энергия в секунду'],
-    splash: ['Радиус взрыва'], pierce: ['Пробивает врагов'], ricochet: ['Рикошеты'], critChance: ['Шанс крита', '%'],
-    critDmg: ['Урон крита', '%'], lifesteal: ['Лечит за урон', '%'], burn: ['Поджигает', 'yes'], chill: ['Замедляет', 'yes'],
-    acid: ['Разъедает', 'yes'], drill: ['Сверлит', 'yes'], chainLightning: ['Молнии'], damagePct: ['Урон', '%'], fireRatePct: ['Скорострельность', '%'],
-    skillPower: ['Сила умений', '%'], goldFind: ['Золото', '%']
+    dmg: [say('Урон выстрела')], rof: [say('Выстрелов в секунду')],
+    maxHp: [say('Прочность')], armor: [say('Броня')], hpRegen: [say('Ремонт танка')], eagleAura: [say('Ремонт Орла')],
+    moveSpeed: [say('Скорость')], dashCd: [say('Таран чаще'), '%'], maxEnergy: [say('Энергия')], energyRegen: [say('Энергия в секунду')],
+    splash: [say('Радиус взрыва')], pierce: [say('Пробивает врагов')], ricochet: [say('Рикошеты')], critChance: [say('Шанс крита'), '%'],
+    critDmg: [say('Урон крита'), '%'], lifesteal: [say('Лечит за урон'), '%'], burn: [say('Поджигает'), 'yes'], chill: [say('Замедляет'), 'yes'],
+    acid: [say('Разъедает'), 'yes'], drill: [say('Сверлит'), 'yes'], chainLightning: [say('Молнии', null, 'не одна')], damagePct: [say('Урон'), '%'], fireRatePct: [say('Скорострельность'), '%'],
+    skillPower: [say('Сила умений'), '%'], goldFind: [say('Золото'), '%']
   };
   function factText(key, value) {
     if (!value) return '—';
@@ -904,7 +917,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // and a look into the cube does not move the shared sequence of a Daily Run
   function fuseItems(itemA, itemB, forgeLvl, branchIdx) {
     if (!itemA || !itemB || itemA.slot !== itemB.slot) return null;
-    var key = [itemA, itemB].map(function (it) { return it.uid + '|' + it.name; }).sort().join('|');
+    var key = [itemA, itemB].map(function (it) { return it.uid + '|' + (it.named ? titleOf(it, say.russian) : it.name); }).sort().join('|');
     return IS.RNG.withSeed('cube|' + key, function () { return melt(itemA, itemB, forgeLvl, branchIdx); });
   }
 
@@ -933,21 +946,12 @@ window.IronSanctuary = window.IronSanctuary || {};
       var mAffixes = recipe.affixes.map(function (a) {
         var meta = AFFIX_POOL.find(function (p) { return p.key === a.key; });
         var v = meta && meta.flat ? a.value : Math.round(a.value * (1 + (lvl - 1) * 0.14));
-        return { key: a.key, value: v, text: meta ? meta.label.replace('{v}', v) : (a.key + ' +' + v) };
+        return gift(a.key, v);
       });
       if (bm.extraAffix) {
-        var eaMeta = AFFIX_POOL.find(function (p) { return p.key === bm.extraAffix.key; });
-        var existEa = mAffixes.find(function (x) { return x.key === bm.extraAffix.key; });
-        if (existEa) {
-          existEa.value += bm.extraAffix.value;
-          if (eaMeta) existEa.text = eaMeta.label.replace('{v}', existEa.value);
-        } else {
-          mAffixes.push({
-            key: bm.extraAffix.key,
-            value: bm.extraAffix.value,
-            text: eaMeta ? eaMeta.label.replace('{v}', bm.extraAffix.value) : (bm.extraAffix.key + ' +' + bm.extraAffix.value)
-          });
-        }
+        var extra = bm.extraAffix, existEa = mAffixes.find(function (x) { return x.key === extra.key; });
+        if (existEa) existEa.value += extra.value;
+        else mAffixes.push(gift(extra.key, extra.value));
       }
       // Inherit 1 extra affix from inputs if unique!
       var combined = (itemA.affixes || []).concat(itemB.affixes || []);
@@ -964,15 +968,14 @@ window.IronSanctuary = window.IronSanctuary || {};
         plague_shredder: 'abyss',
         imperial_triplex: 'citadel'
       };
-      return {
+      return renew({
         uid: nextItemUid++,
         slot: 'cannon',
         rarity: 'mythic',
         level: lvl,
-        name: recipe.name + (branch ? (' · ' + branch.name) : ''),
+        named: {},
         style: recipe.style,
         uniqueId: recipe.id,
-        uniqueDesc: branch ? (branch.name + ': ' + branch.desc) : recipe.desc,
         setId: recipeSets[recipe.id] || itemA.setId || itemB.setId || 'inferno',
         evolved: true,
         branchId: branch ? branch.id : null,
@@ -982,7 +985,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         affixes: mAffixes,
         value: Math.round((85 + lvl * 35) * IS.RARITIES.mythic.valueMult),
         recipeId: recipe.id
-      };
+      });
     }
 
     // 2. UNIVERSAL CUBE FUSION (Same Slot -> Requires BOTH inputs of matching tier to promote! No trash-to-Mythic exploit!)
@@ -1022,21 +1025,16 @@ window.IronSanctuary = window.IronSanctuary || {};
       var existing = merged.find(function (m) { return m.key === oa.key; });
       if (existing) {
         existing.value = Math.round(existing.value + Math.max(1, oa.value * 0.45));
-        var meta = AFFIX_POOL.find(function (p) { return p.key === existing.key; });
-        if (meta) existing.text = meta.label.replace('{v}', existing.value);
       } else {
         merged.push(Object.assign({}, oa));
       }
     }
     out.affixes = merged;
     out.setId = baseItem.setId || otherItem.setId || (nextRar === 'mythic' ? rollSetForItem(out.slot, out.style, out.uniqueId, 'mythic') : null);
-    nameByPicture(out);
-    if (nextRar === 'mythic' && out.name.indexOf('★') !== 0) {
-      out.name = '★ ' + out.name;
-      out.uniqueDesc = out.uniqueDesc || 'Выковано в кубе из двух вещей.';
-    }
+    renew(out);
+    if (nextRar === 'mythic') out.named.star = true;
     out.value = Math.round((45 + lvl * 24) * IS.RARITIES[nextRar].valueMult);
-    return out;
+    return renew(out);
   }
 
   IS.Loot = {
@@ -1044,8 +1042,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     scaleItem: scaleItem,
     limitItem: limitItem,
     refitItem: refitItem,
-    tidyName: tidyName,
-    tidyUnique: tidyUnique,
+    renew: renew,
+    PARTS: { BASES: BASES, PREFIXES: PREFIXES, SUFFIXES: SUFFIXES, RARE_SECOND: RARE_SECOND, rareEnd: rareEnd, baseOf: baseOf },
     releaseItem: releaseItem,
     UNIQUES: UNIQUE_TEMPLATES,
     CANNONS: CANNON_BASES,

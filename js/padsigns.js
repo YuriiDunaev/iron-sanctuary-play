@@ -3,14 +3,20 @@
 window.IronSanctuary = window.IronSanctuary || {};
 (function (IS) {
   'use strict';
+  var say = IS.say;
 
   // The key a text names -> the button that does the same. A key that is not here has no button: its name just goes
   var BUTTON = {
-    'WASD': 'L', 'Пробел': 'A', 'ПКМ': 'RT', 'Q': 'RB', 'E': 'LT', 'R': 'LB', 'F': 'B', 'V': 'Y', 'Z': 'X',
-    'Tab': 'view', 'P': 'view', 'K': 'view', 'C': 'view', 'I': 'view', 'U': 'view', 'B': 'up', 'ЛКМ': 'R', 'Esc': 'B'
+    'WASD': 'L', 'Q': 'RB', 'E': 'LT', 'R': 'LB', 'F': 'B', 'V': 'Y', 'Z': 'X',
+    'Tab': 'view', 'P': 'view', 'K': 'view', 'C': 'view', 'I': 'view', 'U': 'view', 'B': 'up', 'Esc': 'B'
   };
-  var NAMED = /\[(Пробел|ПКМ|WASD|Tab|Esc|[A-Z])\]/g;
-  var BARE = /: (Пробел|Tab|[A-Z])(?=$|\.)/g; // a hint names its key without brackets, at the end of a sentence
+  var SPACE = say('Пробел'), RIGHT = say('ПКМ');
+  BUTTON[SPACE] = 'A';
+  BUTTON[RIGHT] = 'RT';
+  BUTTON[say('ЛКМ')] = 'R';
+  var plain = function (word) { return word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }; // "R.Click" in another language
+  var NAMED = new RegExp('\\[(' + plain(SPACE) + '|' + plain(RIGHT) + '|WASD|Tab|Esc|[A-Z])\\]', 'g');
+  var BARE = new RegExp(': (' + plain(SPACE) + '|Tab|[A-Z])(?=$|\\.)', 'g'); // a hint names its key without brackets, at the end of a sentence
 
   var CROSS = 'M9 2h6v7h7v6h-7v7H9v-7H2V9h7z';
   var RING = '<circle class="ps-body" cx="12" cy="12" r="10.8"/>';

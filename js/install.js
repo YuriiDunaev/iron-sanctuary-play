@@ -3,6 +3,7 @@
 window.IronSanctuary = window.IronSanctuary || {};
 (function (IS) {
   'use strict';
+  var say = IS.say;
 
   var CACHE = 'tankonaut';  // the same names are in sw.js
   var KEPT = 'kept.json';   // the page and the list of its files, written when every file is there
@@ -101,8 +102,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       });
       each('install-go', function (el) {
         el.disabled = !!state;
-        el.querySelector('b').textContent = state === 'done' ? 'Игра установлена' : state ? 'Игра устанавливается' : 'Установить игру';
-        el.querySelector('em').textContent = state === 'done' ? 'Значок уже на экране' : state ? 'Значок появится на экране' : 'Работает и без интернета';
+        el.querySelector('b').textContent = state === 'done' ? say('Игра установлена') : state ? say('Игра устанавливается') : say('Установить игру');
+        el.querySelector('em').textContent = state === 'done' ? say('Значок уже на экране') : state ? say('Значок появится на экране') : say('Работает и без интернета');
       });
       ['set-install', 'btn-install'].forEach(function (id) {
         each(id, function (el) { el.classList.toggle('hidden', !can); });

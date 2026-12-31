@@ -56,7 +56,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (ui.covered || !ui.menuCame) return;
       if (!fight && (g.running || ui.menuStep !== 'main' || ui.els.titleScreen.classList.contains('hidden'))) return;
       if (!document.getElementById('settings-screen').classList.contains('hidden')) return;
-      if (!this._saved(fight) || !note({ version: this.fresh, at: Date.now(), fight: fight })) return;
+      if (!this._saved(fight) || !note({ version: this.fresh, at: Date.now(), fight: fight, kind: g.runKind() })) return;
       this.leaving = true;
       location.reload();
     },
@@ -81,10 +81,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (!was.fight) { this.moment(); return; }
       was.fight = false;
       note(was);
-      var run = g.getSavedRun();
+      var kind = was.kind || (g.getSavedRun('big') ? 'big' : 'daily'); // an older page did not name it
+      var run = g.getSavedRun(kind);
       if (!run || !run.player) return;
       g.ui._whenFieldIsHere(function () {
-        g.resumeSavedRun();
+        g.resumeSavedRun(kind);
         if (!g.ui.isModalOpen()) g.ui.togglePause();
       });
     }

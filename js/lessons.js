@@ -122,6 +122,7 @@
   IS.Lessons = {
     open: function (g, id) {
       var l = BY_ID[id];
+      if (id === 'base' && g.isShortRun) return false; // its vault is closed: no hint, no light on the button
       return !g.lessons || !l || (g.meta.learnedFloor >= l.floor && g.meta.runsDone >= (l.run || 0));
     },
 
@@ -145,7 +146,7 @@
     reach: function (g, floor) {
       if (g.isDailyRun) return;
       var reached = Math.min(IS.LESSON_LAST_FLOOR, floor);
-      if (reached > (g.meta.learnedFloor || 0)) {
+      if (reached > (g.meta.learnedFloor || 0) && !g.isShortRun) {
         g.meta.learnedFloor = reached;
         g.saveMeta(); // the tab may be closed before anything else saves the profile
       }

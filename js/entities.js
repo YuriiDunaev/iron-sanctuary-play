@@ -533,19 +533,22 @@ window.IronSanctuary = window.IronSanctuary || {};
     return this.trophies.indexOf(id) !== -1;
   };
 
+  // A point for the branches with each level, and a card with every second one
+  PlayerTank.prototype.levelUp = function () {
+    this.level += 1;
+    this.xpToNext = IS.xpForLevel(this.level);
+    this.treePoints += 1;
+    if (this.level % 2 === 0) this.pendingLevelUps += 1;
+  };
+
   PlayerTank.prototype.gainXp = function (amount, game) {
     if (this.dead) return;
     var boosted = Math.round(amount * (1 + (this.stats.xpBonusPct || 0) / 100));
     this.xp += boosted;
     while (this.xp >= this.xpToNext) {
       this.xp -= this.xpToNext;
-      this.level += 1;
-      this.xpToNext = IS.xpForLevel(this.level);
-      // Steady +1 point for the branches per level + 3-Card Combat Talent on every EVEN level (2, 4, 6, 8...)
-      this.treePoints += 1;
-      if (this.level % 2 === 0) {
-        this.pendingLevelUps += 1;
-      } else if (game && game.ui) {
+      this.levelUp();
+      if (this.level % 2 && game && game.ui) {
         var treeOpen = (!game.isSystemUnlocked || game.isSystemUnlocked('tree')) && this.canSpendTreePoint();
         if (treeOpen) game.ui.showBanner('Выберите ветку танка [P]', ''); // the level itself flies up over the tank
       }
@@ -1160,7 +1163,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.y = y;
     this.radius = 20;
     this.role = roleId || 'wrath';
-    this.roleMeta = (this.role === 'hq' && IS.HQ_ROLE) || (IS.ALTAR_ROLES && IS.ALTAR_ROLES[this.role]) || { id: 'wrath', name: 'Алтарь Тьмы', icon: '🔥', color: '#ff3864', desc: '' };
+    this.roleMeta = (this.role === 'hq' && IS.HQ_ROLE) || (IS.ALTAR_ROLES && IS.ALTAR_ROLES[this.role]) || { id: 'wrath', name: 'Кристалл Тьмы', icon: '🔥', color: '#ff3864', desc: '' };
     var altarCurve = [150, 260, 520, 860, 1400];
     var aIdx = Math.max(0, (floor || 1) - 1);
     this.maxHp = aIdx < altarCurve.length ? altarCurve[aIdx] : Math.round(1400 * Math.pow(1.38, aIdx - 4));

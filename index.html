@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
   <link rel="apple-touch-icon" href="assets/icons/app_icon.png" />
   <title>TANKONAUT</title>
-  <link rel="stylesheet" href="styles.css?v=e2209ad2" />
+  <link rel="stylesheet" href="styles.css?v=368ee748" />
 </head>
 <body>
   <!-- Over everything until the menu can be shown, and before a fight whose pictures are still on the way -->
@@ -405,6 +405,7 @@
               <div class="menu-group" id="group-raid">Рейд</div>
               <button class="row-btn primary-btn hidden" id="btn-resume-saved"><img src="assets/icons/crest.png" alt="" draggable="false"><span class="row-text"><b>Продолжить</b><small></small></span></button>
               <button class="row-btn primary-btn" id="btn-start-game"><img src="assets/icons/item_gun_twin.png" alt="" draggable="false"><span class="row-text"><b>В бой</b><small></small></span></button>
+              <button class="row-btn hidden" id="btn-short-raid"><img src="assets/icons/tile_short.png" alt="" draggable="false"><span class="row-text"><b>Короткий рейд</b><small></small></span></button>
               <button class="row-btn" id="btn-daily-run"><img src="assets/icons/tile_rift.png" alt="" draggable="false"><span class="row-text"><b>Рейд дня</b><small></small></span><i class="row-tag hidden" id="daily-new">Новый</i></button>
             </div>
             <div class="menu-col" id="menu-more">
@@ -414,6 +415,13 @@
               <button class="row-btn" id="btn-bestiary"><img src="assets/icons/tile_bestiary.png" alt="" draggable="false"><span class="row-text"><b>Бестиарий</b><small></small></span></button>
             </div>
           </div>
+        </div>
+
+        <!-- The short raid: one press on a ready tank starts the fight -->
+        <div class="menu-step menu-full hidden" id="menu-short">
+          <h2 class="menu-title">Выберите танк</h2>
+          <div class="short-tanks" id="short-tanks"></div>
+          <div class="menu-actions"><button class="row-btn word-btn" id="btn-short-back">Назад</button></div>
         </div>
 
         <!-- Step 2: the tank -->
@@ -574,6 +582,7 @@
         <div class="menu-actions" id="vic-actions">
           <button class="row-btn" id="btn-victory-finish">Закончить</button>
           <button class="row-btn primary-btn" id="btn-victory-circle">Новый круг<small>Труднее, без трофеев</small></button>
+          <button class="row-btn primary-btn hidden" id="btn-victory-again">Ещё раз</button>
           <button class="row-btn" id="btn-victory-abyss">В Бездну<small>Этажи без конца</small></button>
         </div>
       </div>
@@ -592,24 +601,24 @@
   </div>
 
   <!-- Game Scripts -->
-  <script src="js/constants.js?v=85735821"></script>
-  <script src="js/tree.js?v=39c2ac41"></script>
+  <script src="js/constants.js?v=62eecf14"></script>
+  <script src="js/tree.js?v=8d3a87b1"></script>
   <script src="js/audio.js?v=eb4007d4"></script>
   <script src="js/loot.js?v=0facd04a"></script>
   <script src="js/map.js?v=bc8f2fba"></script>
-  <script src="js/entities.js?v=41e30d14"></script>
-  <script src="js/contracts.js?v=65e84f91"></script>
-  <script src="js/lessons.js?v=14146f08"></script>
+  <script src="js/entities.js?v=b72b0b4e"></script>
+  <script src="js/contracts.js?v=f4026c4a"></script>
+  <script src="js/lessons.js?v=84ae418d"></script>
   <script src="js/sprites.js?v=3dc822d9"></script>
   <script src="js/renderer.js?v=a4e5bef0"></script>
   <script src="js/touch.js?v=5499f893"></script>
   <script src="js/gamepad.js?v=858d3c63"></script>
   <script src="js/padmenu.js?v=0436244d"></script>
   <script src="js/padsigns.js?v=e28fd04c"></script>
-  <script src="js/update.js?v=80a54e63"></script>
-  <script src="js/homescreen.js?v=0d89060a"></script>
-  <script src="js/ui.js?v=024f27e7"></script>
-  <script src="js/game.js?v=11e235ff"></script>
+  <script src="js/update.js?v=38de8dab"></script>
+  <script src="js/homescreen.js?v=45aecae6"></script>
+  <script src="js/ui.js?v=beb44c42"></script>
+  <script src="js/game.js?v=bf84d00a"></script>
   <script src="js/bosses.js?v=545267bb"></script>
   <script src="js/entrance.js?v=3a3c4355"></script>
 </body>

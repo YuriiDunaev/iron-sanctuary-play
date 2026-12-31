@@ -6,7 +6,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   'use strict';
 
   var NAME = 'tankonaut_move_';
-  var KEYS = ['iron_sanctuary_meta', 'iron_sanctuary_sound', 'iron_sanctuary_run'];
+  var RUNS = Object.keys(IS.RUN_SAVES).map(function (kind) { return IS.RUN_SAVES[kind]; }); // the big raid is the first
+  var KEYS = ['iron_sanctuary_meta', 'iron_sanctuary_sound'].concat(RUNS);
   var PART = 3500;          // characters: a browser keeps up to 4096 bytes in a cookie, with its name
   var HEAD = 16;            // the time, a point, the number of parts, a point
   var MOST = 8;             // cookies: the site takes 32,000 characters
@@ -73,28 +74,35 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (copy && Date.now() - copy.at >= STAY) this.clear();
     },
 
-    // Called when the steps open. Gives what lies in the cookies: 'run' with the profile, 'profile' alone or false
+    // Called when the steps open. Gives what lies in the cookies: 'run' with the profile and every saved raid,
+    // 'profile' when there is no raid or not all of them had room, or false
     leave: function (game) {
-      var self = this, saves = {};
+      var self = this, saves = {}, whole = true;
+      var fits = function (text) { return text.length <= PART * MOST - HEAD; };
+      // Too large: raids stay behind one by one, the big one last, and the profile moves alone
+      var lighter = function (text) {
+        var last = RUNS.filter(function (k) { return saves[k]; }).pop();
+        if (fits(text) || !last) return text;
+        saves[last] = null;
+        whole = false;
+        return pack(saves).then(lighter);
+      };
       if (!this.moves()) return Promise.resolve(false);
       return Promise.resolve().then(function () {
         game.saveMeta();
         var run = !game.running || game.saveRun(); // from the pause: the fight as it stands now
-        KEYS.forEach(function (k) { saves[k] = k === KEYS[2] && !run ? null : localStorage.getItem(k); });
+        KEYS.forEach(function (k) { saves[k] = localStorage.getItem(k); });
+        if (!run) { saves[IS.RUN_SAVES[game.runKind()]] = null; whole = false; }
         return pack(saves);
-      }).then(function (text) {
-        if (text.length <= PART * MOST - HEAD) return text;
-        saves[KEYS[2]] = null; // too large: the profile moves without the run
-        return pack(saves);
-      }).then(function (text) {
+      }).then(lighter).then(function (text) {
         self.clear();
-        if (text.length > PART * MOST - HEAD) return false;
+        if (!fits(text)) return false;
         var rest = Date.now() + '.' + Math.ceil((text.length + HEAD) / PART) + '.' + text;
         for (var i = 0; rest; i++) { put(i, rest.slice(0, PART)); rest = rest.slice(PART); }
         var there = read();
         if (!there || there.text !== text) { self.clear(); return false; }
         setTimeout(function () { self.expire(); }, STAY + 1000);
-        return saves[KEYS[2]] ? 'run' : 'profile';
+        return whole && RUNS.some(function (k) { return saves[k]; }) ? 'run' : 'profile';
       }).catch(function () { return false; });
     },
 

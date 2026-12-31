@@ -1066,6 +1066,17 @@ window.IronSanctuary = window.IronSanctuary || {};
   ];
 
   IS.CAMPAIGN_FLOORS = 10;
+  // Each kind of raid has a save of its own, so one never erases another (specs/short-raid/)
+  IS.RUN_SAVES = { big: 'iron_sanctuary_run', daily: 'iron_sanctuary_daily', short: 'iron_sanctuary_short' };
+
+  // The short raid (specs/short-raid/): floors of the big one with a tank that is ready for them
+  IS.SHORT = {
+    first: 4, last: 6,   // the player sees them as 1-3
+    level: 7,            // with a card for every second level and a branch begun
+    gold: 5000,          // spent in the forge before the first floor
+    tries: 5,            // the best of so many items for each place of the tank
+    win: 1 / 3           // share of the Glory for a won big raid
+  };
 
   // How many enemies a floor has. Only ordinary enemies are added: elite chances per
   // room stay, and an ordinary enemy pays less, so a floor's total grows only slightly.
@@ -1216,7 +1227,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           reqLevel: 2,
           options: [
             { id: 'eagle_eye', name: 'Зоркий глаз', desc: 'Криты чаще' },
-            { id: 'siege_tactician', name: 'Тактик осады', desc: 'Сильнее бьёт по боссам и алтарям' }
+            { id: 'siege_tactician', name: 'Тактик осады', desc: 'Крушит боссов и кристаллы' }
           ]
         },
         tier2: {
@@ -1552,7 +1563,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // goal: what to do, the same words in the line, on the card and on a route. why: one line for the card.
   IS.FLOOR_MODES = {
-    altars: { id: 'altars', goal: 'Разбейте алтари', why: 'Когда падут все, выйдет босс' },
+    altars: { id: 'altars', goal: 'Разбейте кристаллы', why: 'За последним выйдет босс' },
     siege: { id: 'siege', goal: 'Защитите Орла', why: 'Босс придёт с последней волной' },
     escort: { id: 'escort', goal: 'Проводите Орла к порталу', why: 'Он едет, пока вы рядом' },
     forges: { id: 'forges', goal: 'Захватите горны', why: 'Встаньте в круг, и горн начнёт бить врагов' },
@@ -1608,10 +1619,10 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // desc: what the altar does now; bossDesc: what the boss gets if it is still standing
   IS.ALTAR_ROLES = {
-    shield: { id: 'shield', name: 'Алтарь Щита', icon: '🛡️', color: '#63b8ff', desc: 'прикрывает остальные алтари', fell: 'Остальные остались без щита', bossDesc: 'у босса будет щит' },
-    blood:  { id: 'blood',  name: 'Алтарь Крови', icon: '🩸', color: '#ff4268', desc: 'лечит врагов рядом', fell: 'Враги больше не лечатся', bossDesc: 'босс будет лечиться попаданиями' },
-    wrath:  { id: 'wrath',  name: 'Алтарь Гнева', icon: '🔥', color: '#ff852b', desc: 'чаще шлёт отряды к Орлу', fell: 'Орла оставили в покое', bossDesc: 'босс будет быстрее' },
-    abyss:  { id: 'abyss',  name: 'Алтарь Бездны', icon: '🌑', color: '#b56eff', desc: 'на этаже темно', fell: 'На этаже снова светло', bossDesc: 'босс будет бить кольцами Бездны' }
+    shield: { id: 'shield', name: 'Кристалл Щита', icon: '🛡️', color: '#63b8ff', desc: 'прикрывает остальные кристаллы', fell: 'Остальные остались без щита', bossDesc: 'у босса будет щит' },
+    blood:  { id: 'blood',  name: 'Кристалл Крови', icon: '🩸', color: '#ff4268', desc: 'лечит врагов рядом', fell: 'Враги больше не лечатся', bossDesc: 'босс будет лечиться попаданиями' },
+    wrath:  { id: 'wrath',  name: 'Кристалл Гнева', icon: '🔥', color: '#ff852b', desc: 'чаще шлёт отряды к Орлу', fell: 'Орла оставили в покое', bossDesc: 'босс будет быстрее' },
+    abyss:  { id: 'abyss',  name: 'Кристалл Бездны', icon: '🌑', color: '#b56eff', desc: 'на этаже темно', fell: 'На этаже снова светло', bossDesc: 'босс будет бить кольцами Бездны' }
   };
 
   IS.BUILD_EVOLUTIONS = [

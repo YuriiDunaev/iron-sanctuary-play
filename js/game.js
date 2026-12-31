@@ -9,6 +9,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.canvas = document.getElementById('game-canvas');
     this.minimap = document.getElementById('minimap-canvas');
     this.meta = this.loadMeta();
+    this._sortSaves();
     this.renderer = new IS.Renderer(this.canvas, this.minimap);
     this.ui = new IS.UIManager(this);
 
@@ -21,6 +22,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.runDifficulty = 'easy';
     this.isDailyRun = false;
     this.fairDaily = false; // a Daily Run that does not look at the permanent progress
+    this.isShortRun = false; // three floors with a ready tank
     this.runSystems = [];
     this.runSeed = '';
     this.victoryShown = false;
@@ -583,7 +585,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   Game.prototype._checkWeaponUnlocks = function () {
-    if (!this.meta || !IS.WEAPON_UNLOCKS) return;
+    if (!this.meta || !IS.WEAPON_UNLOCKS || this.isShortRun) return;
     var p = this.player;
     var fl = this.map ? this.map.floor : 1;
     var changed = false;
@@ -734,6 +736,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       var places = this.placesTo(floor);
       row = row.map(function (node, i) { return Object.assign({}, node, { biomeId: places[i] }); });
     } else row = row.slice();
+    // After the last floor of a short raid there is no forge to be cheaper
+    if (this.isShortRun && floor === IS.SHORT.last) row.forEach(function (node) { if (node.bonusId === 'forge') node.bonusId = 'camp'; });
     var free = row.map(function (_, i) { return i; });
     Object.keys(IS.RARE_TASKS).forEach(function (id) {
       var rule = IS.RARE_TASKS[id];
@@ -821,7 +825,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype.stashItemToVault = function (source, slotOrIdx) {
     var p = this.player;
     if (!p) return { ok: false, reason: 'no_player' };
-    if (this.isDailyRun) return { ok: false, reason: 'daily' };
+    if (this.isDailyRun || this.isShortRun) return { ok: false, reason: 'closed' };
     if (this.meta.vault.length >= this.getVaultCapacity()) {
       return { ok: false, reason: 'full' };
     }
@@ -938,10 +942,29 @@ window.IronSanctuary = window.IronSanctuary || {};
     return false;
   };
 
-  Game.prototype.getSavedRun = function () {
+  // The kind of the raid that is played, or was the last one. After it the functions of the save take a kind too
+  Game.prototype.runKind = function () { return this.isDailyRun ? 'daily' : this.isShortRun ? 'short' : 'big'; };
+
+  Game.prototype.getSavedRun = function (kind) {
     try {
-      return JSON.parse(localStorage.getItem('iron_sanctuary_run') || 'null');
+      return JSON.parse(localStorage.getItem(IS.RUN_SAVES[kind || this.runKind()]) || 'null');
     } catch (e) { return null; }
+  };
+
+  // The Raid of the Day of today that was left, or null: yesterday's one is over
+  Game.prototype.getSavedDaily = function () {
+    var saved = this.getSavedRun('daily');
+    return saved && saved.player && saved.runSeed === 'DAILY-' + IS.RNG.getDailySeed() ? saved : null;
+  };
+
+  // Before the raids were saved apart, a Raid of the Day lay in the place of the big one
+  Game.prototype._sortSaves = function () {
+    var old = this.getSavedRun('big'), keys = IS.RUN_SAVES;
+    if (!old || !old.isDailyRun) return;
+    try {
+      if (!localStorage.getItem(keys.daily)) localStorage.setItem(keys.daily, localStorage.getItem(keys.big));
+      localStorage.removeItem(keys.big);
+    } catch (e) {} // no room: it stays there and can be continued
   };
 
   // ---- Floor snapshot: leaving to the menu must not respawn enemies/altars/chests or heal the tank ----
@@ -1048,7 +1071,11 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     FLOOR_SCALARS.forEach(function (k) { if (fs.scalars[k] !== undefined) self[k] = fs.scalars[k]; });
     FLOOR_LISTS.forEach(function (k) { self[k] = fs[k]; });
-    this.altars = fs.altars.map(function (o) { return reviveEntity(IS.DarkAltar, o); });
+    this.altars = fs.altars.map(function (o) {
+      var al = reviveEntity(IS.DarkAltar, o);
+      al.roleMeta = IS.ALTAR_ROLES[al.role] || al.roleMeta; // an older save carries the older name
+      return al;
+    });
     this.altarsTotal = Math.max(this.altarsTotal, this.altars.length); // an older save has no total
     this.chests = fs.chests.map(function (o) { return reviveEntity(IS.TreasureChest, o); });
     this.lootDrops = fs.lootDrops.map(function (o) { return reviveEntity(IS.LootDrop, o); });
@@ -1104,6 +1131,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         runDifficulty: this.runDifficulty,
         isDailyRun: !!this.isDailyRun,
         fairDaily: !!this.fairDaily,
+        isShortRun: !!this.isShortRun,
         touchAim: !!this.touchAim,
         lessons: !!this.lessons,
         runSeed: this.runSeed || null,
@@ -1152,16 +1180,17 @@ window.IronSanctuary = window.IronSanctuary || {};
         },
         floorState: this._captureFloorState()
       };
-      localStorage.setItem('iron_sanctuary_run', JSON.stringify(data));
+      localStorage.setItem(IS.RUN_SAVES[this.runKind()], JSON.stringify(data));
       return true; // only when it is really written
     } catch (e) {}
   };
 
   // The run is over or given up: what it added to long contracts joins the profile
-  Game.prototype.clearSavedRun = function () {
-    IS.Contracts.endRun(this, this.getSavedRun());
+  Game.prototype.clearSavedRun = function (kind) {
+    var own = this.runKind(), k = kind || own;
+    IS.Contracts.endRun(this, k === own ? this.runGoals : null, this.getSavedRun(k)); // a raid of another kind waits with its part
     this.saveMeta();
-    try { localStorage.removeItem('iron_sanctuary_run'); } catch (e) {}
+    try { localStorage.removeItem(IS.RUN_SAVES[k]); } catch (e) {}
   };
 
   Game.prototype.selectAscension = function (lvl) {
@@ -1202,7 +1231,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype.startNewRun = function (opts) {
     var o = opts || {};
-    this.clearSavedRun();
+    this.clearSavedRun(o.daily ? 'daily' : o.short ? 'short' : 'big');
     this.ui.closeModals();
     this.ui._riftCache = null;
     this.setBuildMode(false);
@@ -1233,6 +1262,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.abyssMutations = {};
 
     this.isDailyRun = !!o.daily;
+    this.isShortRun = !!o.short; // one of shortTanks()
     this.touchAim = false;
     this.fairDaily = this.isDailyRun;
     this.lessons = !this.isDailyRun;
@@ -1243,6 +1273,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.trophyPool = this.isDailyRun ? [] : IS.Contracts.openTrophies(this.meta);
     if (this.isDailyRun) {
       this.runSeed = 'DAILY-' + IS.RNG.getDailySeed();
+      IS.RNG.setSeed(this.runSeed);
+    } else if (o.short) {
+      this.runSeed = o.short.seed;
       IS.RNG.setSeed(this.runSeed);
     } else if (o.seed) {
       this.runSeed = String(o.seed);
@@ -1256,13 +1289,13 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.campaignGraph = this._generateCampaignGraph(this.runSeed);
 
     // Daily Run locks everyone to the same fair Daily Tank Class (playable even if not yet unlocked!)
-    var classIdToUse = this.isDailyRun ? this.getDailyClassId(this.runSeed) : this.meta.selectedClass;
+    var classIdToUse = o.short ? o.short.classId : this.isDailyRun ? this.getDailyClassId(this.runSeed) : this.meta.selectedClass;
     var cls = IS.TANK_CLASSES.find(function (c) { return c.id === classIdToUse; }) || IS.TANK_CLASSES[0];
-    var kit = this.isDailyRun ? null : IS.Contracts.kitOf(this.meta, cls.id);
-    var startStyle = this.startStyle = kit ? kit.style : cls.weaponStyle;
+    var kit = this.isDailyRun || o.short ? null : IS.Contracts.kitOf(this.meta, cls.id);
+    var startStyle = this.startStyle = o.short ? o.short.style : kit ? kit.style : cls.weaponStyle;
     this.kindsHad = [startStyle]; // kinds of cannons found in this run
     this.freshKindFloor = null; // the floor that has given a new kind already
-    if (!this.isDailyRun && startStyle && this.meta.unlockedWeapons.indexOf(startStyle) === -1) {
+    if (!this.isDailyRun && !o.short && startStyle && this.meta.unlockedWeapons.indexOf(startStyle) === -1) {
       this.meta.unlockedWeapons.push(startStyle);
       this.saveMeta();
     }
@@ -1270,15 +1303,117 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     this.player = new IS.PlayerTank(0, 0, cls.id, kit);
     this.ui.showGameHud();
-    this.loadFloor(1, IS.RIFT_MODIFIERS[0], 'altars');
-    if (!this.isDailyRun) this._takeFromVault();
+    if (o.short) this._startShort();
+    else this.loadFloor(1, IS.RIFT_MODIFIERS[0], 'altars');
+    if (!this.isDailyRun && !o.short) this._takeFromVault();
     this._startLoop();
   };
 
-  Game.prototype.resumeSavedRun = function () {
-    var saved = this.getSavedRun();
+  // ==================== SHORT RAID (specs/short-raid/) ====================
+  // The enemies and the tasks of its floors are met in the big raid first
+  Game.prototype.shortOpen = function () {
+    return this.meta.runsDone > 0 && this.meta.learnedFloor > IS.SHORT.last;
+  };
+
+  // Three ready tanks of three classes, bought or not. The key and what the player has found decide everything about them
+  Game.prototype.shortTanks = function (key) {
+    var known = this.meta.unlockedWeapons, left = IS.TANK_CLASSES.slice(), seed = 'SHORT-' + key;
+    var one = function (list) { return Math.floor(IS.RNG.next() * list.length); };
+    return IS.RNG.withSeed(seed, function () {
+      return [0, 1, 2].map(function () {
+        var cls = left.splice(one(left), 1)[0];
+        var guns = cls.nativeStyles.filter(function (st) { return st === cls.weaponStyle || known.indexOf(st) !== -1; });
+        return { classId: cls.id, style: guns[one(guns)], seed: seed + '-' + cls.id };
+      });
+    });
+  };
+
+  Game.prototype._startShort = function () {
+    var S = IS.SHORT, self = this;
+    // Those who join before are in the tank already, so nobody is a prisoner on the first floor
+    this.runCrew = IS.CREW_ROSTER.filter(function (def) { return def.unlockFloor <= S.first && self.isCrewLessonOpen(def.id); }).map(function (def) { return def.id; });
+    var row = this.routeRow(S.first), path = row[Math.floor(IS.RNG.at(this.runSeed + '|first') * row.length)];
+    this.loadFloor(S.first, IS.RIFT_MODIFIERS[0], path.modeId, null, path.biomeId);
+    IS.RNG.withSeed(this.runSeed + '-TANK', function () { self._readyTank(); });
+    this._spawnBaseDefenseTowers(); // they shoot as hard as the tank: again, now that it is ready
+    this.saveRun();
+  };
+
+  // What an ordinary raid gives before its fourth floor: levels, cards, a branch, items and the work of the forge
+  Game.prototype._readyTank = function () {
+    var S = IS.SHORT, p = this.player, style = this.startStyle, one = function (list) { return list[Math.floor(IS.RNG.next() * list.length)]; };
+    while (p.level < S.level) p.levelUp();
+    p._checkSkillProgression(null);
+    p.newSkillBadge = 0;
+    for (; p.pendingLevelUps > 0; p.pendingLevelUps--) p.applyTalent(one(this.ui.levelUpCards()).id, null);
+
+    var road = one(IS.PassiveTree.ROADS), step;
+    while (p.treePoints > 0 && (step = IS.PassiveTree.nextStep(p.treeNodes, road))) p.allocateTreeNode(step);
+
+    var best = function (slot, styles) {
+      var item, found = null;
+      for (var i = 0; i < S.tries; i++) {
+        var rarity = IS.Loot.rollRarity(S.first - 1, 20);
+        item = IS.Loot.generateItem(S.first - 1, slot, rarity === 'unique' ? 'rare' : rarity, styles, p.classId); // a unique one is found in a fight
+        if (!found || IS.Loot.getItemScore(item) > IS.Loot.getItemScore(found)) found = item;
+      }
+      return found;
+    };
+    ['hull', 'tracks', 'relic'].forEach(function (slot) { p.equipment[slot] = best(slot); });
+    // An ordinary tank has chosen the strongest of all its kinds by now, so this one is not weaker
+    var guns = IS.TANK_CLASSES.find(function (c) { return c.id === p.classId; }).nativeStyles;
+    p.equipment.cannon = IS.Loot.matchStrength(best('cannon', [style]), best('cannon', guns));
+
+    p.gold = S.gold;
+    var cheapest = function () {
+      return IS.TANK_UPGRADES.filter(function (u) { return p.upgrades[u.id] < u.maxLevel; })
+        .sort(function (a, b) { return p.getUpgradeCost(a.id) - p.getUpgradeCost(b.id); })[0];
+    };
+    for (var upg = cheapest(); upg && p.getUpgradeCost(upg.id) <= p.gold; upg = cheapest()) {
+      p.gold -= p.getUpgradeCost(upg.id);
+      p.upgrades[upg.id]++;
+    }
+    p.recomputeStats(false);
+    p.hp = p.stats.maxHp;
+    p.energy = p.stats.maxEnergy;
+    p.flaskCharges = p.maxFlaskCharges;
+  };
+
+  // The number the player sees
+  Game.prototype.shownFloor = function (floor, short) {
+    return short ? floor - IS.SHORT.first + 1 : floor;
+  };
+
+  // Its last boss has fallen. Of the profile only the Glory grows
+  Game.prototype._shortWon = function () {
+    var S = IS.SHORT, self = this;
+    this.victoryShown = true;
+    var glory = this._victoryGlory(S.win);
+    this.meta.glory += glory;
+    this.saveMeta();
+    this.victoryStats = { short: true, floor: this.map.floor, trophies: this.player.trophies.slice(), timeSec: this.runElapsedSec, gloryEarned: glory };
+    this.saveRun(); // the tab may be closed before the results are open
+    this.afterSlow(function () { self.ui.openVictoryModal(self.victoryStats); });
+  };
+
+  // share: of the reward for the whole way; bosses and enemies count by themselves
+  Game.prototype._victoryGlory = function (share) {
+    return Math.round((220 * share + this.bossesKilled * 26 + Math.floor(this.kills * 0.45)) * IS.gloryMult(this.runDifficulty, this.activeAscension));
+  };
+
+  // The fight is over and nothing goes on in it
+  Game.prototype.stopRun = function () {
+    this.running = false;
+    if (this.rafId) cancelAnimationFrame(this.rafId);
+    this.rafId = null;
+    if (IS.Sound && IS.Sound.setMusicState) IS.Sound.setMusicState('explore', true);
+  };
+
+  Game.prototype.resumeSavedRun = function (kind) {
+    var k = kind || this.runKind(), saved = this.getSavedRun(k);
     if (!saved || !saved.player) {
-      this.startNewRun();
+      if (k === 'short') this.ui.showTitleScreen('short');
+      else this.startNewRun({ daily: k === 'daily' });
       return;
     }
     this.ui.closeModals();
@@ -1291,6 +1426,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     // Runs from before the difficulties go on by the rules they started with
     this.runDifficulty = saved.runDifficulty || 'easy';
     this.isDailyRun = !!saved.isDailyRun;
+    this.isShortRun = !!saved.isShortRun;
     this.touchAim = !!saved.touchAim;
     // A Daily Run from before the equal conditions goes on by the rules it started with
     this.fairDaily = this.isDailyRun && !!saved.fairDaily;
@@ -1413,7 +1549,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     // The pictures of this place, and of those the paths lead to: a floor earlier
     IS.Sprites.place(this.map.theme.layout);
-    if (floorNum + 1 < (IS.CAMPAIGN_FLOORS || 10)) this.placesTo(floorNum + 1).forEach(function (id) { IS.Sprites.place(IS.place(id).layout); });
+    if (floorNum + 1 < (IS.CAMPAIGN_FLOORS || 10) && !(this.isShortRun && floorNum === IS.SHORT.last)) this.placesTo(floorNum + 1).forEach(function (id) { IS.Sprites.place(IS.place(id).layout); });
     this._checkSystemUnlocks(floorNum === 1 || isResume);
     this._checkCrewUnlocks(floorNum === 1 || isResume);
     var rm = (this.activeRift && this.activeRift.mods) || {};
@@ -1590,8 +1726,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // "Этаж 3", from the second circle on "Круг 2 · Этаж 3"
-  Game.prototype.floorLabel = function (floor, circle) {
-    return (circle > 1 ? 'Круг ' + circle + ' · ' : '') + 'Этаж ' + floor;
+  Game.prototype.floorLabel = function (floor, circle, short) {
+    return (circle > 1 ? 'Круг ' + circle + ' · ' : '') + 'Этаж ' + this.shownFloor(floor, short);
   };
 
   Game.prototype.getPowerLevel = function () {
@@ -1621,6 +1757,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // The boss's own trophy, if a floor gives one that the player does not have yet
   Game.prototype.ownTrophyOf = function (floor, themeBossId) {
+    if (this.isShortRun && floor === IS.SHORT.last) return null; // the raid is over before it is given
     if (floor < IS.TROPHY_FLOOR || !IS.Lessons.open(this, 'trophies')) return null;
     var bossId = this.trophyBossId(floor, themeBossId), p = this.player;
     return IS.TROPHIES.find(function (t) { return t.boss === bossId && t.notFor !== p.classId && !p.hasTrophy(t.id); }) || null;
@@ -2349,7 +2486,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   // done of total: dots, share: a bar.
   Game.prototype.getFloorGoal = function () {
     var p = this.player, eagle = this.map.getEagleWorldPos();
-    var out = { step: 0, text: '', note: 'Дальше: босс и портал', targets: [], target: null, top: 46, done: 0, total: 0, share: null };
+    var ends = this.isShortRun && this.map.floor === IS.SHORT.last; // with its boss, and no portal
+    var out = { step: 0, text: '', note: ends ? 'Дальше: последний босс' : 'Дальше: босс и портал', targets: [], target: null, top: 46, done: 0, total: 0, share: null };
     if (this.map.portalOpen) {
       out.step = 2;
       out.text = 'Заезжайте в портал';
@@ -4649,7 +4787,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype._openChest = function (ch) {
     ch.opened = true;
     this.rewardWait = 0;
-    this.meta.totalChestsOpened = (this.meta.totalChestsOpened || 0) + 1;
+    if (!this.isShortRun) this.meta.totalChestsOpened = (this.meta.totalChestsOpened || 0) + 1;
     this.saveMeta();
     IS.Sound.playLootDrop(ch.quality === 'golden' ? 'rare' : 'magic');
     this.spawnParticles(ch.x, ch.y, '#ffd54f', 18, 120);
@@ -4691,7 +4829,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (U.dist(p.x, p.y, pt.x, pt.y) < 92) {
         this.ui.setContextPrompt(this.portalGraceTimer > 0
           ? 'Соберите добычу. Портал через ' + Math.ceil(this.portalGraceTimer) + ' с'
-          : 'Заезжайте в портал: ' + (this.circleNext ? 'новый круг' : 'этаж ' + (this.map.floor + 1)));
+          : 'Заезжайте в портал: ' + (this.circleNext ? 'новый круг' : 'этаж ' + this.shownFloor(this.map.floor + 1, this.isShortRun)));
         return;
       }
     }
@@ -7910,17 +8048,18 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.bossesKilled++;
       IS.Contracts.note(this, 'boss', { id: en.typeId });
       IS.Contracts.note(this, 'cleared', { rule: this.activeRift && this.activeRift.id });
-      this.meta.totalBossesKilled = (this.meta.totalBossesKilled || 0) + 1;
+      if (!this.isShortRun) this.meta.totalBossesKilled = (this.meta.totalBossesKilled || 0) + 1;
       this.saveMeta();
       this.activeBoss = null;
       this.spills = [];
       var hqStands = this._hqStands(); // the floor is done when both have fallen
-      if (!hqStands) this._leaveOpen(en.x, en.y);
+      var shortEnd = this.isShortRun && this.map.floor === IS.SHORT.last; // the results open, and no portal
+      if (!hqStands && !shortEnd) this._leaveOpen(en.x, en.y);
       p.treePoints += 1;
       // First his own find, equal for everyone in a Daily Run; then one for each altar
       var own = IS.bossGivesUnique(this.map.floor) ? 'unique' : 'rare', sure = 1 + (this.bossBonusUniques || 0);
       var eagleWhole = this.eagleLost <= IS.EAGLE_RULES.whole;
-      var totalDrops = sure + (eagleWhole ? 1 : 0); // the last find is for the Eagle
+      var totalDrops = shortEnd ? 0 : sure + (eagleWhole ? 1 : 0); // the last find is for the Eagle
       for (var b = 0; b < totalDrops; b++) {
         this._fairFind('BOSS-' + en.typeId + '-' + b, function () {
           var bRar = b >= sure ? IS.Loot.rollRarity(this.getPowerLevel(), 45 + mf) : (b ? 'unique' : own);
@@ -7928,14 +8067,16 @@ window.IronSanctuary = window.IronSanctuary || {};
           this.dropLoot(en.x + U.rand(-48, 48), en.y + U.rand(-48, 48), 'item', bItem);
         });
       }
-      this.ui.showBanner(hqStands ? 'Босс уничтожен, остался штаб' : 'Босс уничтожен, портал открыт', 'unique');
-      if (eagleWhole) this.ui.showBanner('Орёл цел, за это ещё одна находка');
+      if (!shortEnd) this.ui.showBanner(hqStands ? 'Босс уничтожен, остался штаб' : 'Босс уничтожен, портал открыт', 'unique');
+      if (eagleWhole && !shortEnd) this.ui.showBanner('Орёл цел, за это ещё одна находка');
+
+      if (shortEnd && !this.victoryShown) this._shortWon();
 
       // Grand Campaign Final Boss Victory (Floor 10) + Ascension Unlock + Choice to Enter Endless Abyss!
       var finalFloor = IS.CAMPAIGN_FLOORS || 10;
       if (this.map.floor === finalFloor && !this.victoryShown) {
         this.victoryShown = true;
-        var vGlory = Math.round((220 + this.bossesKilled * 26 + Math.floor(this.kills * 0.45)) * IS.gloryMult(this.runDifficulty, this.activeAscension));
+        var vGlory = this._victoryGlory(1);
         this.meta.glory += vGlory;
         this.meta.runsDone++;
         if (!this.isDailyRun) this.meta.earlyDefeats = 0;
@@ -8522,23 +8663,25 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (IS.Sound && IS.Sound.setMusicState) IS.Sound.setMusicState('explore', true);
 
     // Award Glory Points for Meta-Progression (scaled by Ascension!)
-    var gloryEarned = Math.round((this.map.floor * 16 + this.bossesKilled * 20 + Math.floor(this.kills * 0.45)) * IS.gloryMult(this.runDifficulty, this.activeAscension));
+    var gloryEarned = Math.round((this.shownFloor(this.map.floor, this.isShortRun) * 16 + this.bossesKilled * 20 + Math.floor(this.kills * 0.45)) * IS.gloryMult(this.runDifficulty, this.activeAscension));
     this.meta.glory += gloryEarned;
-    if (!this.victoryShown) this.meta.runsDone++; // a won run was counted at the victory
+    var big = !this.isShortRun; // of a short raid only the Glory is kept
+    if (!this.victoryShown && big) this.meta.runsDone++; // a won run was counted at the victory
     // The third defeat in a row on floors 1-3 offers the easy difficulty, once per streak
     var offerEasy = false;
-    if (!this.isDailyRun) {
+    if (!this.isDailyRun && big) {
       var early = this.circle === 1 && this.map.floor <= 3 && this.runDifficulty !== 'easy';
       this.meta.earlyDefeats = early ? (this.meta.earlyDefeats || 0) + 1 : 0;
       offerEasy = this.meta.earlyDefeats === 3;
     }
-    var record = this.map.floor > this.meta.bestFloor;
+    var record = big && this.map.floor > this.meta.bestFloor;
     if (record) this.meta.bestFloor = this.map.floor;
-    if (this.kills > this.meta.bestKills) this.meta.bestKills = this.kills;
+    if (big && this.kills > this.meta.bestKills) this.meta.bestKills = this.kills;
     var dailySummary = this._recordDailyResult(false);
     this.saveMeta();
 
     this.ui.showGameOver(reason, {
+      short: this.isShortRun,
       record: record,
       floor: this.map.floor,
       circle: this.circle,

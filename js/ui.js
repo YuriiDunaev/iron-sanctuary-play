@@ -148,9 +148,19 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (dailyBtn) {
       dailyBtn.addEventListener('click', function () {
         IS.Sound.init();
-        self._whenFieldIsHere(function () { g.startNewRun({ daily: true }); });
+        self._whenFieldIsHere(function () {
+          if (g.getSavedDaily()) g.resumeSavedRun('daily');
+          else g.startNewRun({ daily: true });
+        });
       });
     }
+
+    document.getElementById('btn-short-raid').addEventListener('click', function () {
+      IS.Sound.init();
+      if (g.getSavedRun('short')) self._whenFieldIsHere(function () { g.resumeSavedRun('short'); });
+      else self.showMenuStep('short');
+    });
+    document.getElementById('btn-short-back').addEventListener('click', function () { self.showMenuStep('main'); });
 
     var ascPrev = document.getElementById('btn-asc-prev');
     if (ascPrev) {
@@ -178,15 +188,12 @@ window.IronSanctuary = window.IronSanctuary || {};
       self.chooseVictory(true);
       self.showBanner('Портал в новый круг открыт. Золото с собой не взять', 'unique');
     });
+    document.getElementById('btn-victory-again').addEventListener('click', function () { self.showTitleScreen('short'); });
     var vicFinish = document.getElementById('btn-victory-finish');
     if (vicFinish) {
       vicFinish.addEventListener('click', function () {
-        self.victoryOpen = false;
-        if (self.els.victoryModal) self.els.victoryModal.classList.add('hidden');
-        g.running = false;
-        if (g.rafId) { cancelAnimationFrame(g.rafId); g.rafId = null; }
+        g.stopRun();
         g.clearSavedRun();
-        if (IS.Sound && IS.Sound.setMusicState) IS.Sound.setMusicState('explore', true);
         self.showTitleScreen();
       });
     }
@@ -203,12 +210,12 @@ window.IronSanctuary = window.IronSanctuary || {};
     });
     document.getElementById('btn-resume-saved').addEventListener('click', function () {
       IS.Sound.init();
-      self._whenFieldIsHere(function () { g.resumeSavedRun(); });
+      self._whenFieldIsHere(function () { g.resumeSavedRun('big'); });
     });
 
     document.getElementById('btn-restart-game').addEventListener('click', function () {
       IS.Sound.init();
-      g.startNewRun({ daily: g.isDailyRun }); // the same run again: a Daily Run has no limit of tries
+      self._again();
     });
 
     // Enter is enough for the next try. Not Space: it is the ram, and a player may still hold it
@@ -221,7 +228,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     });
 
     document.getElementById('btn-go-menu').addEventListener('click', function () {
-      self.showTitleScreen('tank');
+      self.showTitleScreen(g.isShortRun ? 'main' : 'tank');
     });
 
     document.getElementById('flask-btn').addEventListener('click', function () {
@@ -258,9 +265,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     document.getElementById('btn-save-menu').addEventListener('click', function () {
       g.saveRun();
-      g.running = false;
-      if (g.rafId) { cancelAnimationFrame(g.rafId); g.rafId = null; }
-      if (IS.Sound && IS.Sound.setMusicState) IS.Sound.setMusicState('explore', true);
+      g.stopRun();
       self.showTitleScreen();
     });
 
@@ -268,7 +273,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.els.pauseModal.addEventListener('click', function (ev) {
       var now = performance.now(), ready = self.restartAskedAt && now - self.restartAskedAt > 400;
       if (!ev.target.closest('#btn-pause-restart')) self._askRestart(false);
-      else if (ready) g.startNewRun({ daily: g.isDailyRun });
+      else if (ready) self._again();
       else self._askRestart(true); // a double click or a held Enter is not an answer
     });
 
@@ -426,7 +431,42 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.showMenuStep(step || 'main');
   };
 
-  // One question on a screen: 'main', 'home', 'tank' or 'difficulty'
+  // The same kind of raid once more. The Raid of the Day has no limit of tries. For a short one the tank is chosen anew,
+  // and until then the one that was played can still be continued
+  UIManager.prototype._again = function () {
+    var g = this.game;
+    if (!g.isShortRun) { g.startNewRun({ daily: g.isDailyRun }); return; }
+    if (g.running) g.saveRun();
+    g.stopRun();
+    this.showTitleScreen('short');
+  };
+
+  // Three ready tanks. They stay the same until one of them is taken
+  UIManager.prototype._renderShort = function () {
+    if (this.menuStep !== 'short') return;
+    var self = this, g = this.game, box = document.getElementById('short-tanks');
+    if (!this.shortKey) this.shortKey = Math.floor(Math.random() * 1e9);
+    box.innerHTML = '';
+    g.shortTanks(this.shortKey).forEach(function (tank) {
+      var cls = IS.TANK_CLASSES.find(function (c) { return c.id === tank.classId; }), gun = IS.WEAPON_STYLE_LABELS[tank.style];
+      var card = document.createElement('button');
+      card.className = 'short-tank';
+      card.setAttribute('data-class', tank.classId);
+      card.innerHTML = '<span class="short-pic">' + IS.Icons.classPortrait(tank.classId, 'tank-picture') + '</span>' +
+        '<span class="short-about"><b>' + cls.short + '</b><span>' + gun + '</span></span>' +
+        '<img class="short-gun" src="assets/icons/item_gun_' + tank.style + '.png" alt="" draggable="false">';
+      card.onclick = function () {
+        IS.Sound.init();
+        self._whenFieldIsHere(function () {
+          self.shortKey = null;
+          g.startNewRun({ short: tank });
+        });
+      };
+      box.appendChild(card);
+    });
+  };
+
+  // One question on a screen: 'main', 'short', 'home', 'tank' or 'difficulty'
   UIManager.prototype.showMenuStep = function (step) {
     var self = this;
     this.menuStep = step;
@@ -436,13 +476,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.foeTab = null;
     this.els.titleScreen.setAttribute('data-step', step);
     this.els.titleScreen.scrollTop = 0;
-    ['main', 'home', 'contracts', 'bestiary', 'tank', 'difficulty'].forEach(function (id) {
+    ['main', 'short', 'home', 'contracts', 'bestiary', 'tank', 'difficulty'].forEach(function (id) {
       document.getElementById('menu-' + id).classList.toggle('hidden', id !== self.menuStep);
     });
     this.renderTitleScreen();
     // Enter goes on with the main button
     var saved = !document.getElementById('btn-resume-saved').classList.contains('hidden');
     var main = document.getElementById({ main: saved ? 'btn-resume-saved' : 'btn-start-game', home: 'btn-home-next', contracts: 'btn-contracts-next', bestiary: 'btn-bestiary-next', tank: 'btn-tank-next', difficulty: 'btn-to-battle' }[step]);
+    if (step === 'short') main = document.querySelector('.short-tank');
     if (main.focus) main.focus({ preventScroll: true });
     if (step === 'main') IS.Update.moment();
   };
@@ -452,7 +493,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!this.viewedClass) this.viewedClass = meta.selectedClass;
 
     // Step 1. Before the first finished run there is nothing to choose from
-    var saved = g.getSavedRun();
+    var saved = g.getSavedRun('big'), savedDaily = g.getSavedDaily();
     var resumable = !!(saved && saved.player);
     var byId = function (id) { return document.getElementById(id); };
     // A row of the menu: its word and one quiet line, which goes away when there is nothing to say
@@ -479,13 +520,18 @@ window.IronSanctuary = window.IronSanctuary || {};
     });
     byId('meta-glory-val').textContent = meta.glory;
 
+    var savedShort = g.getSavedRun('short'), short = g.shortOpen() || !!savedShort;
+    row('btn-short-raid', 'Короткий рейд', savedShort ? 'Продолжить, этаж ' + g.shownFloor(savedShort.floor, true) : 'Три этажа');
+    byId('btn-short-raid').classList.toggle('hidden', !short);
+    this.els.titleScreen.setAttribute('data-short', String(short));
+
     var dSeed = IS.RNG.getDailySeed();
     var dClsId = g.getDailyClassId('DAILY-' + dSeed);
     var dCls = IS.TANK_CLASSES.find(function (c) { return c.id === dClsId; }) || IS.TANK_CLASSES[0];
     var dBest = meta.dailyBest && meta.dailyBest[dSeed];
     var tried = !dBest ? '' : dBest.score ? 'Рекорд: ' + dBest.score : dBest > 0 ? 'Рекорд: этаж ' + dBest : '';
-    row('btn-daily-run', 'Рейд дня', tried || new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }));
-    byId('daily-new').classList.toggle('hidden', !!tried);
+    row('btn-daily-run', 'Рейд дня', savedDaily ? 'Продолжить, этаж ' + savedDaily.floor : tried || new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }));
+    byId('daily-new').classList.toggle('hidden', !!(tried || savedDaily));
     byId('btn-daily-run').title = dCls.name + '. Равные условия для всех: одна карта, «Обычная» сложность, без сейфа и улучшений базы';
 
     var deals = IS.CONTRACTS.filter(function (c) { return IS.Contracts.isDone(g, c); }).length;
@@ -495,8 +541,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     var foes = [].concat.apply([], IS.Bestiary.groups().map(function (q) { return q.ids; }));
     row('btn-bestiary', 'Бестиарий', foes.filter(function (id) { return meta.met[id]; }).length + ' из ' + foes.length);
 
+    this._renderShort();
     this._renderHome();
-    this._renderContracts(saved);
+    this._renderContracts([saved, g.getSavedRun('daily')].map(function (s) { return s && s.runGoals; }).filter(Boolean));
     this._renderBestiary();
     this._renderMenuTank();
     this._renderKitRow();
@@ -647,8 +694,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     });
   };
 
-  UIManager.prototype._renderContracts = function (saved) {
-    var self = this, g = this.game, C = IS.Contracts, run = saved && saved.runGoals;
+  UIManager.prototype._renderContracts = function (run) {
+    var self = this, g = this.game, C = IS.Contracts;
     var grid = document.getElementById('deal-grid'), box = document.getElementById('deal-card');
     grid.innerHTML = '';
     if (this.menuStep !== 'contracts') return;
@@ -1001,14 +1048,20 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.victoryOpen = true;
     if (!this.els.victoryModal) return;
     this.els.victoryModal.classList.remove('hidden');
+    if (stats.short) { // it is over: nothing is left to go on with
+      this.game.stopRun();
+      this.game.clearSavedRun();
+    }
     this.hideGoalCard(); // it would cover the heading
     this.clearBanners();
-    document.getElementById('vic-subtitle').textContent = (stats.isDaily ? 'Рейд дня · ' : '') +
+    document.getElementById('vic-subtitle').textContent = stats.short ? 'Короткий рейд пройден' : (stats.isDaily ? 'Рейд дня · ' : '') +
       (stats.circle > 1 ? 'Круг ' + stats.circle + ' · ' : '') + 'Все ' + stats.floor + ' этажей пройдены';
     // One red button: the new circle, or the Abyss when no circle is open
     var circle = document.getElementById('btn-victory-circle'), abyss = document.getElementById('btn-victory-abyss');
     circle.classList.toggle('hidden', !stats.canCircle);
     abyss.classList.toggle('primary-btn', !stats.canCircle);
+    abyss.classList.toggle('hidden', !!stats.short);
+    document.getElementById('btn-victory-again').classList.toggle('hidden', !stats.short);
     document.getElementById('vic-actions').classList.toggle('three', !!stats.canCircle);
     this._renderEnd('vic', stats, true);
   };
@@ -1051,12 +1104,12 @@ window.IronSanctuary = window.IronSanctuary || {};
       };
     }
     var portrait = function (id) { return IS.Icons.classPortrait(id, 'deal-pic'); };
-    if (m.runsDone === 1) return { pic: portrait(m.selectedClass), text: 'Теперь можно выбрать танк и сложность' };
+    if (m.runsDone === 1 && !stats.short) return { pic: portrait(m.selectedClass), text: 'Теперь можно выбрать танк и сложность' };
     var tank = IS.TANK_CLASSES.filter(function (c) { return m.unlockedClasses.indexOf(c.id) === -1; })
       .sort(function (a, b) { return a.cost - b.cost; })[0];
     if (tank && m.glory >= tank.cost) return { pic: portrait(tank.id), text: 'Славы хватает на танк «' + tank.name + '»' };
     if (stats.record) return { pic: IS.Icons.img('ui_glory', 'deal-pic'), text: 'Новый рекорд: этаж ' + stats.floor };
-    var goal = C.closest(g, g.runGoals, 1)[0], had = goal ? C.progress(g, goal, g.runGoals) : 0;
+    var goal = !stats.short && C.closest(g, g.runGoals, 1)[0], had = goal ? C.progress(g, goal, g.runGoals) : 0;
     if (goal && (!tank || had / goal.n > m.glory / tank.cost)) {
       return { pic: dealPicture(goal), text: goal.text, part: goal.n > 1 && had / goal.n, count: had + ' из ' + goal.n, more: 'Награда: ' + C.rewardText(goal) };
     }
@@ -1111,7 +1164,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.clearBanners();
     this.hideGoalCard();
     this.els.gameoverScreen.classList.remove('hidden');
-    document.getElementById('go-reason').textContent = (stats.isDaily ? 'Рейд дня · ' : '') + this.game.floorLabel(stats.floor, stats.circle) + (reason ? ' · ' + reason : '');
+    document.getElementById('go-reason').textContent = (stats.isDaily ? 'Рейд дня · ' : stats.short ? 'Короткий рейд · ' : '') + this.game.floorLabel(stats.floor, stats.circle, stats.short) + (reason ? ' · ' + reason : '');
+    document.getElementById('btn-go-menu').textContent = stats.short ? 'Закончить' : 'Сменить танк';
     this._renderEnd('go', stats, false);
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     this.gameOverAt = performance.now();
@@ -1586,7 +1640,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.closeModals();
       this.paused = true;
       this._askRestart(false);
-      document.getElementById('pause-run').textContent = ('Этаж ' + this.game.map.floor + ' · ' + this._runRules()).replace(/ (?=\d)/g, '\u00a0'); // a number stays with its word
+      document.getElementById('pause-run').textContent = (this.game.floorLabel(this.game.map.floor, 1, this.game.isShortRun) + ' · ' + this._runRules()).replace(/ (?=\d)/g, '\u00a0'); // a number stays with its word
       this.els.pauseModal.classList.remove('hidden');
       IS.Update.moment();
     }
@@ -1618,12 +1672,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     return html;
   }
 
-  UIManager.prototype.openLevelUpModal = function () {
-    var self = this;
+  UIManager.prototype.levelUpCards = function () {
     var p = this.game.player;
-    if (!p || p.pendingLevelUps <= 0) return;
-
-    this.closeModals();
     // Cards depend on the seed and on how many talents are taken: equal for everyone in a
     // Daily Run, and a reload does not deal new ones
     var taken = 0;
@@ -1642,8 +1692,16 @@ window.IronSanctuary = window.IronSanctuary || {};
     own = (own.filter(function (t) { return t.maxStacks === 1; }).concat(own)).slice(0, 1);
     var common = deal(IS.LEVEL_TALENTS);
     if (common.length < 3) common = IS.LEVEL_TALENTS.slice();
-    var choices = own.concat(common).slice(0, 3);
-    this.levelUpChoices = choices;
+    return own.concat(common).slice(0, 3);
+  };
+
+  UIManager.prototype.openLevelUpModal = function () {
+    var self = this;
+    var p = this.game.player;
+    if (!p || p.pendingLevelUps <= 0) return;
+
+    this.closeModals();
+    var choices = this.levelUpChoices = this.levelUpCards();
     this.levelUpOpen = true;
     this.levelUpOpenedAt = performance.now();
     document.getElementById('levelup-num').textContent = p.level;
@@ -1785,7 +1843,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.clearBanners(); // a late banner would cover the heading
     var nextFl = g.map.floor + 1;
     var finalFloor = IS.CAMPAIGN_FLOORS || 10;
-    document.getElementById('rift-next-floor').textContent = 'Этаж ' + nextFl;
+    document.getElementById('rift-next-floor').textContent = g.floorLabel(nextFl, 1, g.isShortRun);
     document.getElementById('rift-sub').textContent = nextFl > finalFloor ? 'Бездна. Выберите путь' : 'Выберите путь';
 
     // Pull planned Campaign Route nodes for Floors 2..10, or roll fresh Abyss cards for Floor 11+!
@@ -1897,7 +1955,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var map = g.map;
     if (!p || !map) return;
 
-    put(this.els.floorLabel, g.floorLabel(map.floor, g.circle) + ' · ' + map.theme.name);
+    put(this.els.floorLabel, g.floorLabel(map.floor, g.circle, g.isShortRun) + ' · ' + map.theme.name);
     this.els.floorLabel.title = (map.theme && map.theme.shortDesc) || '';
     this._updateGoal(nowMs);
 
@@ -2485,7 +2543,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // An item for the next runs, from the bag or from the tank
   UIManager.prototype._addVaultButton = function (actions, source, key, item) {
     var self = this, g = this.game;
-    if (!IS.Lessons.open(g, 'base') || g.isDailyRun || item.isStarter) return;
+    if (!IS.Lessons.open(g, 'base') || g.isDailyRun || g.isShortRun || item.isStarter) return;
     var full = g.meta.vault.length >= g.getVaultCapacity();
     var btn = gearButton('bag-vault-btn', full ? 'Сейф полон' : 'В сейф', function () {
       if (!g.stashItemToVault(source, key).ok) return;

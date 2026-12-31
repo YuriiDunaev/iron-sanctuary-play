@@ -86,26 +86,31 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (!Array.isArray(r.done)) r.done = [];
       g.runGoals = r;
     },
-    // The saved run is thrown away: the live part of the same run is newer than the saved one
-    endRun: function (g, saved) {
-      var live = g.runGoals, old = saved && saved.runGoals;
+    // The saved run is thrown away: the live part of the same run is newer than the saved one.
+    // live: null when another kind of raid was played last, and that one still waits.
+    endRun: function (g, live, saved) {
+      var old = saved && saved.runGoals, self = this;
       join(g.meta, live && old && live.key !== old.key ? old : (live || old));
+      // Two raids that waited beside each other may fill a contract only together
+      IS.CONTRACTS.forEach(function (c) { if ((g.meta.contracts.sums[c.id] || 0) >= c.n) self.finish(g, c); });
     },
 
     isDone: function (g, c) { return g.meta.contracts.done.indexOf(c.id) !== -1; },
 
-    // run: the part of the run to count in; the title screen passes the one of the saved run
+    // run: the part of the run to count in; the title screen passes a list, one for each saved run
     progress: function (g, c, run) {
       if (this.isDone(g, c)) return c.n;
-      var was = c.mode === 'run' ? 0 : g.meta.contracts.sums[c.id] || 0;
-      var more = run && !run.closed && run.sums ? Number(run.sums[c.id]) || 0 : 0;
-      return more > 0 ? add(c, was, more) : was;
+      return [].concat(run || []).reduce(function (was, r) {
+        var more = !r.closed && r.sums ? Number(r.sums[c.id]) || 0 : 0;
+        if (more <= 0) return was;
+        return c.mode === 'run' ? Math.max(was, add(c, 0, more)) : add(c, was, more); // one raid does it, or all together
+      }, c.mode === 'run' ? 0 : g.meta.contracts.sums[c.id] || 0);
     },
 
     // Something happened in the fight
     note: function (g, event, data) {
       var run = g.runGoals, rules = RULES[event];
-      if (!run || run.closed) return;
+      if (!run || run.closed || g.isShortRun) return; // a ready tank would do half of them at once
       for (var id in rules) {
         var c = this.find(id);
         if (!c || this.isDone(g, c)) continue;
@@ -124,7 +129,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     finish: function (g, c) {
       if (this.isDone(g, c)) return;
       g.meta.contracts.done.push(c.id);
-      g.runGoals.done.push(c.id);
+      if (g.runGoals) g.runGoals.done.push(c.id);
       g.saveMeta();
       IS.Sound.playLevelUp();
       g.ui.showBanner('Контракт выполнен: ' + this.rewardText(c), 'unique');

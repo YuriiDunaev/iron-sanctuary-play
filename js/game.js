@@ -728,6 +728,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     return (this.meta && this.meta.baseUpgrades && this.meta.baseUpgrades[partId]) || 0;
   };
 
+  // The Beacon repairs the tank now: it is damaged and stands inside the ring of lamps
+  Game.prototype.beaconMends = function () {
+    var p = this.player;
+    if (!p || p.dead || p.hp >= p.stats.maxHp || this.getBaseUpgradeLevel('beacon') < 1) return false;
+    var at = this.map.getEagleWorldPos();
+    return U.dist(p.x, p.y, at.x, at.y) < IS.BEACON.reach;
+  };
+
   Game.prototype.getBaseTier = function () {
     var b = (!this.fairDaily && this.meta && this.meta.baseUpgrades) || {};
     var sum = (b.walls || 0) + (b.towers || 0) + (b.beacon || 0) + (b.forge || 0) + (b.vault || 0);
@@ -2871,16 +2879,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       p.hp = Math.min(s.maxHp, p.hp + s.hpRegen * dt);
     }
     var beaconLvl = this.getBaseUpgradeLevel('beacon');
-    var totalEagleAura = (s.eagleAura || 0) + beaconLvl * 3;
+    var totalEagleAura = (s.eagleAura || 0) + beaconLvl * IS.BEACON.eagle;
     if (totalEagleAura > 0 && this.eagleHp < this.eagleMaxHp) {
       this._mendEagle(totalEagleAura * dt);
     }
-    if (beaconLvl > 0 && !p.dead && p.hp < s.maxHp) {
-      var epB = this.map.getEagleWorldPos();
-      if (U.dist(p.x, p.y, epB.x, epB.y) < 190) {
-        p.hp = Math.min(s.maxHp, p.hp + beaconLvl * 4 * dt);
-      }
-    }
+    if (this.beaconMends()) p.hp = Math.min(s.maxHp, p.hp + beaconLvl * IS.BEACON.tank * dt);
 
     var aims = IS.Touch.on || IS.Gamepad.on; // no mouse: the game aims, or a thumb
     if (aims) IS.Touch.aim();

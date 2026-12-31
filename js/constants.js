@@ -1098,6 +1098,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     broken: 0.34
   };
 
+  // «Маяк» (specs/beacon-light): the lamps in the floor stand where the repair of the tank ends
+  IS.BEACON = {
+    reach: 190,
+    tank: 4,   // HP a second for each level
+    eagle: 3,
+    lamps: [0, 8, 12, 16, 24] // by level
+  };
+
   IS.enemyRank = function (floor, circle) {
     var f = Math.max(1, floor || 1);
     var abyss = f > IS.CAMPAIGN_FLOORS;

@@ -1243,7 +1243,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   Renderer.prototype._drawGround = function (ctx, game, camX, camY, W, H) {
     var map = game.map, dpr = this.dpr, size = PIECE * TS, g = this.ground;
     var yard = this._yardArt(game);
-    var key = this.themeName + '|' + dpr + '|' + game.barricades.length + '|' + (yard ? yard.src : '');
+    var key = this.themeName + '|' + dpr + '|' + game.barricades.length + '|' + (yard ? yard.src : '') + '|' +
+      (IS.Sprites.image('fx_lamp') && !map.eagleOverridePos ? game.getBaseUpgradeLevel('beacon') : 0);
     if (!g || g.map !== map || g.key !== key) {
       var free = g ? g.free : [];
       if (g) g.pieces.forEach(function (p) { free.push(p.cv); });
@@ -1300,6 +1301,37 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(art, (at.c - 2) * TS, (at.r - 2) * TS, 5 * TS, 4 * TS);
     ctx.restore();
+  };
+
+  // The lamps of the Beacon stand in the floor on the border of its repair, the first one straight above the Eagle.
+  // Not in a wall or under its front, not in lava, a pool of fire, a bush or a portal. The Eagle on his way has none
+  Renderer.prototype._beaconLamps = function (map, level) {
+    var n = IS.BEACON.lamps[level] || 0, at = map.getEagleWorldPos(), out = [];
+    if (map.eagleOverridePos) return out;
+    for (var i = 0; i < n; i++) {
+      var a = i / n * Math.PI * 2 - Math.PI / 2, x = at.x + Math.cos(a) * IS.BEACON.reach, y = at.y + Math.sin(a) * IS.BEACON.reach;
+      var tile = function (dx, dy) { return (map.tiles[Math.floor((y + dy) / TS)] || NO_ROW)[Math.floor((x + dx) / TS)]; };
+      var here = tile(0, 0);
+      if ((here === T.FLOOR || here === T.ICE) && !isWall(tile(-8, -26)) && !isWall(tile(8, -26)) && !isWall(tile(-8, 7)) && !isWall(tile(8, 7))) out.push({ x: x, y: y });
+    }
+    return out;
+  };
+
+  // The light of the lamps: a little more on a higher level, much more while the tank is being repaired
+  Renderer.prototype._drawBeaconLight = function (ctx, game, level, now) {
+    var at = game.map.getEagleWorldPos(), self = this;
+    this.beaconOn = (this.beaconOn || 0) + ((game.beaconMends() ? 1 : 0) - (this.beaconOn || 0)) * 0.08;
+    var on = this.beaconOn * (0.85 + 0.15 * Math.sin(now * 5));
+    ctx.save();
+    ctx.translate(at.x, at.y);
+    this._drawSoft(ctx, 'ring', '#ffc45a', IS.BEACON.reach / 0.93, 0.08 + 0.04 * level + 0.35 * on);
+    ctx.restore();
+    this._beaconLamps(game.map, level).forEach(function (l, i) {
+      ctx.save();
+      ctx.translate(l.x, l.y);
+      self._drawSoft(ctx, 'glow', '#ffb648', 17 + 10 * on, 0.34 + 0.05 * level + 0.06 * Math.sin(now * 2 + i) + 0.4 * on);
+      ctx.restore();
+    });
   };
 
   // Braziers on the corners of the wall: [column, row] from the Eagle. A broken corner holds none
@@ -1426,6 +1458,15 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     this._drawFloorThings(ctx, map, x0, y0, x1, y1);
     this._drawYard(ctx, game);
+    this._beaconLamps(map, game.getBaseUpgradeLevel ? game.getBaseUpgradeLevel('beacon') : 0).forEach(function (l) {
+      if (l.x < x0 - TS || l.x > x1 + TS || l.y < y0 - TS || l.y > y1 + TS) return;
+      ctx.save();
+      ctx.translate(l.x, l.y);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      IS.Sprites.draw(ctx, 'fx_lamp');
+      ctx.restore();
+    });
 
     // 1B. The shadow of every wall on the floor beside it
     ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
@@ -1613,6 +1654,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var vaultLvl = game.getBaseUpgradeLevel ? game.getBaseUpgradeLevel('vault') : 0;
     var baseTier = game.getBaseTier ? game.getBaseTier().tier : 1;
 
+    if (beaconLvl >= 1) this._drawBeaconLight(ctx, game, beaconLvl, now);
     ctx.save();
     ctx.translate(pos.x, pos.y);
 
@@ -1621,36 +1663,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawTorch(ctx, f[0] * TS, f[1] * TS - 4, wallsLvl >= 4 ? '#fff0b0' : '#ff9436', now + i * 1.3);
     }, this);
 
-    // 2. Rotating Golden Beacon of Radiance Rings (beaconLvl 1..4!)
-    if (beaconLvl >= 1) {
-      var bRad = 44 + beaconLvl * 18;
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 220, 105, ' + (0.28 + beaconLvl * 0.08) + ')';
-      ctx.lineWidth = 1.8;
-      ctx.setLineDash([10, 6]);
-      ctx.beginPath(); ctx.arc(0, 0, bRad, now * 0.55, now * 0.55 + Math.PI * 2); ctx.stroke();
-      if (beaconLvl >= 2) {
-        ctx.setLineDash([4, 8]);
-        ctx.strokeStyle = 'rgba(130, 235, 255, 0.42)';
-        ctx.beginPath(); ctx.arc(0, 0, bRad - 12, -now * 0.8, -now * 0.8 + Math.PI * 2); ctx.stroke();
-      }
-      ctx.setLineDash([]);
-      ctx.restore();
-    }
-
-    // 3. Pedestal Glow & Imperial Shield Halo (wallsLvl === 4!)
+    // 2. Pedestal Glow & Imperial Shield Halo (wallsLvl === 4!)
     var hasEagleBlessing = game.player && game.player.hasPerk && game.player.hasPerk('commander', 'eagle_blessing');
-    if (hasEagleBlessing) {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 224, 110, ' + (0.42 + 0.18 * Math.sin(now * 4.5)) + ')';
-      ctx.lineWidth = 2.4;
-      ctx.setLineDash([7, 5]);
-      ctx.beginPath();
-      ctx.arc(0, 0, 34 + Math.sin(now * 3) * 2, -now * 0.7, -now * 0.7 + Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
-    }
+    if (hasEagleBlessing) this._drawSoft(ctx, 'ring', '#ffe9a0', 46 + Math.sin(now * 3) * 2, 0.4 + 0.12 * Math.sin(now * 3));
     var glowR = 46 + wallsLvl * 8 + beaconLvl * 6 + Math.sin(now * 3) * 4;
     var g = ctx.createRadialGradient(0, 0, 6, 0, 0, glowR);
     var underAtk = game.eagleAlertTimer > 0;
@@ -1661,7 +1676,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.arc(0, 0, glowR, 0, Math.PI * 2);
     ctx.fill();
 
-    // 4. The safe beside the Eagle, a golden one from the third level, over the glow
+    // 3. The safe beside the Eagle, a golden one from the third level, over the glow
     if (vaultLvl >= 1 && !game.map.eagleOverridePos) {
       ctx.save();
       ctx.translate(34, 14);

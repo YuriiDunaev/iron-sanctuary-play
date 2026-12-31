@@ -127,6 +127,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     fx_crater: [60, 0.5, 0.5],
     fx_drone: [20, 0.478, 0.493],
     fx_frost: [60, 0.5, 0.5],
+    fx_lamp: [16, 0.5, 0.5],
     fx_rail: [60, 0.5, 0.5],
     fx_rune: [60, 0.498, 0.5],
     fx_shatter: [60, 0.5, 0.5],

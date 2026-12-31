@@ -267,7 +267,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   ];
 
   // Places far behind the enemy's lines (specs/late-floors/), each on one floor only. They have no boss of their own:
-  // it is one the raid has not met yet. The Abyss and the draw of places count by the ten above, so these stand apart
+  // it is one the raid has not met yet. All paths to their floor lead there, so each card shows another corner: views. The Abyss and the draw of places count by the ten above, so these stand apart
   IS.LATE_PLACES = [
     {
       id: 'tank_factory',
@@ -275,6 +275,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: 'Танковый завод',
       roman: 'XI',
       layout: 'factory',
+      views: ['factory', 'factory_melt', 'factory_crane'],
       shortDesc: 'Светлые цеха, станки и сборочные ленты.',
       floorA: '#7d868e',
       floorB: '#959da4',
@@ -296,6 +297,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: 'Город на рассвете',
       roman: 'XII',
       layout: 'city',
+      views: ['city', 'city_tram', 'city_bridge'],
       shortDesc: 'Заснеженные улицы, разбитые дома и прожекторы.',
       floorA: '#868b98',
       floorB: '#9ea3af',

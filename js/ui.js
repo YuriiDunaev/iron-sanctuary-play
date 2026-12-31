@@ -1818,7 +1818,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       return '<span class="rc-key">' + label + '</span><span class="rc-val ' + cls + '"' + (hint ? ' title="' + hint + '"' : '') + '>' + text + '</span>';
     };
     return '<span class="rc-view">' +
-        (c.biome ? '<img class="rc-scene" src="' + IS.Icons.path('biome_' + c.biome.layout) + '" alt="" draggable="false">' : '') +
+        (c.biome ? '<img class="rc-scene" src="assets/icons/biome_' + ((c.biome.views || [])[c.at] || c.biome.layout) + '.webp" alt="" draggable="false">' : '') +
         (c.boss ? IS.Icons.boss(c.boss.id, 'rc-face') + '<b class="rc-boss">' + c.boss.name + '</b>' : '') +
       '</span><span class="rc-body"><b class="rc-place">' + (c.biome ? c.biome.name : c.rift.name) + '</b><span class="rc-rows">' +
         row('Задача', (IS.FLOOR_MODES[c.modeId] || IS.FLOOR_MODES.altars).goal, '') +
@@ -1860,7 +1860,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       });
       var sameTrophy = routeRow.length > 1 && ownTrophies.every(function (t) { return t === ownTrophies[0]; });
       for (var ri2 = 0; ri2 < routeRow.length; ri2++) {
-        (function (node) {
+        (function (node, at) {
           var rift = (IS.Lessons.open(g, 'rules') && IS.RIFT_MODIFIERS.find(function (r) { return r.id === node.riftId; })) || IS.RIFT_MODIFIERS[0];
           var modeId = node.modeId || 'altars';
           var biome = g.placeOf(node.biomeId);
@@ -1869,14 +1869,14 @@ window.IronSanctuary = window.IronSanctuary || {};
           var bossObj = IS.BOSSES[(nextFl === finalFloor) ? 'iron_lord' : biome.bossId];
           var card = document.createElement('button');
           card.className = 'route-card';
-          card.innerHTML = routeCardHtml({ modeId: modeId, rift: rift, biome: biome, boss: modeId === 'run' ? null : bossObj, bonus: bonus, trophy: sameTrophy ? null : g.ownTrophyOf(nextFl, biome.bossId) });
+          card.innerHTML = routeCardHtml({ at: at, modeId: modeId, rift: rift, biome: biome, boss: modeId === 'run' ? null : bossObj, bonus: bonus, trophy: sameTrophy ? null : g.ownTrophyOf(nextFl, biome.bossId) });
           card.onclick = function () {
             self.riftOpen = false;
             self.els.riftModal.classList.add('hidden');
             g.loadFloor(nextFl, rift, modeId, null, biome.id, { routeBonusId: node.bonusId });
           };
           cardsEl.appendChild(card);
-        })(routeRow[ri2]);
+        })(routeRow[ri2], ri2);
       }
       this.els.riftModal.classList.remove('hidden');
       return;

@@ -1837,6 +1837,9 @@ body:has(#settings-screen:not(.hidden)) :is(#pause-modal, .menu-step, .menu-corn
 .set-mute svg { display: block; width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .set-way { display: flex; align-items: center; gap: 8px; color: #ffcf6b; }
 .set-way svg { flex: none; width: 24px; height: 24px; }
+#set-install { padding-right: 6px; }
+.set-do { display: flex; align-items: center; align-self: center; height: calc(100% - 12px); max-height: 44px; min-height: 34px; padding: 0 18px; font-size: 18px; color: #ffcf6b; background: linear-gradient(90deg, rgba(58, 47, 26, 0.94), rgba(26, 26, 22, 0.9)); border: 1px solid rgba(240, 185, 69, 0.8); }
+#btn-install { display: none; }
 .set-drive { grid-area: show; min-height: 0; color: #e9e6d9; }
 .set-keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 16px; font-size: 18px; line-height: 1.2; text-align: center; }
 .set-keys div { display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -1893,6 +1896,19 @@ body.touch .set-drive .set-hands { display: grid; gap: 28px; }
 .many .end-trophy { width: 28px; height: 28px; }
 .crowd .end-trophy { width: 20px; height: 20px; }
 .end-screen .menu-actions { gap: 12px; margin-top: 0; }
+/* The offer to install lies on the picture: at the top right, upright over the panels */
+.install-offer { position: absolute; top: max(var(--edge), env(safe-area-inset-top)); right: max(var(--edge), env(safe-area-inset-right)); display: flex; width: 312px; height: 60px; background: linear-gradient(180deg, rgba(27, 30, 30, 0.92), rgba(18, 21, 21, 0.92)); border: 1px solid var(--hair); border-top-color: var(--hair-top); }
+.install-offer.hidden, .told #install-no { display: none; }
+.end-head:has(+ .install-offer:not(.hidden)) { max-width: calc(100% - 330px); }
+.install-offer button { display: flex; align-items: center; padding: 0; color: #a3a184; background: none; border: 0; cursor: pointer; }
+.install-offer button:disabled { cursor: default; }
+#install-go { flex: 1; gap: 12px; min-width: 0; padding-left: 8px; text-align: left; }
+#install-go img { width: 44px; height: 44px; border-radius: 10px; }
+#install-go b { display: block; font-family: var(--head-font); font-size: 18px; font-weight: 500; line-height: 1.15; color: #ffcf6b; }
+.told #install-go b { color: #e9e6d9; }
+#install-go em { display: block; margin-top: 2px; font: 400 14px/1.2 var(--text-font); color: #a3a184; }
+#install-no { flex: none; justify-content: center; width: 48px; }
+.install-offer button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 .end-screen .menu-actions .row-btn { flex: 1 1 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; width: auto; height: 84px; padding: 0 20px 0 30px; text-align: left; }
 .end-screen .menu-actions .primary-btn { order: -1; }
 #btn-restart-game kbd { margin-left: 16px; padding: 4px 9px; font-family: var(--head-font); font-size: 17px; vertical-align: middle; color: #ffcf6b; background: #0c0d0d; border: 1px solid rgba(240, 185, 69, 0.4); border-radius: 3px; }
@@ -2029,6 +2045,9 @@ body.touch .set-drive .set-hands { display: grid; gap: 28px; }
   .home-item { width: 48px; }
   .home-cell-text b { display: none; }
   .home-cell-text em { font-size: 14px; }
+  #btn-install:not(.hidden) { display: flex; justify-content: center; width: 236px; margin-left: auto; white-space: nowrap; } /* no room for a seventh row */
+  .install-offer { top: max(14px, env(safe-area-inset-top)); }
+  #set-install { display: none; }
   /* The switches in two columns, under them how to drive */
   #settings-screen .menu-full:not(#home-way) { grid-template: "head" auto "list" auto "show" minmax(0, 1fr) "next" auto / minmax(0, 1fr); }
   .set-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 50px; gap: 6px 12px; }
@@ -2085,6 +2104,7 @@ body.touch .set-drive .set-hands { display: grid; gap: 28px; }
 
 /* A small phone on its side */
 @media (max-width: 760px) and (max-height: 520px) {
+  #settings-screen .menu-actions .row-btn:not(.word-btn) { width: 196px; font-size: 20px; }
   :root { --gutter: 20px; }
   .tank-guns-block { display: none; }
   .tank-about { grid-template-columns: minmax(0, 1fr); }
@@ -2099,6 +2119,11 @@ body.touch .set-drive .set-hands { display: grid; gap: 28px; }
   .end-next .deal-text b { font-size: 16px; }
   .end-next .deal-text em { font-size: 13px; }
   .end-screen .menu-actions .row-btn { font-size: 18px; }
+}
+@media (max-width: 640px) and (orientation: landscape) { /* the heading stays in one line */
+  .install-offer { width: 244px; }
+  .end-head:has(+ .install-offer:not(.hidden)) { max-width: calc(100% - 256px); }
+  #install-go em { display: none; }
 }
 
 /* Held upright: the picture above, the rows under it, the buttons at the thumb */
@@ -2192,6 +2217,9 @@ body.touch .set-drive .set-hands { display: grid; gap: 28px; }
   .set-hands span { gap: 0; font-size: 15px; }
   .set-hands b { font-size: 18px; }
   .end-screen, .end-screen.won { --y: 40px; --shade: linear-gradient(180deg, #0a0909 40px, transparent 24%), linear-gradient(0deg, #0a0909 36%, transparent 60%); }
+  .install-offer { position: static; flex: none; width: 100%; margin-top: auto; }
+  .install-offer:not(.hidden) + .end-panels { margin-top: 0; }
+  .end-head:has(+ .install-offer:not(.hidden)) { max-width: none; }
   .end-next.asks .deal-pic { display: none; }
   .end-screen .menu-full { gap: 8px; }
   .end-title { font-size: 36px; }

@@ -239,6 +239,7 @@
     });
     guard.uid = this.entitySeq++;
     guard.aggro = true;
+    guard.unpaid = true; // it never ends, so it is no way to earn
     this.enemies.push(guard);
   };
 

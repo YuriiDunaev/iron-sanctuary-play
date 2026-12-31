@@ -1036,7 +1036,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   UIManager.prototype.syncTurn = function () {
-    var can = document.fullscreenEnabled ? !document.fullscreenElement || !this.noTurn : navigator.standalone === false;
+    var can = !IS.Install.full && (document.fullscreenEnabled ? !document.fullscreenElement || !this.noTurn : navigator.standalone === false);
     document.getElementById('btn-turn-full').classList.toggle('hidden', !can);
   };
 
@@ -1065,18 +1065,19 @@ window.IronSanctuary = window.IronSanctuary || {};
     flip('set-shake', !this.game.meta.noShake);
     flip('set-fullscreen', !!document.fullscreenElement);
     this.syncTurn();
-    document.getElementById('set-fullscreen').classList.toggle('hidden', !document.fullscreenEnabled);
+    document.getElementById('set-fullscreen').classList.toggle('hidden', !document.fullscreenEnabled || IS.Install.full);
     // An iPhone gives the full screen only to videos: the row opens the way over the home screen
     document.getElementById('set-home-screen').classList.toggle('hidden', !!document.fullscreenEnabled || navigator.standalone !== false);
     this._syncFull();
   };
 
-  // The same switch as a button in the corner of the menu and of the pause. An iPhone cannot do it: no button there
+  // The same switch as a button in the corner of the menu and of the pause. No button on an iPhone, which cannot do it,
+  // and in the installed game, which has no bars
   UIManager.prototype._syncFull = function () {
     var full = !!document.fullscreenElement;
     ['btn-full', 'btn-pause-full'].forEach(function (id) {
       var el = document.getElementById(id);
-      el.classList.toggle('hidden', !document.fullscreenEnabled);
+      el.classList.toggle('hidden', !document.fullscreenEnabled || IS.Install.full);
       el.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28"><path d="' + (full ? FULL_OFF : FULL_ON) + '"/></svg>';
       el.title = full ? 'Выйти из полного экрана' : 'Полный экран';
       el.setAttribute('aria-label', el.title);
@@ -1172,6 +1173,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   UIManager.prototype._renderEnd = function (prefix, stats, won) {
     var self = this, thing = this._endThing(stats, won), box = document.getElementById(prefix + '-next');
+    IS.Install.offerOn(box);
     box.classList.toggle('hidden', !thing);
     box.classList.toggle('done', !!(thing && thing.deals));
     box.classList.toggle('asks', !!(thing && thing.button));

@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
   <link rel="apple-touch-icon" href="assets/icons/app_icon.png" />
   <title>TANKONAUT</title>
-  <link rel="stylesheet" href="styles.css?v=1aebb846" />
+  <link rel="stylesheet" href="styles.css?v=a62d8e39" />
 </head>
 <body>
   <!-- Over everything until the menu can be shown, and before a fight whose pictures are still on the way -->
@@ -530,6 +530,7 @@
           <button class="set-row" id="set-shake" role="switch"><span>Дрожание</span><i></i></button>
           <button class="set-row" id="set-fullscreen" role="switch"><span>Полный экран</span><i></i></button>
           <button class="set-row hidden" id="set-home-screen"><span>Полный экран</span><span class="set-way">Как включить<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span></button>
+          <button class="set-row hidden" id="set-install"><span>Игра на телефоне</span><span class="set-do">Установить</span></button>
         </div>
         <div class="set-drive">
           <div class="set-keys keys-only">
@@ -563,6 +564,7 @@
         </div>
         <div class="menu-actions">
           <button class="row-btn word-btn" id="btn-settings-close">Назад</button>
+          <button class="row-btn hidden" id="btn-install">Установить игру</button>
           <button class="row-btn primary-btn" id="btn-settings-next">В бой</button>
         </div>
       </div>
@@ -595,6 +597,8 @@
     <div id="gameover-screen" class="screen-overlay end-screen hidden">
       <div class="menu-full">
         <div class="end-head"><h1 class="end-title">Святилище пало</h1><div class="end-sub" id="go-reason"></div></div>
+        <!-- On Android, when the browser can install the game: on the end screen that is open -->
+        <div class="install-offer hidden" id="install-offer"><button id="install-go"><img src="assets/icons/app_icon.png" alt="" draggable="false"><span><b></b><em></em></span></button><button id="install-no" aria-label="Не сейчас"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
         <div class="end-panels"><div class="deal-card end-next" id="go-next"></div><div class="end-facts" id="go-stats"></div></div>
         <div class="menu-actions">
           <button class="row-btn" id="btn-go-menu">Сменить танк</button>
@@ -621,9 +625,10 @@
   <script src="js/padsigns.js?v=e28fd04c"></script>
   <script src="js/update.js?v=38de8dab"></script>
   <script src="js/homescreen.js?v=45aecae6"></script>
-  <script src="js/ui.js?v=c9dd74d9"></script>
-  <script src="js/game.js?v=d35a7796"></script>
-  <script src="js/bosses.js?v=545267bb"></script>
+  <script src="js/install.js?v=3b460000"></script>
+  <script src="js/ui.js?v=4cd37925"></script>
+  <script src="js/game.js?v=4b94e2a3"></script>
+  <script src="js/bosses.js?v=0e2f7b32"></script>
   <script src="js/entrance.js?v=3a3c4355"></script>
 </body>
 </html>

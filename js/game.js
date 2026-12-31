@@ -146,6 +146,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     IS.Touch.init(this);
     IS.Gamepad.init(this);
     IS.Update.init(this);
+    IS.Install.init(this);
   }
 
   Game.prototype._onResize = function () {
@@ -424,7 +425,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       dailyBest: {},
       manualFire: false,
       manualEquip: false,
-      noShake: false
+      noShake: false,
+      noInstall: false
     };
     var raw = null;
     try {
@@ -438,6 +440,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         def.manualFire = raw.manualFire === true;
         def.manualEquip = raw.manualEquip === true;
         def.noShake = raw.noShake === true;
+        def.noInstall = raw.noInstall === true;
         if (Array.isArray(raw.unlockedWeapons) && raw.unlockedWeapons.length) def.unlockedWeapons = raw.unlockedWeapons;
         if (Array.isArray(raw.unlockedSystems) && raw.unlockedSystems.length) {
           def.unlockedSystems = raw.unlockedSystems.slice();
@@ -3125,7 +3128,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             p.dashCost = 0;
             this.spawnShockRing(p.x, p.y, 40, '#ffd85e');
           }
-          if (en.hp <= 0) IS.Contracts.note(this, 'ram', { elite: en.tier === 'champion' || en.tier === 'unique', tank: p.classId });
+          if (en.hp <= 0 && !en.unpaid) IS.Contracts.note(this, 'ram', { elite: en.tier === 'champion' || en.tier === 'unique', tank: p.classId });
           p.gainCrewXp(14, this, 'driver');
           if (s.dashHealPct > 0 && !p.dead) {
             var dHeal = Math.round(s.maxHp * s.dashHealPct);
@@ -6329,6 +6332,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           var sc = new IS.EnemyTank(sSpot.x, sSpot.y, 'scout', this.map.floor, 'normal', this.activeRift && this.activeRift.mods);
           sc.uid = this.entitySeq++;
           sc.aggro = true;
+          sc.unpaid = true; // it never ends, so it is no way to earn
           this.enemies.push(sc);
           this.spawnParticles(e.x, e.y, '#d470ff', 14, 120);
         }

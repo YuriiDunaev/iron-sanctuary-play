@@ -2554,6 +2554,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         out.note = 'Портал уже открыт';
       } else {
         out.targets = this.altars;
+        out.top = 68;
         out.total = this.altarsTotal;
         out.done = out.total - this.altars.length;
       }

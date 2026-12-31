@@ -2272,6 +2272,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.restore();
   };
 
+  // The light around an altar: pale, so that the stone and what shines on it keep their own colours
+  var ALTAR_LIGHT = {
+    shield: 'rgba(190, 220, 255, 0.85)', blood: 'rgba(255, 190, 190, 0.85)', wrath: 'rgba(255, 212, 170, 0.85)', abyss: 'rgba(222, 198, 255, 0.85)'
+  };
+
   // What each altar does now, as a beam from it to those it works on
   Renderer.prototype._drawAltarWork = function (ctx, game, now) {
     var self = this;
@@ -2321,15 +2326,15 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (shieldActive && al.role !== 'shield') {
       ctx.strokeStyle = 'rgba(100, 195, 255, 0.72)';
       ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -8, 34, 0, Math.PI * 2); ctx.stroke();
     }
 
-    // The painting is black and white: stone stays dark, the crystal takes the colour of the role
-    this._drawPaintedProp(ctx, 'prop_altar', 17, al.hitFlash > 0, col, col);
+    // Every crystal sits in what tells its work: a shield, a bowl of blood, a brazier, a ring of claws
+    this._drawPaintedProp(ctx, 'altar_' + (IS.ALTAR_ROLES[al.role] ? al.role : 'wrath'), 20, al.hitFlash > 0, col);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.translate(0, -15);
-    this._drawSoft(ctx, 'glow', col, 13 + p * 3, 0.55 + 0.3 * p);
+    ctx.translate(0, -19); // the middle of what shines
+    this._drawSoft(ctx, 'glow', col, 15 + p * 4, 0.2 + 0.25 * p);
     ctx.restore();
 
     // Tactical Role label
@@ -2342,7 +2347,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // Health bar
     if (al.hp < al.maxHp) {
-      this._drawHpBar(ctx, -20, -38, 40, 5, al.hp / al.maxHp, col);
+      this._drawHpBar(ctx, -20, -50, 40, 5, al.hp / al.maxHp, col);
     }
     ctx.restore();
   };
@@ -4046,7 +4051,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     // 5. Dark Altars
     for (i = 0; i < game.altars.length; i++) {
       if (game.altars[i].role === 'hq') punchLight(game.altars[i].x, game.altars[i].y, 190, 'rgba(255, 226, 190, 0.9)');
-      else punchLight(game.altars[i].x, game.altars[i].y, 125, 'rgba(255, 65, 115, 0.78)');
+      else punchLight(game.altars[i].x, game.altars[i].y, 125, ALTAR_LIGHT[game.altars[i].role] || ALTAR_LIGHT.wrath);
     }
 
     // 5B. Drops, chests and enemies: a small neutral light, so the painted art keeps its
@@ -4400,13 +4405,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.save();
     for (var i = 0; i < lights.length; i++) {
       var t = lights[i], breath = 0.5 + 0.5 * Math.sin(now * 2.2 + i);
+      var foot = t.y - LIGHT_H + (t instanceof IS.DarkAltar && t.role !== 'hq' ? -26 : 10); // an altar keeps its own colours
       // First as paint, so that it stays gold on a blue or green floor, then as light
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 0.5 + 0.15 * breath;
-      ctx.drawImage(art, t.x - LIGHT_W / 2, t.y - LIGHT_H + 10);
+      ctx.drawImage(art, t.x - LIGHT_W / 2, foot);
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.25 + 0.15 * breath;
-      ctx.drawImage(art, t.x - LIGHT_W / 2, t.y - LIGHT_H + 10);
+      ctx.drawImage(art, t.x - LIGHT_W / 2, foot);
       ctx.strokeStyle = GOAL_COLOR;
       ctx.lineWidth = 2.5;
       ctx.beginPath();

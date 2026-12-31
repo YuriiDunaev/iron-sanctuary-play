@@ -11,6 +11,10 @@ window.IronSanctuary = window.IronSanctuary || {};
   //   and that the sprite turns around.
   // An entry means that assets/sprites/<name>.png exists.
   var MANIFEST = {
+    altar_abyss: [58, 0.5, 0.68],
+    altar_blood: [54, 0.5, 0.66],
+    altar_shield: [58, 0.5, 0.68],
+    altar_wrath: [60, 0.5, 0.69],
     armor_bastion: [45, 0.5, 0.5],
     armor_cuirass: [45, 0.5, 0.5],
     armor_gothic: [45, 0.5, 0.5],
@@ -159,7 +163,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     mine: [22, 0.5, 0.5],
     portal_ring: [62, 0.5, 0.5],
     portal_vortex: [40, 0.5, 0.5],
-    prop_altar: [46, 0.5, 0.64],
     prop_barrel_acid: [33, 0.5, 0.52],
     prop_barrel_cryo: [33, 0.5, 0.52],
     prop_barrel_fire: [33, 0.5, 0.52],

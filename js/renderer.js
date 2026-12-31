@@ -361,8 +361,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     var own = S.place(theme.layout) || {}; // some places have their own pictures
     this.placeArt = own;
     // Painted in their own colours, they take only the brightness of the tint of an older place.
-    // Only ice keeps some of the blue: without it, it looks green
-    var calm = function (usual) { return own.floor && !theme.light ? (theme.layout === 'frost_ring' ? Math.max(0.6, usual) : 1) : usual; };
+    // Ice keeps some of its blue and the marble of the cathedral some of its red: without it, they look green
+    var keeps = theme.layout === 'frost_ring' || theme.layout === 'blood_cathedral';
+    var calm = function (usual) { return own.floor && !theme.light ? (keeps ? Math.max(0.6, usual) : 1) : usual; };
     var floor = own.floor || S.image('tex_floor_' + (FLOOR_ART[theme.layout] || 'stone'));
     var brick = own.wall || S.image('tex_wall_brick');
     var core = own.core || S.image('tex_wall_core');

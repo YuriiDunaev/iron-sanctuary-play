@@ -65,7 +65,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   var RES = 2;
   // Sizes in tex_wall_brick (scripts/art/bricks.mjs): height of the front, depth of the edge course
   var WALL_FRONT = 22, WALL_EDGE = 13;
-  var SHEET_SIZE = 2048, SHEET_H = 1280, SHEET_TILE_H = TS + WALL_FRONT - 4; // the tallest tile is a wall with its front
+  var SHEET_SIZE = 2048, SHEET_H = 1616, SHEET_TILE_H = TS + WALL_FRONT - 4; // the tallest tile is a wall with its front
   var VOID = '#060407'; // nothing, outside the map
   var ROCK_DEEP = 6; // so many tiles of rock lie outside the map before it is dark
   // Which bush of tile_bush.png grows in a biome: leaves, thorns, frost, seaweed, mushrooms, torn cable
@@ -349,8 +349,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.sheetTheme = theme;
     var S = IS.Sprites;
     // Part (i, j) of a texture, drawn into the rectangle and coloured
-    var part = function (c, img, i, j, x, y, w, h, color) {
-      var q = img.width / TEX_TILES;
+    var part = function (c, img, i, j, x, y, w, h, color, span) {
+      var q = img.width / (span || TEX_TILES);
       c.drawImage(img, i * q, j * q, q, q * (h / w), x, y, w, h);
       c.globalCompositeOperation = 'multiply';
       c.fillStyle = color;
@@ -359,8 +359,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     };
     var own = S.place(theme.layout) || {}; // some places have their own pictures
     this.placeArt = own;
-    // Painted in their own colours, they take only the brightness of the tint of an older place
-    var calm = function (usual) { return own.floor && !theme.light ? 1 : usual; };
+    // Painted in their own colours, they take only the brightness of the tint of an older place.
+    // Only ice keeps some of the blue: without it, it looks green
+    var calm = function (usual) { return own.floor && !theme.light ? (theme.layout === 'frost_ring' ? Math.max(0.6, usual) : 1) : usual; };
     var floor = own.floor || S.image('tex_floor_' + (FLOOR_ART[theme.layout] || 'stone'));
     var brick = own.wall || S.image('tex_wall_brick');
     var core = own.core || S.image('tex_wall_core');
@@ -369,16 +370,18 @@ window.IronSanctuary = window.IronSanctuary || {};
     var steelSide = own.steel_side || S.image('tile_steel_side');
     var bush = S.image('tile_bush');
     var rock = S.image('tex_rock');
-    var each = function (fn) {
-      for (var j = 0; j < TEX_TILES; j++) for (var i = 0; i < TEX_TILES; i++) fn(i, j);
+    // A floor of its own is painted dot for dot: the wider it is, the later it repeats
+    var span = this.floorSpan = own.floor ? Math.round(own.floor.width / (TS * RES)) : TEX_TILES;
+    var each = function (n, fn) {
+      for (var j = 0; j < n; j++) for (var i = 0; i < n; i++) fn(i, j);
     };
 
     if (floor) {
       // A little darker than the shared floors: enemies are seen on it as well as before
       var fTint = tintFor(theme.floorA, theme.floorB, calm(0) ? 1.35 : 1.6, calm(0.45));
-      each(function (i, j) {
+      each(span, function (i, j) {
         self.tileSprites['pfloor_' + i + '_' + j] = self._sheetTile(TS, function (c) {
-          part(c, floor, i, j, 0, 0, TS, TS, fTint);
+          part(c, floor, i, j, 0, 0, TS, TS, fTint, span);
         });
       });
     }
@@ -479,7 +482,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     if (rock) {
       var rTint = tintFor(theme.floorA, theme.floorB, 2.1, 0.35);
-      each(function (i, j) {
+      each(TEX_TILES, function (i, j) {
         self.tileSprites['prock_' + i + '_' + j] = self._sheetTile(TS, function (c) {
           part(c, rock, i, j, 0, 0, TS, TS, rTint);
         });
@@ -1594,7 +1597,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     for (var r = r0; r <= r1; r++) {
       for (var c = c0; c <= c1; c++) {
         var tile = map.tiles[r][c], tx = c * TS, ty = r * TS, mine = own(c, r);
-        this._putTile(ctx, 'pfloor_' + (c % 4) + '_' + (r % 4), tx, ty);
+        this._putTile(ctx, 'pfloor_' + (c % this.floorSpan) + '_' + (r % this.floorSpan), tx, ty);
         // Not where the boss comes: it looks like a hatch he climbed out of
         // A rare grate on the painted floor, never two side by side
         if (Math.max(Math.abs(c - (map.cols >> 1)), Math.abs(r - 5)) > 3 && tile === T.FLOOR && !(map.belts && map.belts.length) && map.floorVar[r][c] === 3 && (c * 7 + r * 5) % 13 === 0) {

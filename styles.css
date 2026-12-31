@@ -1689,6 +1689,7 @@ body:has(#title-screen:not(.hidden)) #event-log { display: none; }
   -webkit-mask-image: radial-gradient(circle closest-side, #000 60%, transparent 98%);
   mask-image: radial-gradient(circle closest-side, #000 60%, transparent 98%);
 }
+.tank-stage canvas.tank-picture { -webkit-mask-image: none; mask-image: none; }
 .tank-about { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 14px 32px; min-width: 0; }
 .tank-about > .tank-block:last-child { grid-column: 1 / -1; }
 .tank-head { display: flex; flex-direction: column; gap: 6px; line-height: 1.3; }
@@ -1701,15 +1702,13 @@ body:has(#title-screen:not(.hidden)) #event-log { display: none; }
 .tank-guns span { display: flex; align-items: center; justify-content: center; width: 88px; height: 88px; }
 .tank-guns img { width: 78%; height: 78%; object-fit: contain; }
 .tank-guns span, .kit-btn, .paint-btn, .deal-btn, .home-cell { background: var(--flat); border: 1px solid var(--hair); border-top-color: var(--hair-top); border-radius: 0; }
-.kit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.kit-btn { display: flex; align-items: center; justify-content: space-evenly; gap: 6px; min-height: 44px; padding: 8px 6px; font: inherit; font-size: 15px; color: #e9e6d9; cursor: pointer; }
-.kit-part { min-width: min-content; display: flex; flex-direction: column; align-items: center; gap: 4px; line-height: 1.15; text-align: center; }
-.kit-part b { font-weight: inherit; }
-.kit-part b::first-letter { text-transform: uppercase; }
-.kit-part img { flex: none; width: 56px; height: 56px; margin: 0; object-fit: contain; border-radius: 4px; }
-.paint-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.kit-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.kit-btn { display: flex; align-items: center; justify-content: center; gap: min(14px, 1vw); min-width: 0; height: 76px; padding: 0 4px; cursor: pointer; }
+.kit-btn img { flex: none; width: 56px; height: 56px; margin: 0; object-fit: contain; border-radius: 4px; }
+.paint-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(39px, 44px)); gap: 4px; }
+.paint-row .paint-btn { width: auto; }
 .paint-btn { flex: none; width: 44px; height: 44px; padding: 0; overflow: hidden; cursor: pointer; }
-.paint-btn canvas { display: block; width: 42px; height: 42px; }
+.paint-btn canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
 .paint-btn.locked canvas { opacity: 0.4; }
 .paint-btn.asked { border-color: #e9e6d9; }
 .paint-btn.asked canvas { opacity: 1; }
@@ -1739,6 +1738,7 @@ body:has(#title-screen:not(.hidden)) #event-log { display: none; }
 .asc-desc { font-size: 16px; line-height: 1.3; color: #a3a184; }
 
 /* Contracts: the rewards as pictures, next to them the chosen contract */
+.deal-name { display: flex; align-items: baseline; gap: 24px; }
 .deal-count { font-family: var(--head-font); font-size: 22px; font-weight: 500; color: #a3a184; }
 .deal-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 104px)); gap: 10px; min-height: 0; }
 .deal-btn { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 6px; cursor: pointer; }
@@ -1792,6 +1792,17 @@ body:has(#title-screen:not(.hidden)) #event-log { display: none; }
 .home-buy img { width: 24px; height: 24px; }
 .home-done { font-size: 19px; color: #a3a184; }
 .home-vault { grid-area: show; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 150px)); gap: 10px; min-height: 0; }
+#menu-home:has(.home-eagles:not(.hidden)) { grid-template-areas: "head head" "list show" "list metal" "next next"; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.home-eagles { grid-area: metal; min-width: 0; text-align: left; }
+.home-eagles.hidden { display: none; }
+.eagle-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.eagle-btn { width: auto; height: 96px; }
+@media (max-height: 720px) and (min-height: 521px) and (orientation: landscape) { /* a low window: the vault keeps its height */
+  #menu-home:has(.home-eagles:not(.hidden)) .home-cell { padding: 2px 10px; }
+  #menu-home:has(.home-eagles:not(.hidden)) .home-cell-text { gap: 2px; }
+  #menu-home:has(.home-eagles:not(.hidden)) .home-cell-text b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .eagle-btn { height: 64px; }
+}
 .home-cell { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 0; padding: 10px; font: inherit; text-align: left; }
 button.home-cell { cursor: pointer; }
 .home-cell.free { justify-content: center; text-align: center; font-size: 16px; line-height: 1.25; color: #a3a184; background: none; border: 1px dashed rgba(255, 255, 255, 0.2); }
@@ -1978,16 +1989,18 @@ body.touch .set-drive .set-hands { display: grid; gap: 28px; }
   .cc-name small { gap: 3px; font-size: 16px; }
   .tank-show { gap: 4px; }
   .tank-about { align-items: center; gap: 5px 14px; }
-  .tank-name, .tank-pair .tank-label { display: none; }
+  .tank-name, .tank-guns-block .tank-label { display: none; }
   .tank-role { font-size: 16px; }
   .tank-label { margin-bottom: 3px; font-size: 14px; }
   .tank-guns span { width: 44px; height: 44px; }
-  .kit-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .kit-btn { height: 44px; padding: 0 8px; font-size: 13px; }
-  .kit-part { flex-direction: row; gap: 5px; text-align: left; }
-  .kit-part img { width: 32px; height: 32px; }
+  .tank-about:has(.tank-kit-block:not(.hidden)) .tank-head { display: none; }
+  .kit-btn { height: 44px; gap: 14px; }
+  .kit-btn img { width: 34px; height: 34px; }
+  .eagle-row { gap: 4px; }
+  .eagle-btn { height: 54px; }
   .tank-about:has(.tank-kit-block:not(.hidden)) { grid-template-columns: minmax(0, 1fr); }
-  .paint-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  /* the row goes on beyond the edge: it fades there, and its last paint can be moved clear */
+  .paint-row { grid: 44px / auto-flow 44px; padding-right: 28px; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
   .asc-ctrl { grid-template-columns: 52px minmax(0, 1fr) 52px; gap: 10px; }
   .asc-ctrl .row-btn { height: 44px; }
   .asc-label { font-size: 18px; }
@@ -2075,9 +2088,7 @@ body.touch .set-drive .set-hands { display: grid; gap: 28px; }
   :root { --gutter: 20px; }
   .tank-guns-block { display: none; }
   .tank-about { grid-template-columns: minmax(0, 1fr); }
-  .kit-btn { height: 54px; padding: 0 2px; gap: 2px; font-size: 12px; }
-  .kit-part { flex-direction: column; gap: 1px; text-align: center; }
-  .kit-part img { width: 30px; height: 30px; }
+  .kit-btn { gap: 6px; }
   #paint-note:not(:has(~ .paint-row .asked)) { display: none; }
   .home-card { grid-template-columns: 30px minmax(0, 1fr) 80px; }
   .home-card .home-pic { width: 30px; }
@@ -2098,12 +2109,22 @@ body.touch .set-drive .set-hands { display: grid; gap: 28px; }
   .menu-cols .row-btn { height: clamp(48px, calc((100 * var(--vh) - 330px) / (7 + var(--more-rows))), 84px); }
   .game-logo-img { height: 58px; margin-bottom: 18px; }
   #menu-tank, #menu-difficulty, #menu-contracts, #menu-bestiary, #settings-screen .menu-full:not(#home-way) { grid-template: "head" auto "show" minmax(0, 1fr) "list" auto "next" auto / minmax(0, 1fr); row-gap: 16px; }
+  #menu-contracts { grid-template: "head" auto "show" minmax(0, 1fr) "tabs" auto "list" auto "next" auto / minmax(0, 1fr); }
+  #menu-contracts .menu-head { display: contents; }
+  .deal-name { grid-area: head; }
+  .tank-about:has(.tank-kit-block:not(.hidden)) .tank-head { display: none; } /* room for the picture: the list says the name */
+  #deal-tabs { grid-area: tabs; }
   #menu-difficulty:has(.asc-ctrl:not(.hidden)) { grid-template: "head" auto "show" minmax(0, 1fr) "ladder" auto "list" auto "next" auto / minmax(0, 1fr); }
   #menu-home { grid-template: "head" auto "list" minmax(0, 1fr) "show" 128px "next" auto / minmax(0, 1fr); row-gap: 16px; }
   .tank-show { grid-row: 1 / 3; padding-top: 48px; }
   .class-card, .diff-btn { flex: none; }
   .deal-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: clamp(44px, calc(7 * var(--vh)), 96px); gap: 8px; }
+  #deal-grid { grid-template-rows: repeat(3, clamp(44px, calc(7 * var(--vh)), 96px)); } /* a tab with fewer rows keeps the picture above in its place */
+  .paint-row { grid-template-columns: repeat(auto-fill, 44px); }
+  #menu-home:has(.home-eagles:not(.hidden)) { grid-template: "head" auto "list" minmax(0, 1fr) "show" 104px "metal" auto "next" auto / minmax(0, 1fr); }
   .home-vault { grid-template: minmax(0, 1fr) / repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .eagle-row { gap: 8px; }
+  .eagle-btn { height: 64px; }
   .home-cell { flex-direction: column; justify-content: center; gap: 4px; padding: 6px 2px; }
   .home-item { flex: 0 1 76px; min-height: 0; width: 100%; }
   .home-cell-text b { display: none; }
@@ -2139,10 +2160,8 @@ body.touch .set-drive .set-hands { display: grid; gap: 28px; }
   .tank-head { gap: 2px; }
   .tank-name { font-size: 28px; }
   .tank-role { font-size: 16px; }
-  .kit-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .kit-btn { height: 58px; padding: 0 2px; gap: 2px; font-size: 13px; }
-  .kit-part { gap: 2px; }
-  .kit-part img { width: 32px; height: 32px; }
+  .kit-btn { height: 54px; }
+  .kit-btn img { width: 40px; height: 40px; }
   .asc-ctrl { grid-template-columns: 52px minmax(0, 1fr) 52px; gap: 10px; }
   .asc-ctrl .row-btn { height: 48px; padding: 0; }
   .asc-label { font-size: 19px; }
@@ -2239,6 +2258,10 @@ body.touch .set-drive .set-hands { display: grid; gap: 28px; }
   .deal-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: 44px; gap: 6px; }
 }
 @media (max-height: 720px) and (max-width: 560px) and (orientation: portrait) {
+  /* what only explains goes away first */
+  #menu-home:has(.home-eagles:not(.hidden)) .home-desc { display: none; }
+  #menu-home:has(.home-eagles:not(.hidden)) .home-card { grid-template: "pic name buy" auto "pic pips buy" 6px / var(--pic) minmax(0, 1fr) 84px; }
+  #menu-home:has(.home-eagles:not(.hidden)) { grid-template-rows: auto minmax(0, 1fr) 72px auto auto; }
   :root { --row: 52px; --pic: 38px; }
   .class-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .class-card { gap: 6px; padding: 0 8px 0 20px; font-size: 18px; }

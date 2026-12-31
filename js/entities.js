@@ -61,6 +61,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.talents = {};
     this.trophies = []; // ids from IS.TROPHIES in the order they were taken
     this.flywheel = 0; // kills since the last hit, for the trophy of that name
+    this.notches = 0; // kills for the trophy of that name
+    this.sealed = 0; // floors without a purchase in the forge
+    this.sealBroken = false;
+    this.smoke = null; // where the enemies lost the tank
     this.stillTime = 0;
     this.clockTimer = 0;  // faster fire after a skill (trophy "clock")
     this.surge = false;   // the shot after a ram is stronger (trophy "surge")
@@ -432,6 +436,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
     }
     s.setCounts = setCounts;
+    s.fullest = Math.max(setCounts.inferno, setCounts.storm, setCounts.citadel, setCounts.abyss);
+    s.uniques = slots.filter(function (k) { return eq[k] && eq[k].rarity === 'unique'; }).length;
     s.activeSets = [];
     s.energyCostMult = 1.0;
     s.turretRofMult = 1.0;
@@ -1198,6 +1204,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.angle = Math.atan2(opts.vy, opts.vx);
     this.radius = opts.radius || 4;
     this.fromPlayer = !!opts.fromPlayer;
+    this.turret = !!opts.turret; // from a turret of the engineer
     this.stray = !!opts.stray; // not from the gun of the player: turrets, drones, splinters of a killed enemy
     this.owner = opts.owner || null;
     this.damage = opts.damage || 15;

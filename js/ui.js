@@ -472,6 +472,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.menuStep = step;
     this.viewedClass = this.game.meta.selectedClass;
     this.askedPaint = null;
+    this.askedEagle = null;
     this.viewedDeal = null;
     this.foeTab = null;
     this.els.titleScreen.setAttribute('data-step', step);
@@ -543,7 +544,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     this._renderShort();
     this._renderHome();
-    this._renderContracts([saved, g.getSavedRun('daily')].map(function (s) { return s && s.runGoals; }).filter(Boolean));
+    this._renderContracts(IS.Contracts.waiting(g));
     this._renderBestiary();
     this._renderMenuTank();
     this._renderKitRow();
@@ -558,7 +559,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     var self = this, meta = this.game.meta, viewed = this.viewedClass;
     var cls = IS.TANK_CLASSES.find(function (c) { return c.id === viewed; });
     var owned = function (id) { return meta.unlockedClasses.indexOf(id) !== -1; };
-    document.getElementById('tank-stage').innerHTML = IS.Icons.classPortrait(cls.id, 'tank-picture');
+    // With a paint, also a closed one that is looked at, the tank stands here as it is in the fight
+    document.getElementById('tank-stage').innerHTML = meta.paint || this.askedPaint ? '<canvas class="tank-picture" width="900" height="900"></canvas>' : IS.Icons.classPortrait(cls.id, 'tank-picture');
     document.getElementById('tank-head').innerHTML =
       '<div class="tank-name">' + cls.name + '</div>' +
       '<div class="tank-role">' + cls.role + '</div>';
@@ -641,28 +643,27 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // ==================== CONTRACTS ====================
-  // One goal: its text, how far it is and what it opens
-  // The two starts of the chosen tank as pictures: a cannon and a skill. The second one is opened by a contract
+  // The starts of the chosen tank as pictures: a cannon and a skill. The line over them names the chosen one.
+  // All but the usual one are opened by contracts
   UIManager.prototype._renderKitRow = function () {
-    var self = this, g = this.game, id = this.viewedClass, kit = IS.KITS[id];
-    var row = document.getElementById('kit-row');
-    var open = !!kit && g.meta.unlockedClasses.indexOf(id) !== -1 && IS.Contracts.has(g.meta, 'kit', id);
+    var self = this, g = this.game, id = this.viewedClass, row = document.getElementById('kit-row');
+    var kits = g.meta.unlockedClasses.indexOf(id) !== -1 ? IS.Contracts.kitsOf(g.meta, id) : [], open = kits.length > 0;
     document.getElementById('kit-block').classList.toggle('hidden', !open);
     document.getElementById('guns-block').classList.toggle('hidden', open);
     row.innerHTML = '';
     if (!open) return;
-    var cls = IS.TANK_CLASSES.find(function (c) { return c.id === id; });
-    [{ on: false, name: 'Обычный набор', style: cls.weaponStyle, skill: cls.starterSkill },
-      { on: true, name: 'Набор «' + kit.name + '»', style: kit.style, skill: kit.skill }].forEach(function (o) {
-      var btn = document.createElement('button'), chosen = !!g.meta.kits[id] === o.on;
+    var cls = IS.TANK_CLASSES.find(function (c) { return c.id === id; }), own = IS.Contracts.kitOf(g.meta, id);
+    [{ id: '', name: 'Обычный набор', style: cls.weaponStyle, skill: cls.starterSkill }].concat(kits).forEach(function (o) {
+      var btn = document.createElement('button'), chosen = own ? own.id === o.id : !o.id;
+      var words = IS.WEAPON_STYLE_LABELS[o.style] + ' и ' + IS.SKILLS[o.skill].short;
+      if (chosen) document.getElementById('kit-note').textContent = 'Начать рейд: ' + words.charAt(0).toLowerCase() + words.slice(1);
       btn.className = 'kit-btn' + (chosen ? ' selected' : '');
       btn.setAttribute('aria-pressed', chosen ? 'true' : 'false');
-      btn.title = o.name;
-      btn.setAttribute('aria-label', IS.WEAPON_STYLE_LABELS[o.style] + ' и ' + IS.SKILLS[o.skill].short);
-      btn.innerHTML = '<span class="kit-part"><img src="assets/icons/item_gun_' + o.style + '.png" alt="" draggable="false"><b>' + IS.WEAPON_STYLE_LABELS[o.style] + '</b></span>' +
-        '<span class="kit-part">' + IS.Icons.skillPicture(o.skill, 'kit-skill') + '<b>' + IS.SKILLS[o.skill].short + '</b></span>';
+      btn.title = o.id ? 'Набор «' + o.name + '»' : o.name;
+      btn.setAttribute('aria-label', words);
+      btn.innerHTML = '<img src="assets/icons/item_gun_' + o.style + '.png" alt="" draggable="false">' + IS.Icons.skillPicture(o.skill, 'kit-skill');
       btn.onclick = function () {
-        g.meta.kits[id] = o.on;
+        g.meta.kits[id] = o.id;
         g.saveMeta();
         self.renderTitleScreen();
       };
@@ -670,20 +671,42 @@ window.IronSanctuary = window.IronSanctuary || {};
     });
   };
 
-  // Eighteen rewards as pictures and the chosen contract in words. A paint is the tank itself in that paint;
-  // a secret contract keeps a lock until it is done.
   // What a contract opens. A paint is the tank itself in that paint
   function dealPicture(c) {
     var r = c.reward;
     if (r.trophy) return IS.Icons.trophy(r.trophy, 'deal-pic');
-    if (r.kit) return '<img class="deal-pic gun" src="assets/icons/item_gun_' + IS.KITS[r.kit].style + '.png" alt="" draggable="false">';
+    if (r.kit) return '<img class="deal-pic gun" src="assets/icons/item_gun_' + IS.kit(r.kit).style + '.png" alt="" draggable="false">';
+    if (r.eagle) return '<canvas class="deal-pic" width="400" height="400" data-eagle="' + r.eagle + '"></canvas>';
     return '<canvas class="deal-pic" width="400" height="400" data-paint="' + r.paint + '"></canvas>';
+  }
+
+  // The tank of the game in a paint, large
+  UIManager.prototype._drawTankOnStage = function (cv, tank, paint) {
+    var ctx = cv.getContext('2d'), z = cv.width / 68;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.save();
+    ctx.translate(cv.width * 0.45, cv.height * 0.52); // the longest barrel fits
+    ctx.scale(z, z);
+    tank.paint = paint;
+    this.game.renderer.drawPlayerChassis(ctx, tank, 0, 'stage');
+    ctx.restore();
+  };
+
+  // The Eagle in one of his metals; '' is his own
+  function drawEagle(cv, metal) {
+    var ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.save();
+    ctx.translate(cv.width / 2, cv.height / 2);
+    IS.Sprites.draw(ctx, 'eagle', { fit: cv.width * 0.86, large: true, paint: IS.eagle(metal) });
+    ctx.restore();
   }
 
   UIManager.prototype._drawPaints = function (boxId, tank) {
     var g = this.game;
     document.querySelectorAll('#' + boxId + ' canvas').forEach(function (cv) {
       var ctx = cv.getContext('2d');
+      if (cv.hasAttribute('data-eagle')) return drawEagle(cv, cv.getAttribute('data-eagle'));
       ctx.clearRect(0, 0, cv.width, cv.height);
       ctx.save();
       ctx.translate(200, 208);
@@ -694,10 +717,18 @@ window.IronSanctuary = window.IronSanctuary || {};
     });
   };
 
+  // A tab for each kind of a reward
+  var DEAL_TABS = [
+    { id: 'trophy', name: 'Трофеи', has: function (r) { return r.trophy; } },
+    { id: 'kit', name: 'Наборы', has: function (r) { return r.kit; } },
+    { id: 'look', name: 'Окраски', has: function (r) { return r.paint || r.eagle; } }
+  ];
+
+  // The rewards of a tab as pictures and the chosen contract in words. A secret contract keeps a lock until it is done.
   UIManager.prototype._renderContracts = function (run) {
     var self = this, g = this.game, C = IS.Contracts;
-    var grid = document.getElementById('deal-grid'), box = document.getElementById('deal-card');
-    grid.innerHTML = '';
+    var grid = document.getElementById('deal-grid'), box = document.getElementById('deal-card'), tabs = document.getElementById('deal-tabs');
+    grid.innerHTML = tabs.innerHTML = '';
     if (this.menuStep !== 'contracts') return;
     var tank = new IS.PlayerTank(0, 0, g.meta.selectedClass);
     var secret = function (c) { return !!c.hint && !C.isDone(g, c); };
@@ -709,7 +740,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     };
     var draw = function () { self._drawPaints('menu-contracts', tank); };
     var show = function (c) {
-      var r = c.reward, done = C.isDone(g, c), kit = r.kit && IS.KITS[r.kit];
+      var r = c.reward, done = C.isDone(g, c), kit = r.kit && IS.kit(r.kit);
       var more = secret(c) ? '' : kit ? IS.WEAPON_STYLE_LABELS[kit.style] + ' и ' + IS.SKILLS[kit.skill].short : r.trophy ? IS.trophy(r.trophy).good : '';
       self.viewedDeal = c.id;
       box.className = 'deal-card' + state(c);
@@ -723,7 +754,24 @@ window.IronSanctuary = window.IronSanctuary || {};
       });
       self._drawAsLoaded('contracts', draw);
     };
-    IS.CONTRACTS.forEach(function (c) {
+    var near = C.closest(g, run, IS.CONTRACTS.length), chosen = C.find(this.viewedDeal) || near[0] || IS.CONTRACTS[0];
+    var tab = DEAL_TABS.find(function (t) { return t.has(chosen.reward); });
+    var mine = function (t) { return function (c) { return t.has(c.reward); }; };
+    DEAL_TABS.forEach(function (t) {
+      var btn = document.createElement('button');
+      btn.className = 'foe-tab' + (t === tab ? ' selected' : '');
+      btn.setAttribute('data-deals', t.id);
+      btn.setAttribute('aria-pressed', t === tab ? 'true' : 'false');
+      btn.textContent = t.name;
+      btn.onclick = function () {
+        self.viewedDeal = (near.find(mine(t)) || IS.CONTRACTS.find(mine(t))).id;
+        self._renderContracts(run);
+        document.querySelector('[data-deals="' + t.id + '"]').focus({ preventScroll: true });
+      };
+      tabs.appendChild(btn);
+    });
+    if (tab.id === 'look') IS.Sprites.whenLarge(['eagle'], function () { if (grid.offsetParent) draw(); });
+    IS.CONTRACTS.filter(mine(tab)).sort(function (a, b) { return !!a.reward.eagle - !!b.reward.eagle; }).forEach(function (c) { // the Eagles after the tanks
       var btn = document.createElement('button');
       btn.className = 'deal-btn' + state(c);
       btn.setAttribute('data-deal', c.id);
@@ -733,7 +781,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       grid.appendChild(btn);
     });
     document.getElementById('deal-count').textContent = IS.CONTRACTS.filter(function (c) { return C.isDone(g, c); }).length + ' из ' + IS.CONTRACTS.length;
-    show(C.find(this.viewedDeal) || C.closest(g, run, 1)[0] || IS.CONTRACTS[0]);
+    show(chosen);
   };
 
   // Draws the canvases of a menu step. Their pictures may still be on their way, so it draws again as they come.
@@ -757,7 +805,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     row.innerHTML = '';
     if (this.menuStep !== 'tank') return;
     var tank = new IS.PlayerTank(0, 0, this.viewedClass), samples = [];
+    var stage = document.querySelector('#tank-stage canvas');
     var draw = function () {
+      if (stage) self._drawTankOnStage(stage, tank, asked ? asked.id : meta.paint);
       samples.forEach(function (cv) {
         var ctx = cv.getContext('2d');
         ctx.clearRect(0, 0, cv.width, cv.height);
@@ -799,7 +849,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     });
 
     this._drawAsLoaded('tank', draw);
+    if (stage) IS.Sprites.whenLarge(g.renderer.wornParts(tank), function () { if (stage.isConnected) draw(); }); // not for a tank that is left already
     row.scrollLeft = scrolled; // a small phone scrolls the row
+    var mark = row.querySelector('.asked') || row.querySelector('.selected'), at = mark.offsetLeft - row.offsetLeft;
+    if (at < row.scrollLeft || at + mark.offsetWidth > row.scrollLeft + row.clientWidth - 28) row.scrollLeft = at - (row.clientWidth - mark.offsetWidth) / 2;
 
     var worn = IS.paint(meta.paint), text = 'Окраска: ' + (worn ? worn.name.toLowerCase() : 'своя');
     if (asked) {
@@ -3140,6 +3193,39 @@ window.IronSanctuary = window.IronSanctuary || {};
     vault.innerHTML = '';
     var places = Math.max(g.getVaultCapacity(), meta.vault.length);
     for (var i = 0; i < places; i++) vault.appendChild(this._vaultCell(meta.vault[i], i));
+    this._renderEagles();
+  };
+
+  // The metals of the Eagle, from the first one that a contract has opened. A closed one names its contract
+  UIManager.prototype._renderEagles = function () {
+    var self = this, g = this.game, row = document.getElementById('eagle-row'), box = document.getElementById('home-eagles');
+    var open = function (e) { return !e.id || IS.Contracts.has(g.meta, 'eagle', e.id); };
+    var any = IS.EAGLES.some(open), asked = IS.eagle(this.askedEagle);
+    box.classList.toggle('hidden', !any);
+    row.innerHTML = '';
+    if (!any || this.menuStep !== 'home') return;
+    var worn = IS.eagle(g.meta.eagle), by = asked && IS.CONTRACTS.find(function (c) { return c.reward.eagle === asked.id; });
+    document.getElementById('eagle-note').textContent = by ? 'Контракт: ' + by.text : 'Орёл: ' + (worn ? worn.name.split(' ')[0].toLowerCase() : 'обычный');
+    [{ id: '', name: 'Обычный Орёл' }].concat(IS.EAGLES).forEach(function (e) {
+      var btn = document.createElement('button'), chosen = g.meta.eagle === e.id;
+      btn.className = 'paint-btn eagle-btn' + (chosen ? ' selected' : '') + (open(e) ? '' : ' locked') + (asked === e ? ' asked' : '');
+      btn.setAttribute('data-metal', e.id);
+      btn.setAttribute('aria-pressed', chosen ? 'true' : 'false');
+      btn.setAttribute('aria-label', e.name);
+      btn.title = e.name;
+      btn.innerHTML = '<canvas width="240" height="240"></canvas>';
+      btn.onclick = function () {
+        self.askedEagle = IS.Contracts.chooseEagle(g, e.id) ? null : e.id;
+        self._renderEagles();
+        document.querySelector('[data-metal="' + e.id + '"]').focus({ preventScroll: true });
+      };
+      row.appendChild(btn);
+    });
+    var draw = function () {
+      row.querySelectorAll('canvas').forEach(function (cv) { drawEagle(cv, cv.parentNode.getAttribute('data-metal')); });
+    };
+    this._drawAsLoaded('home', draw);
+    IS.Sprites.whenLarge(['eagle'], function () { if (row.offsetParent) draw(); });
   };
 
   UIManager.prototype._vaultCell = function (item, idx) {

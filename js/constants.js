@@ -1076,7 +1076,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     first: 4, last: 6,   // the player sees them as 1-3
     level: 7,            // with a card for every second level and a branch begun
     gold: 5000,          // spent in the forge before the first floor
-    tries: 5,            // the best of so many items for each place of the tank
+    tries: 14,           // the best of so many items for each place of the tank
     win: 1 / 3           // share of the Glory for a won big raid
   };
 
@@ -1151,9 +1151,9 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // The Eagle and the raids on him (specs/eagle-matters/). Shares are of his whole HP.
   IS.EAGLE_RULES = {
-    perSecond: { easy: 0.017, normal: 0.02, hard: 0.03 }, // all ordinary enemies together: there is time to come back
-    boss: 3,          // a boss takes this many times more
-    raid: { easy: 0.29, normal: 0.3, hard: 0.4 }, // one raid takes no more, then it hunts the player
+    perSecond: { easy: 0.028, normal: 0.038, hard: 0.045 }, // all ordinary enemies together: there is time to come back
+    boss: 2,          // a boss takes this many times more
+    raid: { easy: 0.34, normal: 0.4, hard: 0.44 }, // one raid takes no more, then it hunts the player
     lesson: 0.1,      // the only raid of floor 1
     first: 18,        // seconds before the first raid of a floor
     pause: 22,        // and between the end of one and the next
@@ -1940,7 +1940,17 @@ window.IronSanctuary = window.IronSanctuary || {};
     { id: 'surge',    contract: true, name: 'Разгон',                gain: 'После тарана следующий выстрел втрое сильнее',   cost: 'Сам таран бьёт вдвое слабее',
       good: 'После тарана выстрел втрое сильнее', bad: 'Сам таран слабее' },
     { id: 'purse',    contract: true, name: 'Казна',                 gain: 'За каждые 100 золота +2% урона, до 30%',         cost: 'В кузнице всё дороже на 25%',
-      good: 'Чем больше золота, тем сильнее выстрелы', bad: 'В кузнице всё дороже' }
+      good: 'Чем больше золота, тем сильнее выстрелы', bad: 'В кузнице всё дороже' },
+    { id: 'notches',  contract: true, webp: true, name: 'Зарубки на стволе',     gain: 'Каждый 10-й убитый враг перезаряжает все умения', cost: 'Сами умения откатываются на 25% дольше',
+      good: 'Каждый десятый враг перезаряжает умения', bad: 'Сами умения перезаряжаются дольше' },
+    { id: 'feather',  contract: true, webp: true, name: 'Перо Орла',             gain: 'Пока Орёл цел, выстрелы на 15% сильнее',         cost: 'Если Орёл повреждён, выстрелы на 10% слабее',
+      good: 'Пока Орёл цел, выстрелы сильнее', bad: 'Если Орёл повреждён, выстрелы слабее' },
+    { id: 'bottom',   contract: true, webp: true, name: 'Двойное дно',           gain: 'В каждом сундуке по две вещи',                   cost: 'Обычные враги вещей не роняют',
+      good: 'В каждом сундуке по две вещи', bad: 'Обычные враги вещей не роняют' },
+    { id: 'seal',     contract: true, webp: true, name: 'Пломба',                gain: 'Каждый этаж без покупок в кузнице: +5% урона, до 30%', cost: 'Любая покупка в кузнице срывает пломбу',
+      good: 'Не покупаете в кузнице: выстрелы сильнее', bad: 'Любая покупка срывает пломбу' },
+    { id: 'smoke',    contract: true, webp: true, name: 'Дымовая шашка',         gain: 'Таран оставляет дым, и враги 3 с целят в него',  cost: 'Таран откатывается на 30% дольше',
+      good: 'Таран оставляет дым, враги теряют вас', bad: 'Таран перезаряжается дольше' }
   ];
   // What two trophies give only together
   IS.TROPHY_PAIRS = [
@@ -1959,7 +1969,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   // ==================== CONTRACTS ====================
   // Goals between runs; the conditions are in contracts.js under the same id. They open variety,
   // never strength. The order is from easy to hard: it decides which goals a new player sees.
-  // n: how much is needed. mode: 'sum' over all runs, 'max' the best run, 'run' within one run.
+  // n: how much is needed. mode: 'sum' over all runs, 'max' the best run, 'run' within one run,
+  // 'each' once with every tank, over all runs.
   // hint: a hidden contract shows this instead of its text until it is finished.
   IS.CONTRACTS = [
     { id: 'dry',     n: 1,   mode: 'run', text: 'Победите босса без ремкомплектов',                         reward: { trophy: 'pump' } },
@@ -1979,29 +1990,79 @@ window.IronSanctuary = window.IronSanctuary || {};
     { id: 'throne',  n: 1,   mode: 'run', text: 'Победите босса 10-го этажа',                               reward: { paint: 'gold' } },
     { id: 'ram',     n: 1,   mode: 'run', text: 'Убейте элиту тараном',                                     reward: { trophy: 'surge' },    hint: 'Танку не всегда нужна пушка' },
     { id: 'purse',   n: 1,   mode: 'run', text: 'Держите при себе 1000 золота',                             reward: { trophy: 'purse' },    hint: 'Полный кошель тоже оружие' },
-    { id: 'proud',   n: 2,   mode: 'run', text: 'Откажитесь от двух трофеев за один рейд',                 reward: { paint: 'ghost' },     hint: 'Гордый уходит с пустыми руками' }
+    { id: 'proud',   n: 2,   mode: 'run', text: 'Откажитесь от двух трофеев за один рейд',                 reward: { paint: 'ghost' },     hint: 'Гордый уходит с пустыми руками' },
+    // The second half (specs/more-contracts)
+    { id: 'crystals', n: 1,  mode: 'run', text: 'Победите босса, не разбив ни одного кристалла',            reward: { trophy: 'notches' } },
+    { id: 'rams',    n: 30,  mode: 'sum', text: 'Паладином убейте тараном 30 врагов',                       reward: { kit: 'disc' },        tank: 'paladin' },
+    { id: 'rescue',  n: 3,   mode: 'sum', text: 'Освободите экипаж из клетки три раза',                     reward: { paint: 'forest' } },
+    { id: 'escort',  n: 1,   mode: 'run', text: 'Проводите Орла к порталу без единой царапины',             reward: { trophy: 'feather' } },
+    { id: 'forges',  n: 1,   mode: 'run', text: 'Победите босса, пока горят все горны',                     reward: { paint: 'rust' } },
+    { id: 'blaze',   n: 1,   mode: 'run', text: 'Пиромантом подожгите сразу 6 врагов',                      reward: { kit: 'rockets' },     tank: 'pyro' },
+    { id: 'crew',    n: 50,  mode: 'sum', text: 'Турелями Инженера убейте 50 врагов',                       reward: { kit: 'orb' },         tank: 'techno' },
+    { id: 'still',   n: 40,  mode: 'sum', text: 'Снайпером убейте 40 врагов заряженным выстрелом',          reward: { kit: 'harpoon' },     tank: 'cryo_sniper' },
+    { id: 'set',     n: 1,   mode: 'run', text: 'Наденьте полный комплект',                                 reward: { trophy: 'bottom' } },
+    { id: 'hq',      n: 1,   mode: 'run', text: 'Победите босса раньше, чем падёт его штаб',                reward: { eagle: 'bronze' } },
+    { id: 'lava',    n: 1,   mode: 'run', text: 'Убегите от лавы, ни разу не обжёгшись',                    reward: { eagle: 'black' } },
+    { id: 'thrift',  n: 1,   mode: 'run', text: 'Победите босса 5-го этажа, ничего не купив в кузнице',     reward: { trophy: 'seal' } },
+    { id: 'relics',  n: 1,   mode: 'run', text: 'Наденьте три уникальные вещи сразу',                       reward: { paint: 'tiger' } },
+    { id: 'hard10',  n: 1,   mode: 'run', text: 'Победите босса 10-го этажа на «Тяжёлой»',                  reward: { eagle: 'steel' } },
+    { id: 'four',    n: 4,   mode: 'each', text: 'Пройдите 10 этажей каждым из четырёх танков',             reward: { eagle: 'marble' } },
+    { id: 'barrel',  n: 1,   mode: 'run', text: 'Убейте трёх врагов одной бочкой',                          reward: { paint: 'winter' },    hint: 'Не каждый выстрел нужен врагу' },
+    { id: 'rival',   n: 1,   mode: 'run', text: 'Уничтожьте танк соперника',                                reward: { trophy: 'smoke' },    hint: 'Двоим здесь тесно' },
+    { id: 'convoy',  n: 1,   mode: 'run', text: 'Остановите золотой конвой',                                reward: { paint: 'snake' },     hint: 'Золото любит быстрых' }
   ];
-  // Another start for a tank: a cannon of its own kind and another first skill, equal strength.
-  // dmgMult levels the damage with the usual start; base: a cannon that has no common kind.
+  // Other starts for a tank: a cannon of its own kind and another first skill, equal strength.
+  // The first one has the id of its tank. dmgMult levels the damage with the usual start.
   IS.KITS = {
-    paladin:     { name: 'Штурмовик', style: 'shotgun', skill: 'shield', weaponName: 'Картечница штурмовика', dmgMult: 1.25 },
-    pyro:        { name: 'Осадный', style: 'heavy', skill: 'fan', weaponName: 'Гаубица осады', dmgMult: 1.04 },
-    techno:      { name: 'Грозовой', style: 'lightning', skill: 'overcharge', weaponName: 'Грозовая катушка', dmgMult: 1.1 },
-    cryo_sniper: { name: 'Рельсовый', style: 'rail', skill: 'mortar', weaponName: 'Полевой рельсотрон', dmgMult: 0.86 }
+    paladin: [
+      { id: 'paladin', name: 'Штурмовик', style: 'shotgun', skill: 'shield', weaponName: 'Картечница штурмовика', dmgMult: 1.25 },
+      { id: 'disc', name: 'Пильщик', style: 'disc', skill: 'overcharge', weaponName: 'Дискомёт пильщика', dmgMult: 1 }
+    ],
+    pyro: [
+      { id: 'pyro', name: 'Осадный', style: 'heavy', skill: 'fan', weaponName: 'Гаубица осады', dmgMult: 1.04 },
+      { id: 'rockets', name: 'Ракетчик', style: 'rockets', skill: 'shield', weaponName: 'Полевая ракетница', dmgMult: 0.97 }
+    ],
+    techno: [
+      { id: 'techno', name: 'Грозовой', style: 'lightning', skill: 'overcharge', weaponName: 'Грозовая катушка', dmgMult: 1.1 },
+      { id: 'orb', name: 'Шаровой', style: 'orb', skill: 'mortar', weaponName: 'Полевой разрядник', dmgMult: 1.05 }
+    ],
+    cryo_sniper: [
+      { id: 'cryo_sniper', name: 'Рельсовый', style: 'rail', skill: 'mortar', weaponName: 'Полевой рельсотрон', dmgMult: 0.86 },
+      { id: 'harpoon', name: 'Гарпунщик', style: 'harpoon', skill: 'fan', weaponName: 'Гарпун охотника', dmgMult: 0.96 }
+    ]
   };
-  // color: the hue of the whole tank; light: darker below 1, lighter above. cost: for Glory.
+  IS.kit = function (id) {
+    return Object.keys(IS.KITS).reduce(function (all, tank) { return all.concat(IS.KITS[tank]); }, []).find(function (k) { return k.id === id; }) || null;
+  };
+  // Another metal for the Eagle: the same coat as a paint of a tank
+  IS.EAGLES = [
+    { id: 'bronze', name: 'Бронзовый Орёл',  color: '#8a5a34', light: 1.25 },
+    { id: 'steel',  name: 'Стальной Орёл',   color: '#7b8794', light: 1.35 },
+    { id: 'black',  name: 'Чёрный Орёл',     color: '#3a3940', light: 0.9 },
+    { id: 'marble', name: 'Мраморный Орёл',  color: '#d9d4c8', light: 1.7 }
+  ];
+  IS.eagle = function (id) {
+    return IS.EAGLES.find(function (e) { return e.id === id; }) || null;
+  };
+  // color: the coat over the armour, muted as army paint is; light: how much the metal under it is lightened. cost: for Glory.
   IS.PAINTS = [
-    { id: 'temple',  name: 'Храмовая',  color: '#5b8a7c', light: 0.95 },
-    { id: 'ash',     name: 'Пепельная', color: '#8d8780', light: 0.95 },
-    { id: 'coal',    name: 'Угольная',  color: '#4a4650', light: 0.6 },
-    { id: 'polar',   name: 'Полярная',  color: '#bcd6ea', light: 1.45 },
-    { id: 'crimson', name: 'Багровая',  color: '#b3222e', light: 0.95 },
-    { id: 'steel',   name: 'Стальная',  color: '#4f86c6', light: 1 },
-    { id: 'gold',    name: 'Золотая',   color: '#f0b429', light: 1.25 },
-    { id: 'ghost',   name: 'Призрачная', color: '#8f6fe0', light: 1.15 },
-    { id: 'marsh',   name: 'Болотная',  color: '#7d8a35', light: 0.95, cost: 400 },
-    { id: 'sand',    name: 'Песчаная',  color: '#cf9f62', light: 1.15, cost: 700 },
-    { id: 'amber',   name: 'Янтарная',  color: '#e0701a', light: 1.1,  cost: 1200 }
+    { id: 'temple',  name: 'Храмовая',  color: '#52705f', light: 1.35 },
+    { id: 'ash',     name: 'Пепельная', color: '#7d786f', light: 1.3 },
+    { id: 'coal',    name: 'Угольная',  color: '#46454a', light: 1.0 },
+    { id: 'polar',   name: 'Полярная',  color: '#b4bec1', light: 1.45 },
+    { id: 'crimson', name: 'Багровая',  color: '#7e2a26', light: 1.3 },
+    { id: 'steel',   name: 'Стальная',  color: '#4c627c', light: 1.4 },
+    { id: 'gold',    name: 'Золотая',   color: '#a07d34', light: 1.4 },
+    { id: 'ghost',   name: 'Призрачная', color: '#5f5478', light: 1.4 },
+    // art: a pattern from assets/paints in place of one colour
+    { id: 'forest',  name: 'Лесная',    art: 'forest', light: 1.5 },
+    { id: 'rust',    name: 'Ржавая',    art: 'rust', light: 1.45 },
+    { id: 'tiger',   name: 'Тигровая',  art: 'tiger', light: 1.4 },
+    { id: 'winter',  name: 'Зимняя',    art: 'winter', light: 1.35 },
+    { id: 'snake',   name: 'Змеиная',   art: 'snake', light: 1.4 },
+    { id: 'marsh',   name: 'Болотная',  color: '#5c6236', light: 1.35, cost: 400 },
+    { id: 'sand',    name: 'Песчаная',  color: '#a08760', light: 1.4, cost: 700 },
+    { id: 'amber',   name: 'Янтарная',  color: '#9c5626', light: 1.35,  cost: 1200 }
   ];
   IS.paint = function (id) {
     return IS.PAINTS.find(function (p) { return p.id === id; }) || null;
@@ -2232,7 +2293,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     sign: function (id) { return BARE_ART[id] ? IS.Icons.bare(id, 'xs') : IS.Icons.img(id, 'xs on-black'); },
     skillPicture: function (id, cls) { return IS.Icons.bare('skill_' + id, cls); },
     boss: function (id, cls) { return IS.Icons.img('boss_' + id, cls); },
-    trophy: function (id, cls) { return IS.Icons.img('trophy_' + id, cls, (IS.trophy(id) || {}).name); },
+    trophy: function (id, cls) {
+      var t = IS.trophy(id) || {}, html = IS.Icons.img('trophy_' + id, cls, t.name);
+      return t.webp ? html.replace('.jpg"', '.webp"') : html;
+    },
     tankUpgrade: function (id, cls) { return IS.Icons.bare(TANK_UPG_ART[id] || 'slot_cannon', cls); },
     rune: function (id, cls) { return IS.Icons.img('rune_' + id, cls + ' on-black'); },
     rift: function (id, cls) { return IS.Icons.img(RIFT_ART[id] || 'ui_rift', cls); },

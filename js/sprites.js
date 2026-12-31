@@ -314,7 +314,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       e.wait.forEach(function (done) { done(); });
       e.wait = [];
     };
-    im.src = name.indexOf('relic_') === 0 ? 'assets/icons/item_' + name + '.png' :
+    im.src = name.indexOf('relic_') === 0 || name === 'eagle' ? 'assets/icons/item_' + name + '.png' :
       (/^(foe|boss|elite)_/.test(name) ? 'assets/foes/' : 'assets/tank/') + name + '.png';
     return e;
   }
@@ -395,25 +395,64 @@ window.IronSanctuary = window.IronSanctuary || {};
     return c;
   }
 
-  // The picture in another paint: hue of the colour, light and shade of the drawing. A little of
-  // the old colour stays, so that brass, glass and rust can still be told apart.
-  function painted(e, paint) {
-    var key = 'p' + paint.id;
+  // A pattern of a paint, assets/paints/. It loads when a tank in this paint is first drawn
+  var patterns = {};
+  function pattern(name) {
+    var e = patterns[name];
+    if (!e && typeof Image !== 'undefined') {
+      e = patterns[name] = { img: new Image(), ready: false };
+      e.img.onload = function () { e.ready = true; loaded++; };
+      e.img.src = 'assets/paints/' + name + '.webp';
+    }
+    return e && e.ready ? e.img : null;
+  }
+
+  // The picture in another paint, as a coat over the armour: the metal under it loses a part of its own colour, the paint
+  // is multiplied, so that brass and lamps can still be told apart, and a little of the bare metal shows as wear.
+  // turret: where the turret ends in the picture of a gun (share of its width). The barrel after it stays steel.
+  // A paint with a pattern lays the pattern on every part by itself, so on the turret it turns with the turret.
+  function painted(e, paint, turret) {
+    var key = 'p' + paint.id, art = paint.art && pattern(paint.art);
     if (e.tints[key]) return e.tints[key];
-    var c = canvas(e.img.width, e.img.height);
-    var x = c.getContext('2d');
+    if (paint.art && !art) return e.img; // the pattern is on its way
+    var w = e.img.width, h = e.img.height, c = canvas(w, h), x = c.getContext('2d'), tile = Math.max(w, h) * (turret ? 0.5 : 0.62);
+    var lay = function (mode, alpha, color) {
+      x.globalCompositeOperation = mode;
+      x.globalAlpha = alpha;
+      if (!color) {
+        for (var i = 0; i < w; i += tile) for (var j = 0; j < h; j += tile) x.drawImage(art, i, j, tile, tile);
+        return;
+      }
+      x.fillStyle = color;
+      x.fillRect(0, 0, w, h);
+    };
     x.drawImage(e.img, 0, 0);
-    x.globalCompositeOperation = 'color';
-    x.globalAlpha = 0.85;
-    x.fillStyle = paint.color;
-    x.fillRect(0, 0, c.width, c.height);
-    x.globalCompositeOperation = paint.light < 1 ? 'multiply' : 'color-dodge';
-    x.globalAlpha = 1;
-    var v = Math.round(255 * (paint.light < 1 ? paint.light : 1 - 1 / paint.light));
-    x.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
-    x.fillRect(0, 0, c.width, c.height);
+    lay('saturation', 0.6, '#777777');
+    // The turrets are of darker steel than the hulls
+    var v = Math.round(255 * (1 - 1 / (paint.light * (turret ? 1.45 : 1.25))));
+    lay('color-dodge', 1, 'rgb(' + v + ',' + v + ',' + v + ')');
+    if (art) {
+      lay('multiply', 0.75);
+      lay('hard-light', 0.28);
+    } else {
+      lay('color', 0.7, paint.color);
+      lay('multiply', 0.7, paint.color);
+    }
+    x.globalCompositeOperation = 'source-over';
+    x.globalAlpha = 0.16;
+    x.drawImage(e.img, 0, 0);
     x.globalCompositeOperation = 'destination-in';
+    x.globalAlpha = 1;
     x.drawImage(e.img, 0, 0);
+    if (turret) {
+      var edge = x.createLinearGradient(w * (turret - 0.01), 0, w * (turret + 0.07), 0);
+      edge.addColorStop(0, '#000');
+      edge.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      x.fillStyle = edge;
+      x.fillRect(0, 0, w, h);
+      x.globalCompositeOperation = 'destination-over';
+      x.drawImage(e.img, 0, 0);
+    }
     e.tints[key] = c;
     return c;
   }
@@ -500,7 +539,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // Draws the sprite around the current origin; nothing while the picture is loading.
     // opts: fit (length instead of the manifest's), scale, flash (0..1 white), tint (colour),
-    // color (for grey art: colours it as a whole), paint (an entry of IS.PAINTS), glow (colour), glowAlpha, flipY,
+    // color (for grey art: colours it as a whole), paint (an entry of IS.PAINTS; gun: only its turret), glow (colour), glowAlpha, flipY,
     // large: the picture for the window, the one of the field until it has come
     draw: function (ctx, name, opts) {
       var m = sizes(name);
@@ -523,7 +562,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         ctx.globalAlpha = a;
       }
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(o.paint ? painted(e, o.paint) : (o.color ? colored(e, o.color) : e.img), x, y, w, h);
+      ctx.drawImage(o.paint ? painted(e, o.paint, o.gun ? Math.min(0.9, 2 * m[1]) : 0) : (o.color ? colored(e, o.color) : e.img), x, y, w, h);
       if (o.tint) {
         var ta = ctx.globalAlpha;
         ctx.globalAlpha = ta * 0.45;

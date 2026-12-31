@@ -1249,6 +1249,18 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawPlayerTank(ctx, game.player, now);
     }
 
+    // The smoke of the ram, where the enemies look for the tank
+    var fog = game.player.smoke;
+    for (i = 0; fog && i < 7; i++) {
+      var turn = i * 2.4 + now * 0.25, wide = i ? 24 + (i % 3) * 7 : 0;
+      ctx.save();
+      ctx.translate(fog.x + Math.cos(turn) * wide, fog.y + Math.sin(turn) * wide);
+      ctx.rotate(i + now * 0.2);
+      ctx.globalAlpha = 0.6 * Math.min(1, fog.left / 0.9, (3 - fog.left) * 5);
+      IS.Sprites.draw(ctx, 'fx_smoke', { fit: 62 + (3 - fog.left) * 8, color: '#c9c4ba' });
+      ctx.restore();
+    }
+
     // 9B. Explosions: under the shells, so an enemy shell is never hidden by fire
     for (i = 0; i < (game.blasts || []).length; i++) this._drawBlast(ctx, game.blasts[i]);
 
@@ -1879,7 +1891,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.beginPath(); ctx.ellipse(2, 17, 20 * eScale, 8 * eScale, 0, 0, Math.PI * 2); ctx.fill();
     var hurt = hpPct < IS.EAGLE_RULES.broken ? '_broken' : (hpPct < IS.EAGLE_RULES.cracked ? '_hurt' : '');
     IS.Sprites.draw(ctx, (wallsLvl >= 3 ? 'eagle_royal' : 'eagle') + hurt, {
-      scale: eScale, glow: underAtk ? '#ff3b28' : null, tint: hurt === '_hurt' ? '#1c100a' : null // soot: the cracks alone are too small
+      scale: eScale, paint: IS.eagle(game.meta.eagle), glow: underAtk ? '#ff3b28' : null, tint: hurt === '_hurt' ? '#1c100a' : null // soot: the cracks alone are too small
     });
     if (hurt === '_broken') {
       for (var sm = 0; sm < 3; sm++) { // smoke over the broken wing
@@ -2593,14 +2605,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     var flash = isPreview ? 0 : this._hitLight(p, now);
     // The paint of the profile; the paint shop shows a tank with a paint of its own
     var paint = IS.paint(p.paint !== undefined ? p.paint : (IS.game && IS.game.meta ? IS.game.meta.paint : ''));
-    var big = isPreview === 'window';
+    var stage = isPreview === 'stage', big = isPreview === 'window' || stage; // stage: a large one that stands aslant
     // Only the relic shines when it is better than common: a glow around the hull, the tracks and
     // the gun was one more coloured line in the shape of the tank
     var relGlow = eq.relic && eq.relic.rarity !== 'common' && IS.RARITIES[eq.relic.rarity] ? IS.RARITIES[eq.relic.rarity].color : null;
     var pulse = 0.7 + 0.2 * Math.sin(now * 3);
 
     ctx.save();
-    var hullA = big ? -Math.PI / 2 : (isPreview ? -Math.PI / 4 : p.hullAngle);
+    var hullA = big && !stage ? -Math.PI / 2 : (isPreview ? -Math.PI / 4 : p.hullAngle);
     ctx.rotate(hullA);
     // The light comes from above left, whichever way the tank is turned
     var shX = 2.5 * Math.cos(hullA) + 3.5 * Math.sin(hullA), shY = 3.5 * Math.cos(hullA) - 2.5 * Math.sin(hullA);
@@ -2618,7 +2630,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     for (var s = -1; s <= 1; s += 2) {
       ctx.save();
       ctx.translate(0, parts[s < 0 ? 0 : 1][1]);
-      S.draw(ctx, trkId, { large: big, paint: paint, flash: flash, flipY: s > 0 });
+      S.draw(ctx, trkId, { large: big, flash: flash, flipY: s > 0 });
       ctx.restore();
     }
     // Armour goes under the body and shows around it, so the class stays recognisable
@@ -2627,21 +2639,21 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (x.bulldozer) {
       ctx.save();
       ctx.translate(23, 0);
-      S.draw(ctx, 'kit_teeth', { large: big, paint: paint, flash: flash });
+      S.draw(ctx, 'kit_teeth', { large: big, flash: flash });
       ctx.restore();
     }
     ctx.restore();
 
     var rec = isPreview ? 0 : p.recoil;
     ctx.save();
-    ctx.rotate(big ? hullA : isPreview ? (-Math.PI / 4 + Math.sin(now * 1.1) * 0.38) : p.turretAngle);
+    ctx.rotate(big ? hullA + (stage ? 0.5 : 0) : isPreview ? (-Math.PI / 4 + Math.sin(now * 1.1) * 0.38) : p.turretAngle);
     if (x.multishot >= 1) {
       this._drawShadedBarrel(ctx, 2 - rec * 0.7, -10.8, 14.5, 3.0, '#181c24', '#37404f', '#728096', '#d9a441');
       this._drawShadedBarrel(ctx, 2 - rec * 0.7, 10.8, 14.5, 3.0, '#181c24', '#37404f', '#728096', '#d9a441');
     }
     ctx.save();
     ctx.translate(-rec * 0.6, 0);
-    S.draw(ctx, gunId, { large: big, paint: paint, flash: flash });
+    S.draw(ctx, gunId, { large: big, paint: paint, gun: true, flash: flash });
     ctx.restore();
     if (x.temper >= 3) {
       ctx.fillStyle = x.temper >= 9 ? '#ff7b29' : (x.temper >= 6 ? '#ffd85e' : '#73d4ff');
@@ -2813,7 +2825,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.restore();
   };
 
-  // isPreview: true for a small sample, 'window' for the large tank between the worn items
+  // isPreview: true for a small sample, 'window' for the large tank between the worn items,
+  // 'stage' for the large one in a window that shows a paint
   Renderer.prototype.drawPlayerChassis = function (ctx, p, now, isPreview) {
     var eq = p.equipment || {};
     var multishotStacks = (p.talents && p.talents.multishot) || 0;
@@ -2939,7 +2952,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.translate(-8.6, -6.4);
       ctx.rotate(Math.sin(now * 7.5) * 0.12);
       ctx.scale(1, 1 + 0.12 * Math.cos(now * 6.2));
-      IS.Sprites.draw(ctx, 'kit_pennant', { large: isPreview === 'window', scale: cmdLvl >= 4 ? 1 : 0.75 });
+      IS.Sprites.draw(ctx, 'kit_pennant', { large: isPreview === 'window' || isPreview === 'stage', scale: cmdLvl >= 4 ? 1 : 0.75 });
       ctx.restore();
     }
   };

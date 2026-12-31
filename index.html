@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
   <link rel="apple-touch-icon" href="assets/icons/app_icon.png" />
   <title>TANKONAUT</title>
-  <link rel="stylesheet" href="styles.css?v=368ee748" />
+  <link rel="stylesheet" href="styles.css?v=1aebb846" />
 </head>
 <body>
   <!-- Over everything until the menu can be shown, and before a fight whose pictures are still on the way -->
@@ -437,7 +437,7 @@
                   <div class="tank-guns" id="tank-guns"></div>
                 </div>
                 <div class="tank-block tank-kit-block hidden" id="kit-block">
-                  <div class="tank-label">С чем начать рейд</div>
+                  <div class="tank-label" id="kit-note" aria-live="polite"></div>
                   <div class="kit-row" id="kit-row"></div>
                 </div>
               </div>
@@ -459,6 +459,10 @@
           <div class="menu-head"><h2 class="menu-title">База</h2></div>
           <div class="home-base" id="home-base"></div>
           <div class="home-vault" id="home-vault"></div>
+          <div class="home-eagles hidden" id="home-eagles">
+            <div class="tank-label" id="eagle-note" aria-live="polite"></div>
+            <div class="eagle-row" id="eagle-row"></div>
+          </div>
           <div class="menu-actions">
             <button class="row-btn word-btn" id="btn-home-back">Назад</button>
             <button class="row-btn primary-btn" id="btn-home-next">В бой</button>
@@ -466,7 +470,7 @@
         </div>
 
         <div class="menu-step menu-full hidden" id="menu-contracts">
-          <div class="menu-head"><h2 class="menu-title">Контракты</h2><b class="deal-count" id="deal-count"></b></div>
+          <div class="menu-head"><div class="deal-name"><h2 class="menu-title">Контракты</h2><b class="deal-count" id="deal-count"></b></div><div class="foe-tabs" id="deal-tabs"></div></div>
           <div class="deal-grid" id="deal-grid"></div>
           <div class="deal-card" id="deal-card" aria-live="polite"></div>
           <div class="menu-actions">
@@ -601,24 +605,24 @@
   </div>
 
   <!-- Game Scripts -->
-  <script src="js/constants.js?v=13cbe33b"></script>
+  <script src="js/constants.js?v=b1f86152"></script>
   <script src="js/tree.js?v=8d3a87b1"></script>
   <script src="js/audio.js?v=eb4007d4"></script>
   <script src="js/loot.js?v=0facd04a"></script>
   <script src="js/map.js?v=bc8f2fba"></script>
-  <script src="js/entities.js?v=b72b0b4e"></script>
-  <script src="js/contracts.js?v=f4026c4a"></script>
+  <script src="js/entities.js?v=86c16351"></script>
+  <script src="js/contracts.js?v=65c40fe5"></script>
   <script src="js/lessons.js?v=84ae418d"></script>
-  <script src="js/sprites.js?v=64210e25"></script>
-  <script src="js/renderer.js?v=d76da5e2"></script>
+  <script src="js/sprites.js?v=526e9e76"></script>
+  <script src="js/renderer.js?v=b008d903"></script>
   <script src="js/touch.js?v=5499f893"></script>
   <script src="js/gamepad.js?v=858d3c63"></script>
   <script src="js/padmenu.js?v=0436244d"></script>
   <script src="js/padsigns.js?v=e28fd04c"></script>
   <script src="js/update.js?v=38de8dab"></script>
   <script src="js/homescreen.js?v=45aecae6"></script>
-  <script src="js/ui.js?v=4bfff0dd"></script>
-  <script src="js/game.js?v=097fcf1d"></script>
+  <script src="js/ui.js?v=c9dd74d9"></script>
+  <script src="js/game.js?v=d35a7796"></script>
   <script src="js/bosses.js?v=545267bb"></script>
   <script src="js/entrance.js?v=3a3c4355"></script>
 </body>

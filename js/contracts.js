@@ -9,14 +9,25 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // What a contract looks at. game: the current state, d: the event, f: facts of this run.
   // Returns how much the contract moves: true is 1, a number is added (or compared, for 'max').
+  // A fact that an older save does not know is not taken for a kept promise, so it is compared with false.
   var RULES = {
     boss: {
       dry:     function (g, d, f) { return !f.flask; },
       thaw:    function (g, d, f) { return d.id === 'leviathan' && !f.chilled; },
       quick:   function (g, d, f) { return d.id === 'moloch' && g.runElapsedSec - f.fightAt < 60; },
-      throne:  function (g) { return g.map.floor === (IS.CAMPAIGN_FLOORS || 10); },
+      throne:  function (g) { return last(g); },
       guard:   function (g) { return g.map.floor >= 5 && g.eagleHp >= g.eagleMaxHp * 0.9; },
-      hard5:   function (g) { return g.map.floor >= 5 && IS.difficultyRules(g.runDifficulty).id === 'hard'; }
+      hard5:   function (g) { return g.map.floor >= 5 && IS.difficultyRules(g.runDifficulty).id === 'hard'; },
+      hard10:  function (g) { return last(g) && IS.difficultyRules(g.runDifficulty).id === 'hard'; },
+      four:    function (g) { return last(g) && 1 << IS.TANK_CLASSES.findIndex(function (c) { return c.id === g.player.classId; }); },
+      escort:  function (g, d, f) { return g.floorMode === 'escort' && f.eagleHit === false; },
+      hq:      function (g) { return !!g._hqStands(); },
+      thrift:  function (g, d, f) { return g.map.floor >= 5 && f.bought === false; },
+      crystals: function (g, d, f) { return f.altarFell === false && g.altars.some(function (a) { return a.role !== 'hq'; }); },
+      forges:  function (g) {
+        var all = g.floorMode === 'forges' ? g.forgeZones.length : 0;
+        return all > 0 && g.turrets.filter(function (t) { return t.forge && t.hp > 0; }).length >= all;
+      }
     },
     floor: {
       paladin: function (g, d) { return d.tank === 'paladin' && d.floor; },
@@ -31,7 +42,27 @@ window.IronSanctuary = window.IronSanctuary || {};
     shot:    { rail: function (g, d) { return d.style === 'rail' && d.kills >= 3; } },
     kill:    { ash: function (g, d) { return d.burning; } },
     fuse:    { mythic: function (g, d) { return d.rarity === 'mythic'; } },
-    ram:     { ram: function (g, d) { return d.elite; } },
+    ram:     {
+      ram:     function (g, d) { return d.elite; },
+      rams:    function (g, d) { return d.tank === 'paladin'; }
+    },
+    // The enemy fell by this hand: 'turret' of the engineer or 'charged' shot of the sniper
+    hand:    {
+      crew:    function (g, d) { return d.by === 'turret' && g.player.classId === 'techno'; },
+      still:   function (g, d) { return d.by === 'charged'; }
+    },
+    burn:    { blaze: function (g, d) { return d.now >= 6; } },
+    barrel:  { barrel: function (g, d) { return d.kills >= 3; } },
+    guest:   {
+      rival:   function (g, d) { return d.rival; },
+      convoy:  function (g, d) { return d.convoy; }
+    },
+    cage:    { rescue: function () { return true; } },
+    away:    { lava: function (g, d, f) { return f.burned === false; } },
+    worn:    {
+      set:     function (g, d) { return d.set >= 4; },
+      relics:  function (g, d) { return d.uniques >= 3; }
+    },
     gold:    { purse: function (g, d) { return d.gold >= 1000; } },
     refuse:  { proud: function () { return true; } }
   };
@@ -40,8 +71,18 @@ window.IronSanctuary = window.IronSanctuary || {};
     return { key: Date.now() + '-' + Math.random(), sums: {}, facts: {}, done: [] };
   }
 
+  function last(g) { return g.map.floor === (IS.CAMPAIGN_FLOORS || 10); }
+
+  // The sum of an 'each' contract is a set of bits, one for a tank
   function add(c, was, more) {
+    if (c.mode === 'each') return was | more;
     return Math.min(c.n, c.mode === 'max' ? Math.max(was, more) : was + more);
+  }
+
+  function reached(c, sum) {
+    if (c.mode !== 'each') return sum;
+    for (var n = 0; sum; sum >>= 1) n += sum & 1;
+    return n;
   }
 
   // Joins the part of a run to the profile, once
@@ -68,15 +109,16 @@ window.IronSanctuary = window.IronSanctuary || {};
       });
       IS.CONTRACTS.forEach(function (c) {
         var v = src.sums && Number(src.sums[c.id]);
-        if (v > 0) out.sums[c.id] = Math.min(c.n, v);
+        if (v > 0) out.sums[c.id] = c.mode === 'each' ? v & ((1 << c.n) - 1) : Math.min(c.n, v);
       });
-      // Ascension opens only with a victory on the hard difficulty: that finishes two contracts
+      // Ascension opens only with a victory on the hard difficulty: that finishes three contracts
       if (meta.maxAscensionUnlocked >= 1) {
-        ['throne', 'hard5'].forEach(function (id) { if (out.done.indexOf(id) === -1) out.done.push(id); });
+        ['throne', 'hard5', 'hard10'].forEach(function (id) { if (out.done.indexOf(id) === -1) out.done.push(id); });
       }
       meta.contracts = out;
       meta.paints = (raw && Array.isArray(raw.paints) ? raw.paints : []).filter(function (id) { return IS.paint(id) && IS.paint(id).cost; });
       meta.paint = raw && this.hasPaint(meta, raw.paint) ? raw.paint : '';
+      meta.eagle = raw && this.has(meta, 'eagle', raw.eagle) ? raw.eagle : '';
       meta.kits = raw && raw.kits && typeof raw.kits === 'object' ? raw.kits : {};
     },
 
@@ -92,19 +134,28 @@ window.IronSanctuary = window.IronSanctuary || {};
       var old = saved && saved.runGoals, self = this;
       join(g.meta, live && old && live.key !== old.key ? old : (live || old));
       // Two raids that waited beside each other may fill a contract only together
-      IS.CONTRACTS.forEach(function (c) { if ((g.meta.contracts.sums[c.id] || 0) >= c.n) self.finish(g, c); });
+      IS.CONTRACTS.forEach(function (c) { if (self.progress(g, c) >= c.n) self.finish(g, c); });
     },
 
     isDone: function (g, c) { return g.meta.contracts.done.indexOf(c.id) !== -1; },
 
+    // The parts of the raids that wait. The Raid of the Day of yesterday is over: it adds what it gathered,
+    // but nothing that takes one raid can be finished in it
+    waiting: function (g) {
+      var big = g.getSavedRun('big'), day = g.getSavedRun('daily'), out = [];
+      if (big && big.runGoals) out.push(big.runGoals);
+      if (day && day.runGoals) out.push({ sums: day.runGoals.sums, closed: day.runGoals.closed, over: !g.getSavedDaily() });
+      return out;
+    },
+
     // run: the part of the run to count in; the title screen passes a list, one for each saved run
     progress: function (g, c, run) {
       if (this.isDone(g, c)) return c.n;
-      return [].concat(run || []).reduce(function (was, r) {
+      return reached(c, [].concat(run || []).reduce(function (was, r) {
         var more = !r.closed && r.sums ? Number(r.sums[c.id]) || 0 : 0;
-        if (more <= 0) return was;
+        if (more <= 0 || (r.over && c.mode === 'run')) return was;
         return c.mode === 'run' ? Math.max(was, add(c, 0, more)) : add(c, was, more); // one raid does it, or all together
-      }, c.mode === 'run' ? 0 : g.meta.contracts.sums[c.id] || 0);
+      }, c.mode === 'run' ? 0 : g.meta.contracts.sums[c.id] || 0));
     },
 
     // Something happened in the fight
@@ -138,7 +189,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     rewardText: function (c) {
       var r = c.reward;
       if (r.trophy) return 'трофей «' + IS.trophy(r.trophy).name + '»';
-      if (r.kit) return 'набор «' + IS.KITS[r.kit].name + '»';
+      if (r.kit) return 'набор «' + IS.kit(r.kit).name + '»';
+      if (r.eagle) return IS.eagle(r.eagle).name;
       return 'окраска «' + IS.paint(r.paint).name + '»';
     },
 
@@ -177,9 +229,22 @@ window.IronSanctuary = window.IronSanctuary || {};
       g.saveMeta();
       return true;
     },
-    // The kit for a new run of this tank, or null for the usual start
+    // Another metal for the Eagle. '' is his own
+    chooseEagle: function (g, id) {
+      if (id && !this.has(g.meta, 'eagle', id)) return false;
+      g.meta.eagle = id;
+      g.saveMeta();
+      return true;
+    },
+    // The kits of a tank that are open
+    kitsOf: function (meta, tankId) {
+      var self = this;
+      return (IS.KITS[tankId] || []).filter(function (k) { return self.has(meta, 'kit', k.id); });
+    },
+    // The kit for a new run of this tank, or null for the usual start. true: a choice from the time of one kit
     kitOf: function (meta, tankId) {
-      return meta.kits[tankId] && this.has(meta, 'kit', tankId) ? IS.KITS[tankId] : null;
+      var id = meta.kits[tankId] === true ? tankId : meta.kits[tankId];
+      return this.kitsOf(meta, tankId).find(function (k) { return k.id === id; }) || null;
     }
   };
 })(window.IronSanctuary);

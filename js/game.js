@@ -133,6 +133,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.flowTimer = 0;
     this.eagleFlowTimer = 0;
     this.kills = 0;
+    this.blownUp = 0; // by the barrel that explodes now
+    this.hand = null; // whose shell strikes now, for contracts
     this.bossesKilled = 0;
     this.goldEarned = 0;
     this.entitySeq = 1;
@@ -978,7 +980,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   var FLOOR_LISTS = ['altars', 'chests', 'props', 'forgeZones', 'mines', 'lootDrops', 'hotWarnings', 'hotTiles', 'shopItems'];
   var FLOOR_PLAYER_KEYS = [
     'x', 'y', 'hullAngle', 'turretAngle', 'hp', 'energy', 'flaskKills', 'cooldowns', 'shieldTimer', 'shieldHp',
-    'overchargeTimer', 'slowTimer', 'autoAegisCd', 'citadelBarrierCd', 'autoMortarTimer', 'flywheel', 'clockTimer', 'surge'
+    'overchargeTimer', 'slowTimer', 'autoAegisCd', 'citadelBarrierCd', 'autoMortarTimer', 'flywheel', 'clockTimer', 'surge', 'notches'
   ];
   // References to other entities (re-linked by uid or recomputed every frame) + absolute-time stamps
   var ENEMY_SKIP_KEYS = { linkedPylon: true, healBeamTarget: true, _shatterIcd: true };
@@ -1169,6 +1171,8 @@ window.IronSanctuary = window.IronSanctuary || {};
           treeNodes: p.treeNodes,
           talents: p.talents,
           trophies: p.trophies,
+          sealed: p.sealed,
+          sealBroken: p.sealBroken,
           upgrades: p.upgrades,
           crew: p.crew,
           equipment: p.equipment,
@@ -1252,6 +1256,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.circleNext = false;
     this.trophyFloor = 0; // the last floor whose trophy was taken or refused
     IS.Contracts.startRun(this);
+    IS.Contracts.fact(this, 'bought', false);
     this.victoryStats = null;
     this.crewOrderCd = 0;
     this.driverSurgeTimer = 0;
@@ -1354,7 +1359,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var item, found = null;
       for (var i = 0; i < S.tries; i++) {
         var rarity = IS.Loot.rollRarity(S.first - 1, 20);
-        item = IS.Loot.generateItem(S.first - 1, slot, rarity === 'unique' ? 'rare' : rarity, styles, p.classId); // a unique one is found in a fight
+        item = IS.Loot.generateItem(S.first, slot, rarity === 'unique' ? 'rare' : rarity, styles, p.classId); // a unique one is found in a fight
         if (!found || IS.Loot.getItemScore(item) > IS.Loot.getItemScore(found)) found = item;
       }
       return found;
@@ -1469,6 +1474,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     p.treeNodes = sp.treeNodes || { origin: true };
     p.talents = sp.talents || {};
     p.trophies = (Array.isArray(sp.trophies) ? sp.trophies : []).filter(IS.trophy);
+    p.sealed = sp.sealed || 0;
+    p.sealBroken = !!sp.sealBroken;
     p.upgrades = sp.upgrades || p.upgrades;
     p.crew = sp.crew || p.crew;
     if (sp.equipment) {
@@ -1511,7 +1518,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.pace.rest = PACE_REST;
     var loadOpts = opts || {};
     var isResume = !!loadOpts.isResume;
-    if (!isResume) IS.Contracts.fact(this, 'eagleHit', false);
+    if (!isResume) {
+      ['eagleHit', 'altarFell', 'burned'].forEach(function (name) { IS.Contracts.fact(this, name, false); }, this);
+      if (this.player) this._countSeal();
+    }
+    if (this.player) this.player.smoke = null;
     this.activeRouteBonus = loadOpts.routeBonusId || (isResume ? this.activeRouteBonus : null);
     this.forgeDiscount = (this.activeRouteBonus === 'forge') ? 0.70 : 1.0;
     this.activeRift = riftModifier || IS.RIFT_MODIFIERS[0];
@@ -1833,6 +1844,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     p.flywheel = 0;
     p.clockTimer = 0;
     p.surge = false;
+    p.notches = p.sealed = 0;
     this.trophyFloor = 0;
     this.trophyPool = IS.Contracts.openTrophies(this.meta);
     p.recomputeStats(false);
@@ -1855,6 +1867,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var p = this.player, item = p.equipment[slot], price = this.getRaisePrice(item);
     if (!price || p.gold < price) return false;
     p.gold -= price;
+    this._bought();
     IS.Loot.scaleItem(item, item, this.getPowerLevel());
     p.recomputeStats(true);
     IS.Sound.playLevelUp();
@@ -2344,6 +2357,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     L.tick -= dt;
     if (L.tick <= 0 && this.inLava(p)) {
       L.tick = rule.every;
+      IS.Contracts.fact(this, 'burned', true);
       p.takeDamage(p.stats.maxHp * rule.burn, null, this);
       this.spawnParticles(p.x, p.y, '#ff8a3a', 8, 110);
     }
@@ -2364,6 +2378,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     p.gainCrewXp(85, this, 'commander');
     this.dropLoot(gate.x, gate.y + TS, 'gold', Math.round(rule.gold * power * (rm.goldMult || 1)));
     IS.Contracts.note(this, 'cleared', { rule: this.activeRift && this.activeRift.id });
+    IS.Contracts.note(this, 'away');
     IS.Sound.playLevelUp();
     this.ui.showBanner('Вы ушли от лавы', 'unique');
   };
@@ -2402,6 +2417,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     else if (!near) c.progress = Math.max(0, c.progress - dt * 25);
     if (c.progress < 100) return;
     c.open = true;
+    IS.Contracts.note(this, 'cage');
     var gold = rule.gold * this.getPowerLevel(), who = this.prisoner;
     p.gold += gold;
     this._goldText(c, gold);
@@ -3050,12 +3066,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (p.slowTimer > 0) p.slowTimer = Math.max(0, p.slowTimer - dt);
     if (p.clockTimer > 0) p.clockTimer = Math.max(0, p.clockTimer - dt);
     if (p.gold >= 1000) IS.Contracts.note(this, 'gold', { gold: p.gold });
+    if (s.fullest >= 4 || s.uniques >= 3) IS.Contracts.note(this, 'worn', { set: s.fullest, uniques: s.uniques });
+    if (p.smoke && (p.smoke.left -= dt) <= 0) p.smoke = null;
     if (p.levelShockwave > 0) p.levelShockwave = Math.max(0, p.levelShockwave - dt * 1.9);
     if (p.frostNovaWave > 0) p.frostNovaWave = Math.max(0, p.frostNovaWave - dt * 2.2);
     if (p.equipFx > 0) p.equipFx = Math.max(0, p.equipFx - dt * 1.6);
 
     var cds = ['fan', 'shield', 'dash', 'mortar', 'nova', 'turret', 'overcharge'];
-    var cdRate = p.hasTrophy('leash') ? (p.nearEagleBuff ? 1.5 : 0.85) : 1;
+    var cdRate = (p.hasTrophy('leash') ? (p.nearEagleBuff ? 1.5 : 0.85) : 1) / (p.hasTrophy('notches') ? 1.25 : 1);
     for (var i = 0; i < cds.length; i++) {
       if (p.cooldowns[cds[i]] > 0) p.cooldowns[cds[i]] = Math.max(0, p.cooldowns[cds[i]] - dt * cdRate);
     }
@@ -3107,7 +3125,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             p.dashCost = 0;
             this.spawnShockRing(p.x, p.y, 40, '#ffd85e');
           }
-          if (en.hp <= 0) IS.Contracts.note(this, 'ram', { elite: en.tier === 'champion' || en.tier === 'unique' });
+          if (en.hp <= 0) IS.Contracts.note(this, 'ram', { elite: en.tier === 'champion' || en.tier === 'unique', tank: p.classId });
           p.gainCrewXp(14, this, 'driver');
           if (s.dashHealPct > 0 && !p.dead) {
             var dHeal = Math.round(s.maxHp * s.dashHealPct);
@@ -3594,7 +3612,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         self.beamFlashes.push({ x1: t.x, y1: t.y, x2: x, y2: y, life: 0.12, maxLife: 0.12, color: way.color, width: 3.5 });
       }
       shells.forEach(function (pr) {
-        var copy = Object.assign(Object.create(IS.Projectile.prototype), pr, { hitIds: {}, missed: false, stray: true, damage: pr.damage * share, procCoeff: pr.procCoeff * 0.4, vampiric: false });
+        var copy = Object.assign(Object.create(IS.Projectile.prototype), pr, { hitIds: {}, missed: false, stray: true, turret: true, charged: false, damage: pr.damage * share, procCoeff: pr.procCoeff * 0.4, vampiric: false });
         copy.x = ray ? x : t.x + Math.cos(aim) * 14;
         copy.y = ray ? y : t.y + Math.sin(aim) * 14;
         self._aimShell(copy, aim + U.angleDiff(p.turretAngle, pr.angle));
@@ -3614,6 +3632,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (this.player.classId !== 'pyro') return;
     if (!fireId) this.fireSeq = (this.fireSeq || 0) + 1;
     en.fireId = fireId || this.fireSeq;
+    IS.Contracts.note(this, 'burn', { now: this.enemies.filter(function (e) { return e.hp > 0 && e.burnTimer > 0; }).length });
     if (this.player.talents.pyro_panic && en.tier !== 'boss' && !(en.calmTimer > 0)) {
       en.panicTimer = this.player.card('pyro_panic', 'time');
       en.calmTimer = 5; // not again before that, or a fire would silence them for good
@@ -3790,6 +3809,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       else if (p.isMoving) pDmgMult *= 0.9;
     }
     if (p.hasTrophy('brink') && p.hp < s.maxHp / 3) pDmgMult *= 1.4;
+    if (p.hasTrophy('feather')) pDmgMult *= this.eagleHp >= this.eagleMaxHp * IS.EAGLE_RULES.cracked ? 1.15 : 0.9; // as his picture shows it
+    if (p.hasTrophy('seal')) pDmgMult *= 1 + 0.05 * p.sealed;
     if (p.hasTrophy('purse')) pDmgMult *= 1 + 0.02 * Math.min(15, Math.floor(p.gold / 100));
     if (p.surge) {
       p.surge = false;
@@ -4128,7 +4149,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     p.surge = p.hasTrophy('surge');
     var totalDashCdr = Math.min(0.65, (p.stats.dashCdReduction || 0) + (p.stats.cooldownReduction || 0));
     var baseCd = Math.max(2.2, sk.cooldown - rBonus * 0.35);
-    p.cooldowns.dash = Math.max(1.4, baseCd * (1 - totalDashCdr)) * (p.hasTrophy('saw') ? 1.4 : 1);
+    p.cooldowns.dash = Math.max(1.4, baseCd * (1 - totalDashCdr)) * (p.hasTrophy('saw') ? 1.4 : 1) * (p.hasTrophy('smoke') ? 1.3 : 1);
+    if (p.hasTrophy('smoke')) p.smoke = { x: p.x, y: p.y, left: 3 };
     if (p.hasTrophy('sapper')) this._dropRamMine();
     p.dashTimer = 0.28;
     // The ram tears the chain of a harpooner
@@ -4524,6 +4546,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             radius: 4,
             fromPlayer: true,
             stray: true,
+            turret: !t.isBaseTower && !t.forge && !t.body,
             owner: this.player,
             damage: t.damage * (iceShells ? 0.8 : 1),
             chill: iceShells,
@@ -4808,8 +4831,31 @@ window.IronSanctuary = window.IronSanctuary || {};
         this.dropLoot(ch.x + U.rand(-20, 20), ch.y + U.rand(-20, 20), 'item', item);
       }
     });
+    if (this.player.hasTrophy('bottom')) this._falseBottom(ch);
     this._checkWeaponUnlocks();
     this._checkSystemUnlocks();
+  };
+
+  // The trophy "Двойное дно": two items in every chest, also in one that would have none
+  Game.prototype._falseBottom = function (ch) {
+    var luck = (ch.quality === 'golden' ? 48 : 18) + (this.player.stats.lootBonusChance || 0);
+    var had = this.lootDrops.filter(function (d) { return d.kind === 'item' && d.age === 0 && U.dist(d.x, d.y, ch.x, ch.y) < 40; }).length;
+    for (var i = had; i < 2; i++) {
+      this.dropLoot(ch.x + U.rand(-20, 20), ch.y + U.rand(-20, 20), 'item', this.genLootItem(this.getLootLevel(), null, IS.Loot.rollRarity(this.getPowerLevel(), luck)));
+    }
+  };
+
+  // The trophy "Пломба": floors without a purchase in the forge, counted when the next one begins
+  Game.prototype._countSeal = function () {
+    var p = this.player;
+    p.sealed = p.hasTrophy('seal') && !p.sealBroken ? Math.min(6, (p.sealed || 0) + 1) : 0;
+    p.sealBroken = false;
+  };
+
+  Game.prototype._bought = function () {
+    IS.Contracts.fact(this, 'bought', true);
+    this.player.sealed = 0;
+    this.player.sealBroken = true;
   };
 
   Game.prototype._updateContextPrompt = function () {
@@ -5067,7 +5113,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // Chance that an enemy leaves an item, and the bonus to its rarity
   Game.prototype._findOdds = function (en, pay) {
-    if (en.tier === 'boss' || en.unpaid) return { chance: 0, rarity: 0 };
+    if (en.tier === 'boss' || en.unpaid || (en.tier === 'normal' && this.player.hasTrophy('bottom'))) return { chance: 0, rarity: 0 };
     var task = (IS.TASKS[this.floorMode] || IS.TASKS.altars).pay;
     if (en.tier === 'unique') return { chance: Math.min(0.9, 0.45 * task), rarity: 48 };
     if (en.tier === 'champion') return { chance: Math.min(0.6, 0.20 * task), rarity: 32 };
@@ -5091,7 +5137,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (this.rewardWait < IS.QUICK.rewardWait || this.map.portalOpen) return;
     var self = this, p = this.player, key = 'PROMISE-' + (++this.promises);
     var left = this.enemies.reduce(function (s, e) { return s + (e.guaranteedUniqueDrop ? 0 : self._findOdds(e, self._killPay(e)).chance); }, 0);
-    if (item && left - this.findDebt >= 1) {
+    if (item && left - this.findDebt >= 1 && !(en.tier === 'normal' && p.hasTrophy('bottom'))) {
       this.findDebt++;
       this._fairFind(key, function () {
         var rar = IS.Loot.rollRarity(this.getPowerLevel(), this._findOdds(en, 1).rarity + this._findBonus());
@@ -5341,7 +5387,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     var b = this.props[idx];
     if (!b) return;
     this.props.splice(idx, 1);
-    var p = this.player;
+    var p = this.player, before = this.blownUp;
+    this.blownUp = 0; // counted in onEnemyKilled; a barrel next to it counts its own
     var dmg = Math.round((p ? p.stats.finalDmg : 30) * 3.0);
     var rad = 112;
     var col = b.element === 'cryo' ? '#7ef5ff' : (b.element === 'acid' ? '#8cff47' : '#ff7326');
@@ -5372,6 +5419,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
     }
     this._doSplash(b.x, b.y, rad, dmg, true);
+    IS.Contracts.note(this, 'barrel', { kills: this.blownUp });
+    this.blownUp = before;
   };
 
   Game.prototype._triggerTeslaPylon = function (pylon) {
@@ -6080,7 +6129,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
 
       if (e.fixed && !e.aggro) continue; // a gun of the fort waits
-      if (e.trick && this._updateTrick(e, dt, dPlayer)) continue;
+      var lost = p.smoke && e.tier !== 'boss'; // it aims at the smoke that the ram left
+      if (e.trick && this._updateTrick(e, dt, lost ? Infinity : dPlayer)) continue;
 
       var targetX, targetY, targetIsEagle = false;
       // Others with Eagle duty prefer the player when the player is nearer
@@ -6100,8 +6150,8 @@ window.IronSanctuary = window.IronSanctuary || {};
         targetIsEagle = true;
       } else if (e.aggro || e.tier === 'boss' || e.targetEagle) {
         var bait = p.talents.eng_bait && e.tier !== 'boss' ? this._baitFor(e, dPlayer) : null;
-        targetX = (bait || p).x;
-        targetY = (bait || p).y;
+        targetX = (bait || (lost ? p.smoke : p)).x;
+        targetY = (bait || (lost ? p.smoke : p)).y;
       } else {
         // Active Room/Corridor Patrolling (never frozen, and never wanders south into Eagle's Sanctuary!)
         var sanctuaryGuardY = (this.map.eagleTile.r - 9) * TS;
@@ -6143,7 +6193,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         this._bossPhases(e);
         if (this._updateBossMove(e, dt, hasLOS, targetX, targetY)) continue;
       }
-      if (IS.STRIKES[e.typeId] && !e.fixed && this._updateStrike(e, dt, distToTarget, angToTarget, hasLOS && !targetIsEagle)) continue;
+      if (IS.STRIKES[e.typeId] && !e.fixed && this._updateStrike(e, dt, distToTarget, angToTarget, hasLOS && !targetIsEagle && !lost)) continue;
 
       // Special Role 2: Techno-Priest Medic heals nearby wounded enemy tanks!
       e.healBeamTarget = null;
@@ -7291,6 +7341,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     for (var i = this.projectiles.length - 1; i >= 0; i--) {
       var pr = this.projectiles[i];
+      this.hand = pr.turret ? 'turret' : pr.charged ? 'charged' : null;
       pr.life -= dt;
       pr.age = (pr.age || 0) + dt;
       if (pr.drag > 0) {
@@ -7566,6 +7617,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         }
       }
     }
+    this.hand = null;
   };
 
   // ==================== ELEMENTAL REACTIONS ====================
@@ -7859,6 +7911,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.shakeScreen(0.6);
     this.spawnParticles(al.x, al.y, '#ff3870', 30, 190);
     if (al.role === 'hq') return this._onHqFallen(al);
+    IS.Contracts.fact(this, 'altarFell', true);
     this.player.gainXp(65 * this.getPowerLevel(), this);
     this.player.gainCrewXp(35, this, 'commander');
 
@@ -7893,7 +7946,10 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     if (!en.unpaid) {
       this.kills++;
+      this.blownUp++;
       IS.Contracts.note(this, 'kill', { burning: en.burnTimer > 0 });
+      if (this.hand) IS.Contracts.note(this, 'hand', { by: this.hand });
+      if (en.isRival || en.isConvoy) IS.Contracts.note(this, 'guest', { rival: en.isRival, convoy: en.isConvoy });
     }
     var isBig = en.tier === 'boss' || en.tier === 'unique';
     IS.Sound.playExplosion(isBig);
@@ -7915,6 +7971,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
     }
     p.flywheel = Math.min(15, p.flywheel + 1);
+    if (p.hasTrophy('notches') && !en.unpaid && ++p.notches >= 10) {
+      p.notches = 0;
+      Object.keys(p.cooldowns).forEach(function (k) { p.cooldowns[k] = 0; });
+      this.spawnShockRing(p.x, p.y, 52, '#ffd85e');
+    }
     if (p.hasTrophy('pump') && !p.dead) p.hp = Math.min(p.stats.maxHp, p.hp + Math.max(1, Math.round(p.stats.maxHp * 0.02)));
     if (p.hasTrophy('vat')) {
       this.puddles.push({ x: en.x, y: en.y, radius: 46, life: 5, maxLife: 5 });
@@ -8314,6 +8375,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var p = this.player, price = this.getForgePrices().repairTank;
     if (!this.tankNeedsRepair() || p.gold < price) return false;
     p.gold -= price;
+    this._bought();
     p.hp = p.stats.maxHp;
     p.energy = p.stats.maxEnergy;
     p.flaskCharges = p.maxFlaskCharges;
@@ -8326,6 +8388,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var price = this.getForgePrices().healEagle;
     if (!this.eagleNeedsRepair() || this.player.gold < price) return false;
     this.player.gold -= price;
+    this._bought();
     // From what he will have on the next floor, so that a repair always moves the bar by a whole share
     var share = Math.max(IS.EAGLE_RULES.least, this.eagleHp / this.eagleMaxHp) + IS.EAGLE_RULES.repair;
     this.eagleHp = Math.min(this.eagleMaxHp, Math.round(this.eagleMaxHp * share));
@@ -8339,6 +8402,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var p = this.player, price = this.getForgePrices().gamble;
     if (p.gold < price || p.inventory.length >= p.maxInventory) return null;
     p.gold -= price;
+    this._bought();
     var fBonus = this.getBaseUpgradeLevel('forge') * 0.04;
     var item = this._fairFind('SMUGGLER-' + this.smugglerBuys++, function () {
       var r = this.fairDaily ? IS.RNG.next() : Math.random();
@@ -8355,6 +8419,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var price = this.getForgePrices().refresh;
     if (this.player.gold < price) return false;
     this.player.gold -= price;
+    this._bought();
     this.refreshShopItems();
     IS.Sound.playGold();
     this.saveRun();
@@ -8366,6 +8431,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var price = item ? this.getItemPrice(item) : 0;
     if (!item || p.gold < price || p.inventory.length >= p.maxInventory) return false;
     p.gold -= price;
+    this._bought();
     p.addToInventory(item);
     if (this.isStronger(item)) p.equipItem(p.inventory.indexOf(item)); // the old one goes to the backpack
     this.shopItems.splice(idx, 1);

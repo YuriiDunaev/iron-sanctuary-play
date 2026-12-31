@@ -316,11 +316,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     return e;
   }
 
-  // Pictures of the late places, assets/places/<layout>/. They come a floor earlier and all at once: until then the usual
-  // floor and walls are drawn
+  // Pictures of the places that have their own, assets/places/<layout>/. They come a floor earlier and all at once: until
+  // then the usual floor and walls are drawn
   var PLACES = {
     factory: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'things.png', 'belt.jpg', 'belt_side.png', 'lamp.png'],
-    city: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'things.png', 'rail.png', 'lamp.png', 'tower.png', 'light.png', 'dead.png']
+    city: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'things.png', 'rail.png', 'lamp.png', 'tower.png', 'light.png', 'dead.png'],
+    clockwork_vault: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'slick.jpg', 'hot.png'],
+    sunken_crypt: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'hot.png'],
+    storm_spire: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png']
   };
   var places = {};
   function place(layout) {
@@ -330,7 +333,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       e = places[layout] = { art: {}, left: PLACES[layout].length };
       PLACES[layout].forEach(function (file) {
         var im = e.art[file.split('.')[0]] = new Image();
-        im.onload = function () { if (!--e.left) loaded++; };
+        im.onload = function () { e.left--; }; // not in the count: only the place itself is painted anew, see buildSprites
         im.src = 'assets/places/' + layout + '/' + file;
       });
     }

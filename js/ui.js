@@ -1852,6 +1852,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     for (var i = 0; i < picks.length; i++) {
       (function (rift, modeId, mut, biome) {
+        IS.Sprites.place(biome.layout); // the next place of the Abyss is known only now
         var card = document.createElement('button');
         card.className = 'route-card';
         card.innerHTML = routeCardHtml({ modeId: modeId, rift: rift, biome: biome, mutation: mut });

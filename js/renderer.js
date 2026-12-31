@@ -38,9 +38,11 @@ window.IronSanctuary = window.IronSanctuary || {};
   }
 
   Renderer.prototype.buildSprites = function (theme) {
-    var artKey = theme.name + '#' + IS.Sprites.loadedCount();
+    // Pictures of another place that arrive in the middle of a fight change nothing here
+    var artKey = theme.name + '#' + IS.Sprites.loadedCount() + (IS.Sprites.place(theme.layout) ? '+' : '');
     if (this.themeName === artKey) return;
     this.themeName = artKey;
+    this.mmCachedFloor = -1; // the minimap takes its colours from the same pictures
     if (this.lastTheme !== theme.name) this._dropOldArt(theme.name);
     this.tileSprites = {};
     this._buildPaintedTiles(theme, WALL_FRONT - 4); // height of a wall's front face
@@ -55,6 +57,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     ash_desert: 'sand', storm_spire: 'metal', clockwork_vault: 'metal', factory: 'metal'
   };
   var LIQUID_BIOMES = { toxic_ruins: 1, frost_ring: 1, sunken_crypt: 1, blood_cathedral: 1, storm_spire: 1 };
+  // What is slippery: a thick sheet of ice, or oil that lies flat. side: the edge of the sheet below, wash: a veil over it,
+  // rim: cloudy near the edge, line: the edge itself
+  var ICE = { side: '#3f6f8f', tint: '#8fdcff', wash: 'rgba(110, 205, 255, 0.24)', rim: 'rgba(226, 246, 255, 0.1)', line: 'rgba(232, 248, 255, 0.8)' };
+  var OIL = { tint: '#ffffff', wash: 'rgba(170, 150, 190, 0.07)', rim: 'rgba(8, 4, 6, 0.12)', line: 'rgba(214, 190, 160, 0.34)' };
   var TEX_TILES = 4; // one texture spans this many tiles
   var RES = 2;
   // Sizes in tex_wall_brick (scripts/art/bricks.mjs): height of the front, depth of the edge course
@@ -172,7 +178,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
   }
 
-  // Ground that burns for a while: the same shores as a pool, always hot lava.
+  // Ground that burns for a while: the same shores as a pool, always hot lava. Or a hole with steam, one on a tile
   // Pictures made for the colours of the last biome are let go, or they pile up from floor to floor
   Renderer.prototype._dropOldArt = function (name) {
     var self = this;
@@ -190,7 +196,13 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Renderer.prototype._hotTile = function (i, j, banks) {
     var key = 'phot_' + i + '_' + j + '_' + banks;
+    var hole = this.placeArt && this.placeArt.hot;
+    if (hole) key = 'phot_own';
     if (this.tileSprites[key]) return this.tileSprites[key];
+    if (hole) return (this.tileSprites[key] = this._paintTile(TS, function (c) {
+      var k = TS / Math.max(hole.width, hole.height);
+      c.drawImage(hole, (TS - hole.width * k) / 2, (TS - hole.height * k) / 2, hole.width * k, hole.height * k);
+    }));
     var img = IS.Sprites.image('tex_lava');
     if (!img) return null;
     var q = img.width / TEX_TILES;
@@ -211,6 +223,27 @@ window.IronSanctuary = window.IronSanctuary || {};
       c.stroke();
     });
     return this.tileSprites[key];
+  };
+
+  // White steam over a hot hole: bright below, thin above
+  Renderer.prototype._drawSteam = function (ctx, hot, now) {
+    var seed = (hot.c * 5 + hot.r * 3) % 7;
+    ctx.save();
+    ctx.translate(hot.x, hot.y);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    this._drawSoft(ctx, 'glow', '#e8f6ff', 24, 0.42 + 0.1 * Math.sin(now * 5 + seed));
+    ctx.restore();
+    for (var i = 0; i < 3; i++) {
+      var t = (now * 0.8 + i / 3 + seed * 0.13) % 1;
+      ctx.save();
+      ctx.translate(Math.sin(seed * 9 + i * 2 + now) * 5 * t, -t * 26);
+      ctx.rotate(seed + i + t);
+      ctx.globalAlpha = 0.85 * Math.min(1, t * 5) * (1 - t);
+      IS.Sprites.draw(ctx, 'fx_smoke', { fit: 30 * (0.6 + t), color: '#f2fbff' });
+      ctx.restore();
+    }
+    ctx.restore();
   };
 
   // Two layers of a pool tile: the painted surface with its bank, and the glow that pulses.
@@ -324,12 +357,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       c.fillRect(x, y, w, h);
       c.globalCompositeOperation = 'source-over';
     };
-    var own = S.place(theme.layout) || {}; // a late place has its own pictures
+    var own = S.place(theme.layout) || {}; // some places have their own pictures
     this.placeArt = own;
+    // Painted in their own colours, they take only the brightness of the tint of an older place
+    var calm = function (usual) { return own.floor && !theme.light ? 1 : usual; };
     var floor = own.floor || S.image('tex_floor_' + (FLOOR_ART[theme.layout] || 'stone'));
     var brick = own.wall || S.image('tex_wall_brick');
     var core = own.core || S.image('tex_wall_core');
-    var ice = S.image('tex_ice');
+    var ice = own.slick || S.image('tex_ice');
     var steel = [own.steel || S.image('tile_steel'), own.steel_2 || S.image('tile_steel_2')];
     var steelSide = own.steel_side || S.image('tile_steel_side');
     var bush = S.image('tile_bush');
@@ -339,14 +374,15 @@ window.IronSanctuary = window.IronSanctuary || {};
     };
 
     if (floor) {
-      var fTint = tintFor(theme.floorA, theme.floorB, 1.6, 0.45);
+      // A little darker than the shared floors: enemies are seen on it as well as before
+      var fTint = tintFor(theme.floorA, theme.floorB, calm(0) ? 1.35 : 1.6, calm(0.45));
       each(function (i, j) {
         self.tileSprites['pfloor_' + i + '_' + j] = self._sheetTile(TS, function (c) {
           part(c, floor, i, j, 0, 0, TS, TS, fTint);
         });
       });
     }
-    this.iceArt = ice ? { img: ice, tiles: [] } : null;
+    this.iceArt = ice ? { img: ice, tiles: [], look: own.slick ? OIL : ICE } : null;
 
     // Things on the floor, with a soft shadow and a little of the colour of the floor
     var things = own.things || S.image('decor_' + theme.layout);
@@ -405,15 +441,15 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.wallArt = brick && core ? {
       brick: brick,
       core: core,
-      tint: tintFor(theme.brickA, theme.brickB, 1.05, 0.34),
+      tint: tintFor(theme.brickA, theme.brickB, 1.05, calm(0.34)),
       // Stone slabs along the edge: only a touch of the colour of the bricks
-      edgeTint: tintFor(theme.brickA, theme.brickB, 1.12, 0.78),
-      coreTint: tintFor(theme.brickA, theme.brickB, 1.12, 0.42),
+      edgeTint: tintFor(theme.brickA, theme.brickB, 1.12, calm(0.78)),
+      coreTint: tintFor(theme.brickA, theme.brickB, 1.12, calm(0.42)),
       depth: depth,
       tiles: []
     } : null;
     if (steel[0] && steel[1] && steelSide) {
-      var sTint = tintFor(theme.steelA, theme.steelB, 1.5, 0.35);
+      var sTint = tintFor(theme.steelA, theme.steelB, 1.5, calm(0.35));
       steel.forEach(function (top, n) {
         self.tileSprites['psteel_' + n] = self._sheetTile(TS + depth, function (c) {
           var h = TS + depth;
@@ -480,7 +516,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var key = (banks * TEX_TILES + i) * TEX_TILES + j;
     if (this.iceArt.tiles[key]) return this.iceArt.tiles[key];
     this._roomOnSheet();
-    var img = this.iceArt.img, q = img.width / TEX_TILES, seed = i + j * TEX_TILES;
+    var img = this.iceArt.img, look = this.iceArt.look, q = img.width / TEX_TILES, seed = i + j * TEX_TILES;
     this.iceArt.tiles[key] = this._sheetTile(TS, function (c) {
       var pts = iceEdge(banks, seed);
       var body = function (dy) {
@@ -506,24 +542,26 @@ window.IronSanctuary = window.IronSanctuary || {};
       c.clip();
       c.lineCap = c.lineJoin = 'round';
       // The sheet of ice is thick: its side shows below, with a shadow on the floor
-      rim('rgba(4, 10, 20, 0.5)', 5);
-      body(2.4);
-      c.fillStyle = '#3f6f8f';
-      c.fill();
+      if (look.side) {
+        rim('rgba(4, 10, 20, 0.5)', 5);
+        body(2.4);
+        c.fillStyle = look.side;
+        c.fill();
+      }
       body(0);
       c.save();
       c.clip();
       c.drawImage(img, i * q, j * q, q, q, 0, 0, TS, TS);
       c.globalCompositeOperation = 'multiply';
-      c.fillStyle = '#8fdcff';
+      c.fillStyle = look.tint;
       c.fillRect(0, 0, TS, TS);
       c.globalCompositeOperation = 'source-over';
-      c.fillStyle = 'rgba(110, 205, 255, 0.24)';
+      c.fillStyle = look.wash;
       c.fillRect(0, 0, TS, TS);
       // Cloudy and white near the edge
-      for (var w = 22; w >= 4; w -= 3) rim('rgba(226, 246, 255, 0.1)', w);
+      for (var w = 22; w >= 4; w -= 3) rim(look.rim, w);
       c.restore();
-      rim('rgba(232, 248, 255, 0.8)', 1.1);
+      rim(look.line, 1.1);
       c.restore();
     });
     return this.iceArt.tiles[key];
@@ -899,6 +937,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     for (var li = 0; li < ground.lava.length; li++) this._drawLavaGlow(ctx, ground.lava[li], now, map.theme);
     for (var hi = 0; hi < ground.hot.length; hi++) {
       var hot = ground.hot[hi];
+      if (hot.steam) { this._drawSteam(ctx, hot, now); continue; }
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.translate(hot.x, hot.y);
@@ -1251,7 +1290,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var lavaGlow = this._lightArt('rgba(255, 180, 90');
     ctx.globalAlpha = 0.08;
     for (i = 0; i < lavaTiles.length; i++) {
-      ctx.drawImage(lavaGlow, lavaTiles[i].x - 48, lavaTiles[i].y - 48, 96, 96);
+      if (!lavaTiles[i].steam) ctx.drawImage(lavaGlow, lavaTiles[i].x - 48, lavaTiles[i].y - 48, 96, 96);
     }
     ctx.globalAlpha = 1;
 
@@ -1582,7 +1621,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           var hotArt = this._hotTile(c % TEX_TILES, r % TEX_TILES, (isHot(c, r - 1) ? 0 : 1) | (isHot(c + 1, r) ? 0 : 2) |
             (isHot(c, r + 1) ? 0 : 4) | (isHot(c - 1, r) ? 0 : 8));
           if (hotArt) this._drawTile(ctx, hotArt, 0, 0, hotArt.width, hotArt.height, tx, ty, TS);
-          if (mine) p.hot.push({ x: tx + TS / 2, y: ty + TS / 2, c: c, r: r });
+          if (mine) p.hot.push({ x: tx + TS / 2, y: ty + TS / 2, c: c, r: r, steam: !!this.placeArt.hot });
         } else if (tile === T.ICE) {
           if (this.iceArt) {
             var iu = map.tiles[r - 1] || NO_ROW, im = map.tiles[r], id = map.tiles[r + 1] || NO_ROW;
@@ -3993,7 +4032,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       : (layout === 'blood_cathedral' ? '230, 35, 68'
       : (layout === 'clockwork_vault' ? '240, 165, 48' : '255, 115, 35')))))));
     for (i = 0; i < lavaTiles.length; i++) {
-      punchLight(lavaTiles[i].x, lavaTiles[i].y, 92, 'rgba(' + hazRgb + ', 0.23)');
+      if (lavaTiles[i].steam) punchLight(lavaTiles[i].x, lavaTiles[i].y, 70, 'rgba(226, 240, 255, 0.6)');
+      else punchLight(lavaTiles[i].x, lavaTiles[i].y, 92, 'rgba(' + hazRgb + ', 0.23)');
     }
 
     if (game.lava && game.lava.y - 90 < camY + H) {
@@ -4486,7 +4526,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           continue;
         }
         lay(x, y, '#3a3230', 1);
-        if (t === T.ICE) lay(x, y, '#3c99cc', 0.22);
+        if (t === T.ICE) lay(x, y, this.placeArt && this.placeArt.slick ? '#0b0809' : '#3c99cc', this.placeArt && this.placeArt.slick ? 0.6 : 0.22);
         else if (t === T.LAVA) lay(x, y, th.hazardSpark || '#d94d1a', 0.45);
         else if (t === T.PORTAL && (map.portalOpen || IS.game.lava || IS.game.floorMode === 'escort')) lay(x, y, map.portalOpen || IS.game.lava ? '#c675ff' : '#4a3a5c', 1);
       }

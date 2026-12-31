@@ -1411,8 +1411,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.placesSeen.push(this.map.theme.id);
       if (this.map.theme.home) this.placesSeen.push(this.map.theme.home);
     }
-    // The pictures of a late place come a floor earlier
-    IS.LATE_PLACES.forEach(function (t) { if (t.floor === floorNum || t.floor === floorNum + 1) IS.Sprites.place(t.layout); });
+    // The pictures of this place, and of those the paths lead to: a floor earlier
+    IS.Sprites.place(this.map.theme.layout);
+    if (floorNum + 1 < (IS.CAMPAIGN_FLOORS || 10)) this.placesTo(floorNum + 1).forEach(function (id) { IS.Sprites.place(IS.place(id).layout); });
     this._checkSystemUnlocks(floorNum === 1 || isResume);
     this._checkCrewUnlocks(floorNum === 1 || isResume);
     var rm = (this.activeRift && this.activeRift.mods) || {};

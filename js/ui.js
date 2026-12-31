@@ -1186,13 +1186,13 @@ window.IronSanctuary = window.IronSanctuary || {};
     var self = this, g = this.game, m = g.meta, C = IS.Contracts, ds = stats.isDaily && stats.dailySummary;
     if (ds) {
       return {
-        pic: IS.Icons.img('ui_glory', 'deal-pic'), text: say('Счёт: {n}', { n: ds.score }), sub: ds.delta > 0 ? say('Новый рекорд дня') : say('Рекорд дня: {n}', { n: ds.prevScore }),
+        pic: IS.Icons.bare('ui_glory', 'deal-pic'), text: say('Счёт: {n}', { n: ds.score }), sub: ds.delta > 0 ? say('Новый рекорд дня') : say('Рекорд дня: {n}', { n: ds.prevScore }),
         button: say('Скопировать'), press: function (box) { self._copyResult(box, stats.dailyShareText || ''); }
       };
     }
     if (stats.offerEasy) {
       return {
-        pic: IS.Icons.img('ui_repair', 'deal-pic'), text: say('На «Лёгкой» враги слабее'), button: say('Выбрать'),
+        pic: IS.Icons.bare('ui_repair', 'deal-pic'), text: say('На «Лёгкой» враги слабее'), button: say('Выбрать'),
         press: function (box) {
           g.selectDifficulty('easy');
           box.querySelector('b').textContent = say('Следующий рейд пройдёт на «Лёгкой»');
@@ -1201,7 +1201,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       };
     }
     var next = won && stats.unlockedNewAsc && IS.ASCENSION_LEVELS[stats.nextAsc];
-    if (next) return { pic: IS.Icons.img('ui_rift', 'deal-pic'), text: say('Открыто вознесение'), sub: next.name, more: next.desc };
+    if (next) return { pic: IS.Icons.bare('ui_rift', 'deal-pic'), text: say('Открыто вознесение'), sub: next.name, more: next.desc };
     if (won && stats.belowLadder) return { pic: IS.Icons.img('ui_lock', 'deal-pic'), text: say('Вознесение откроет победа на «Тяжёлой»') };
     var done = (stats.contracts || []).map(C.find).filter(Boolean);
     if (done.length) {
@@ -1215,7 +1215,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var tank = IS.TANK_CLASSES.filter(function (c) { return m.unlockedClasses.indexOf(c.id) === -1; })
       .sort(function (a, b) { return a.cost - b.cost; })[0];
     if (tank && m.glory >= tank.cost) return { pic: portrait(tank.id), text: say('Славы хватает на танк «{name}»', { name: tank.name }) };
-    if (stats.record) return { pic: IS.Icons.img('ui_glory', 'deal-pic'), text: say('Новый рекорд: этаж {n}', { n: stats.floor }) };
+    if (stats.record) return { pic: IS.Icons.bare('ui_glory', 'deal-pic'), text: say('Новый рекорд: этаж {n}', { n: stats.floor }) };
     var goal = !stats.short && C.closest(g, g.runGoals, 1)[0], had = goal ? C.progress(g, goal, g.runGoals) : 0;
     if (goal && (!tank || had / goal.n > m.glory / tank.cost)) {
       return { pic: dealPicture(goal), text: goal.text, part: goal.n > 1 && had / goal.n, count: outOf(had, goal.n), more: dealGives(goal) };
@@ -2190,7 +2190,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     if (p.stats.bloodMagic) buffsHtml += '<span class="buff-tag" style="border-color:#ff4769;background:rgba(150,20,40,0.75)">' + IS.Icons.sign('tal_vamp') + say('Магия крови') + '</span>';
     if (p.invulnTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.sign('slot_hull') + say('Неуязвим {n} с', { n: p.invulnTimer.toFixed(1) }) + '</span>';
-    if (g.freezeTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.sign('wpn_frost') + say('Заморозка {n} с', { n: g.freezeTimer.toFixed(1) }) + '</span>';
+    if (g.freezeTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.sign('skill_nova') + say('Заморозка {n} с', { n: g.freezeTimer.toFixed(1) }) + '</span>';
     if (p.shieldTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.sign('slot_hull') + say('Эгида {n} с', { n: p.shieldTimer.toFixed(1) }) + '</span>';
     if (p.overchargeTimer > 0) buffsHtml += '<span class="buff-tag">' + IS.Icons.sign('tal_chain') + say('Перегрузка {n} с', { n: p.overchargeTimer.toFixed(1) }) + '</span>';
     putHtml(this.els.buffBar, buffsHtml);
@@ -3176,7 +3176,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var note = recipe ? '<span>' + recipe.branches[this.cubeBranch].word + '</span>'
         : (IS.Loot.getItemScore(out) > best ? '<em class="better">▲ ' + say('Сильнее обеих') + '</em>' : '') + '<span>' + itemWords(out) + '</span>';
       this._gearPanel(out, note, null, '', 'cube-pick', recipe && recipe.name)
-        .appendChild(gearButton('primary-btn', say('Соединить'), function () { self._meltCube(); })).id = 'btn-cube-fuse';
+        .appendChild(gearButton('primary-btn', say('Переплавить'), function () { self._meltCube(); })).id = 'btn-cube-fuse';
     } else if (first) {
       this._gearPanel(first, '<em>' + (pair ? say('Выберите вторую вещь') : say('Пары для неё пока нет')) + '</em>', null, '', 'cube-pick');
     } else if (this.cubeMade) {

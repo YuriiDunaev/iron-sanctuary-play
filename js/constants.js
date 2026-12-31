@@ -216,7 +216,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'storm_spire',
-      name: say('Шпиль Грозовой Инквизиции'),
+      name: say('Грозовой Шпиль'),
       roman: 'VIII',
       layout: 'storm_spire',
       views: ['storm_spire', 'storm_spire_coil', 'storm_spire_dynamo'],
@@ -341,7 +341,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     skills: { id: 'skills', name: say('Арсенал Умений'),   hotkey: 'K', reqFloor: 2, reqText: say('Этаж 2') },
     crew:   { id: 'crew',   name: say('Экипаж танка'),     hotkey: 'Tab', reqFloor: 2, reqText: say('Этаж 2') },
     tree:   { id: 'tree',   name: say('Ветки танка'),  hotkey: 'P', reqFloor: 3, reqText: say('Этаж 3') },
-    cube:   { id: 'cube',   name: say('Куб, Сейф и База'), hotkey: 'C', reqFloor: 4, reqBosses: 3, reqText: say('Этаж 4 или 3 босса') }
+    cube:   { id: 'cube',   name: say('Тигель, Сейф и База'), hotkey: 'C', reqFloor: 4, reqBosses: 3, reqText: say('Этаж 4 или 3 босса') }
   };
 
   IS.ACTIVE_SLOTS = [
@@ -693,7 +693,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     medic: {
       id: 'medic',
       role: 'support',
-      name: say('Техно-Жрец'),
+      name: say('Ремонтник'),
       color: '#23543b',
       trim: '#6eff96',
       radius: 15,
@@ -940,7 +940,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     crimson_cardinal: {
       id: 'crimson_cardinal',
       name: say('Багровый Кардинал'),
-      subtitle: say('Инквизитор Костей'),
+      subtitle: say('Собор на гусеницах'),
       color: '#590d22',
       trim: '#ff5275',
       radius: 39,
@@ -1071,9 +1071,9 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   IS.TANK_TIERS = [
     { minPts: 0,  code: 'Mk I',   name: say('Разведчик Святилища') },
-    { minPts: 6,  code: 'Mk II',  name: say('Штурмовой Крестоносец') },
-    { minPts: 14, code: 'Mk III', name: say('Тяжёлый Инквизитор') },
-    { minPts: 24, code: 'Mk IV',  name: say('Дредноут Апокалипсиса') },
+    { minPts: 6,  code: 'Mk II',  name: say('Штурмовой Таран') },
+    { minPts: 14, code: 'Mk III', name: say('Тяжёлый Рыцарь') },
+    { minPts: 24, code: 'Mk IV',  name: say('Стальной Исполин') },
     { minPts: 36, code: 'Mk V',   name: say('Титан Вечной Кузни') }
   ];
 
@@ -1228,7 +1228,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       id: 'commander',
       role: say('Командир'),
       skilled: say('Опытный командир'), // from a cage
-      name: say('Инквизитор Вальтер'),
+      name: say('Майор Вальтер'),
       icon: '🎖️',
       unlockFloor: 2,
       unlockText: say('Этаж 2'),
@@ -1312,12 +1312,12 @@ window.IronSanctuary = window.IronSanctuary || {};
       id: 'loader',
       role: say('Инженер-заряжающий'),
       skilled: say('Опытный инженер-заряжающий'),
-      name: say('Рунный техник Грим'),
+      name: say('Электрик Грим'),
       icon: '🔧',
       unlockFloor: 7,
       unlockText: say('Этаж 7'),
       accentColor: '#6ec6ff',
-      quote: say('«Рунные катушки на полной мощности. Энергия потечёт рекой!»'),
+      quote: say('«Катушки на полной мощности. Энергия потечёт рекой!»'),
       passiveDesc: say('Пушка стреляет чаще, умения сильнее'),
       perks: {
         tier1: {
@@ -1508,7 +1508,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       cost: 220,
       weaponStyle: 'flame',
       nativeStyles: ['flame', 'heavy', 'acid', 'rockets', 'mortar'],
-      weaponName: say.later('Огнемёт Инквизиции'),
+      weaponName: say.later('Осадный огнемёт'),
       starterSkill: 'mortar',
       role: say('Огонь бежит от врага к врагу'),
       bonuses: { splash: 22, fireDamagePct: 15 } // fireDamagePct: only while the cannon ignites targets
@@ -1838,14 +1838,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     {
       id: 'imperial_triplex',
       inputs: ['twin', 'standard'],
-      name: say('Имперский Триплекс'),
+      name: say('Золотой Триплекс'),
       icon: '👑',
       style: 'twin',
       desc: say('Залп из нескольких стволов: пробивает и рикошетит.'),
       base: { dmg: 12, rof: 2.35, projSpeed: 600, brickPower: 2, pierce: 1, ricochet: 1, critChance: 16, count: 3, spread: 0.11 },
       affixes: [{ key: 'damagePct', value: 22 }, { key: 'critDmg', value: 38 }, { key: 'fireRatePct', value: 12 }],
       branches: [
-        { id: 'five_barrels',   name: say('Пятиствол Императора'), word: say('Пять стволов, стреляет чаще'), desc: say('5 стволов, −32% урона каждого, +12% скорострельности'), mods: { count: 5, spread: 0.15, dmgMult: 0.68, rofMult: 1.12 } },
+        { id: 'five_barrels',   name: say('Золотой Пятиствол'), word: say('Пять стволов, стреляет чаще'), desc: say('5 стволов, −32% урона каждого, +12% скорострельности'), mods: { count: 5, spread: 0.15, dmgMult: 0.68, rofMult: 1.12 } },
         { id: 'armor_arbiter',  name: say('Бронебойный Судья'), word: say('Бьёт насквозь, криты ломают сталь'),    desc: say('3 ствола, пробитие 4, +18% урона, криты ломают сталь'), mods: { count: 3, pierce: 4, critBreaksSteel: true, dmgMult: 1.18 } }
       ]
     }
@@ -1998,7 +1998,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     { id: 'ash',     n: 100, mode: 'sum', text: say('Сожгите 100 врагов'),                                       reward: { paint: 'ash' } },
     { id: 'rail',    n: 1,   mode: 'run', text: say('Снайпером убейте 3 врагов одним выстрелом рельсотрона'), reward: { trophy: 'core' }, tank: 'cryo_sniper' },
     { id: 'quick',   n: 1,   mode: 'run', text: say('Победите Молоха быстрее чем за минуту'),                    reward: { paint: 'coal' } },
-    { id: 'mythic',  n: 1,   mode: 'run', text: say('Соберите мифическую пушку в Кубе'),                         reward: { trophy: 'rod' } },
+    { id: 'mythic',  n: 1,   mode: 'run', text: say('Выплавите мифическую пушку в тигле'),                         reward: { trophy: 'rod' } },
     { id: 'pyro',    n: 5,   mode: 'max', text: say('Дойдите Пиромантом до 5-го этажа'),                         reward: { kit: 'pyro' },        tank: 'pyro' },
     { id: 'techno',  n: 5,   mode: 'max', text: say('Дойдите Инженером до 5-го этажа'),                          reward: { kit: 'techno' },      tank: 'techno' },
     { id: 'sniper',  n: 5,   mode: 'max', text: say('Дойдите Снайпером до 5-го этажа'),                          reward: { kit: 'cryo_sniper' }, tank: 'cryo_sniper' },
@@ -2142,34 +2142,6 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.ITEM_SET_IDS = ['inferno', 'storm', 'citadel', 'abyss'];
 
   // ==================== HAND-PAINTED GOTHIC ART ICON REGISTRY ====================
-  var RECIPE_ART = {
-    armageddon_volcano: 'evo_armageddon',
-    zeus_lance: 'evo_zeus',
-    blizzard_scatter: 'evo_blizzard',
-    plague_shredder: 'evo_plague',
-    imperial_triplex: 'evo_imperial'
-  };
-  var WEAPON_ART = {
-    standard: 'wpn_standard',
-    twin: 'wpn_twin',
-    heavy: 'wpn_heavy',
-    shotgun: 'wpn_shotgun',
-    flame: 'wpn_flame',
-    rail: 'wpn_rail',
-    plasma: 'wpn_plasma',
-    lightning: 'wpn_plasma',
-    frost: 'wpn_frost',
-    drill: 'wpn_frost', shard: 'wpn_frost', harpoon: 'wpn_rail',
-    disc: 'wpn_shotgun', ball: 'wpn_heavy', rockets: 'wpn_flame', mortar: 'wpn_heavy', beam: 'wpn_plasma', orb: 'wpn_plasma',
-    acid: 'wpn_acid',
-    gatling: 'wpn_gatling'
-  };
-  var SLOT_ART = {
-    cannon: 'slot_cannon',
-    hull: 'slot_hull',
-    tracks: 'slot_tracks',
-    relic: 'slot_relic'
-  };
   var CLASS_ART = {
     paladin: 'class_paladin',
     pyro: 'class_pyro',
@@ -2180,8 +2152,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   var BARE_ART = {
     slot_cannon: 'slot_cannon', slot_hull: 'item_armor_cuirass', slot_tracks: 'item_tracks_steel', slot_relic: 'slot_relic',
     tal_chain: 'tal_chain', tal_explosive: 'tal_explosive', tal_fire_aura: 'tal_fire_aura', tal_overdrive: 'tal_overdrive', tal_mortar: 'skill_mortar',
-    wpn_rail: 'wpn_rail', wpn_gatling: 'wpn_gatling', wpn_flame: 'tal_fire_aura', wpn_frost: 'skill_nova', wpn_acid: 'item_gun_acid',
-    ui_repair: 'tab_repair', ui_rift: 'tile_rift', ui_glory: 'ui_glory', ui_chest: 'item_chest', base_walls: 'tile_home', base_towers: 'skill_turret', crest: 'item_eagle'
+    ui_repair: 'tab_repair', ui_rift: 'tile_rift', ui_glory: 'ui_glory', ui_chest: 'item_chest', ui_skull: 'tile_bestiary', base_walls: 'tile_home', base_towers: 'skill_turret'
   };
   var CREW_ART = {
     commander: 'crew_commander',
@@ -2224,47 +2195,28 @@ window.IronSanctuary = window.IronSanctuary || {};
     fieldRepair: 'ui_repair',
     citadel_ward: 'base_walls'
   };
-  var RIFT_ART = {
-    normal: 'ui_rift',
-    mirror_ricochet: 'wpn_rail',
-    glass_world: 'evo_blizzard',
-    blood_pact: 'tal_vamp',
-    breakout: 'tal_wallbreaker',
-    abyss_dark: 'ui_skull',
-    iron_blitz: 'tal_overdrive'
-  };
-  var MODE_ART = {
-    altars: 'base_beacon',
-    siege: 'base_walls',
-    escort: 'crest',
-    forges: 'base_forge',
-    hunt: 'ui_skull',
-    rescue: 'ui_skull',
-    hq: 'ui_skull',
-    run: 'crest'
-  };
   var EMOJI_ART = {
     '🛡️': 'slot_hull', '🛡': 'slot_hull',
-    '🔥': 'wpn_flame', '🌋': 'evo_armageddon',
-    '⚡': 'tal_chain', '🌩️': 'evo_zeus', '🌩': 'evo_zeus',
-    '❄️': 'wpn_frost', '❄': 'wpn_frost',
-    '☣️': 'wpn_acid', '☣': 'wpn_acid',
-    '🔫': 'wpn_standard', '💥': 'tal_explosive', '💢': 'wpn_shotgun',
+    '🔥': 'tal_fire_aura', '🌋': 'item_armageddon_volcano',
+    '⚡': 'tal_chain', '🌩️': 'tal_chain', '🌩': 'tal_chain',
+    '❄️': 'skill_nova', '❄': 'skill_nova',
+    '☣️': 'item_gun_acid', '☣': 'item_gun_acid',
+    '🔫': 'item_gun_standard', '💥': 'tal_explosive', '💢': 'item_gun_shotgun',
     '💣': 'ui_mine', '☄️': 'tal_mortar', '☄': 'tal_mortar',
-    '🎯': 'wpn_rail', '⚙️': 'tal_overdrive', '⚙': 'tal_overdrive',
+    '🎯': 'item_gun_rail', '⚙️': 'tal_overdrive', '⚙': 'tal_overdrive',
     '🩸': 'tal_vamp', '💚': 'tal_vamp', '❤️': 'tal_vamp',
-    '💎': 'evo_blizzard', '🔋': 'slot_relic', '🔮': 'ui_cube',
+    '💎': 'slot_relic', '🔋': 'slot_relic', '🔮': 'ui_crucible',
     '🧱': 'ui_brick', '🗼': 'base_towers', '🏰': 'base_walls',
     '🏦': 'base_vault', '⚒️': 'base_forge', '⚒': 'base_forge',
     '🔧': 'ui_repair', '🔒': 'ui_lock', '🏆': 'ui_glory',
-    '🦅': 'crest', '💀': 'ui_skull', '🌀': 'ui_rift',
+    '🦅': 'item_eagle', '💀': 'ui_skull', '🌀': 'ui_rift',
     '🌑': 'ui_rift', '🚨': 'tal_wallbreaker', '🛸': 'tal_drone',
-    '💨': 'slot_tracks', '🌪️': 'evo_plague', '🌪': 'evo_plague',
+    '💨': 'slot_tracks', '🌪️': 'item_plague_shredder', '🌪': 'item_plague_shredder',
     '⚔️': 'slot_cannon', '⚔': 'slot_cannon', '✨': 'base_beacon',
-    '👑': 'evo_imperial', '✦': 'base_beacon', '★': 'ui_glory',
-    '⛩️': 'base_beacon', '🚂': 'crest', '🪞': 'wpn_rail',
-    '🎲': 'ui_chest', '🪖': 'slot_hull', '⏱️': 'wpn_frost',
-    '⇶': 'wpn_rail', '🧬': 'ui_rift', '🎖️': 'crew_commander'
+    '👑': 'item_imperial_triplex', '✦': 'base_beacon', '★': 'ui_glory',
+    '⛩️': 'base_beacon', '🚂': 'item_eagle', '🪞': 'item_gun_rail',
+    '🎲': 'ui_chest', '🪖': 'slot_hull', '⏱️': 'skill_nova',
+    '⇶': 'item_gun_rail', '🧬': 'ui_rift', '🎖️': 'crew_commander'
   };
   // Signs that systems draw as colour pictures. Written as codes: no emoji in the source.
   var EMOJI_RX = /(?:[\uD83C-\uD83E][\uDC00-\uDFFF]|[\u231A\u231B\u23E9-\u23FA\u2600-\u2604\u2614\u2615\u2620-\u2623\u2638\u2692-\u2699\u26A0\u26A1\u26CF-\u26FD\u2728\u2744\u2747\u2763\u2764\u267B\u2B06\u2B07]|[\u2190-\u2BFF]\uFE0F)[\uFE0F\u200D]*/g;
@@ -2272,33 +2224,20 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   IS.Icons = {
     path: function (id) {
-      return 'assets/icons/' + (id || 'crest') + '.jpg';
+      return 'assets/icons/' + id + '.jpg';
     },
     img: function (id, cls, alt) {
-      return '<img class="art-icon' + (cls ? (' ' + cls) : '') + '" src="assets/icons/' + (id || 'crest') + '.jpg" alt="' + (alt || '') + '" draggable="false">';
-    },
-    itemId: function (item) {
-      if (!item) return 'slot_cannon';
-      if (item.recipeId && RECIPE_ART[item.recipeId]) return RECIPE_ART[item.recipeId];
-      if (item.slot === 'cannon') return WEAPON_ART[item.style] || 'wpn_standard';
-      return SLOT_ART[item.slot] || 'slot_cannon';
-    },
-    item: function (item, cls) {
-      return IS.Icons.img(IS.Icons.itemId(item), cls, item ? item.name : '');
+      return '<img class="art-icon' + (cls ? (' ' + cls) : '') + '" src="assets/icons/' + id + '.jpg" alt="' + (alt || '') + '" draggable="false">';
     },
     // A large picture of a unique item or of the kind of the item: the ones of the field are made for 40 pixels and blur here
     itemSrc: function (item) {
-      if (item.recipeId && RECIPE_ART[item.recipeId]) return IS.Icons.path(RECIPE_ART[item.recipeId]);
+      if (IS.FUSION_RECIPES.some(function (r) { return r.id === item.recipeId; })) return 'assets/icons/item_' + item.recipeId + '.png';
       var own = IS.Loot.UNIQUES.some(function (u) { return u.uniqueId === item.uniqueId; });
       return 'assets/icons/item_' + (own ? item.uniqueId : IS.Sprites.kindOf(item)) + '.png';
     },
     itemPicture: function (item) {
-      if (item.recipeId && RECIPE_ART[item.recipeId]) return IS.Icons.img(RECIPE_ART[item.recipeId], 'item-picture on-black', item.name);
       return '<img class="item-picture" src="' + IS.Icons.itemSrc(item) + '" alt="' + item.name + '" draggable="false">';
     },
-    weapon: function (style, cls) { return IS.Icons.img(WEAPON_ART[style] || 'wpn_standard', cls); },
-    recipe: function (id, cls) { return IS.Icons.img(RECIPE_ART[id] || 'ui_cube', cls); },
-    slot: function (slotId, cls) { return IS.Icons.img(SLOT_ART[slotId] || 'slot_cannon', cls); },
     classPortrait: function (id, cls) { return IS.Icons.img(CLASS_ART[id] || 'class_paladin', cls); },
     crew: function (id, cls) { return IS.Icons.img(CREW_ART[id] || 'crew_commander', cls); },
     trick: function (id, cls) { return IS.Icons.img('trick_' + id, cls + ' on-black'); },
@@ -2309,7 +2248,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     // The same picture without a background, for a card or a panel
     bare: function (id, cls) { return '<img class="art-icon bare ' + cls + '" src="assets/icons/' + (BARE_ART[id] || id) + '.png" alt="" draggable="false">'; },
     // A small one in a line of text
-    sign: function (id) { return BARE_ART[id] ? IS.Icons.bare(id, 'xs') : IS.Icons.img(id, 'xs on-black'); },
+    sign: function (id) { return BARE_ART[id] || /^(item|skill)_/.test(id) ? IS.Icons.bare(id, 'xs') : IS.Icons.img(id, 'xs on-black'); },
     skillPicture: function (id, cls) { return IS.Icons.bare('skill_' + id, cls); },
     boss: function (id, cls) { return IS.Icons.img('boss_' + id, cls); },
     trophy: function (id, cls) {
@@ -2318,14 +2257,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     tankUpgrade: function (id, cls) { return IS.Icons.bare(TANK_UPG_ART[id] || 'slot_cannon', cls); },
     rune: function (id, cls) { return IS.Icons.img('rune_' + id, cls + ' on-black'); },
-    rift: function (id, cls) { return IS.Icons.img(RIFT_ART[id] || 'ui_rift', cls); },
-    mode: function (id, cls) { return IS.Icons.img(MODE_ART[id] || 'base_beacon', cls); },
     set: function (setId, cls) {
       var s = IS.ITEM_SETS && IS.ITEM_SETS[setId];
-      return s ? IS.Icons.bare(s.art, cls) : IS.Icons.img('ui_cube', cls);
-    },
-    mapEmoji: function (em) {
-      return EMOJI_ART[em] || 'base_beacon';
+      return s ? IS.Icons.bare(s.art, cls) : IS.Icons.img('ui_crucible', cls);
     },
     // Text for the screen without colour emoji. Plain signs (check, cross, star) stay.
     plain: function (text) {

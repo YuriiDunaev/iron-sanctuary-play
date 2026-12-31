@@ -168,7 +168,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var unique = UNIQUE_TEMPLATES.find(function (u) { return u.uniqueId === item.uniqueId; });
     if (branch) item.uniqueDesc = branch.name + ': ' + branch.desc;
     else if (recipe || unique) item.uniqueDesc = recipe ? recipe.desc : unique.uniqueDesc;
-    else if (item.named.star) item.uniqueDesc = say('Выковано в кубе из двух вещей.');
+    else if (item.named.star) item.uniqueDesc = say('Выплавлено в тигле из двух вещей.');
     return item;
   }
 
@@ -316,7 +316,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       slot: 'hull',
-      name: say.later('Броня Железного Инквизитора'),
+      name: say.later('Броня Железного Рыцаря'),
       uniqueId: 'inquisitor_hull',
       uniqueDesc: say('Самый прочный корпус.'),
       base: { hp: 195, armor: 22 },

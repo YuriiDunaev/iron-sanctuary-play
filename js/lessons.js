@@ -87,10 +87,10 @@
     { id: 'skill3', floor: 8, text: say('Третье умение: E'), el: 'active-slot-2', when: crowd },
     { id: 'loader', floor: 8 },
     { id: 'sapper', floor: 8, enemy: true, text: say('Сапёр ломает сталь. Не пускайте его к Орлу'), when: type('sapper') },
-    { id: 'medic', floor: 8, enemy: true, text: say('Техно-Жрец лечит врагов. Начните с него'), when: type('medic') },
+    { id: 'medic', floor: 8, enemy: true, text: say('Ремонтник чинит врагов. Начните с него'), when: type('medic') },
 
     { id: 'early', floor: 9, text: say('Босса можно вызвать раньше ради награды'), el: 'btn-siege', when: always },
-    { id: 'cube', floor: 9, text: say('Куб переплавляет вещи: C'), el: 'btn-command', when: function (g) { return g.player.inventory.length >= 3; } },
+    { id: 'cube', floor: 9, text: say('Тигель переплавляет вещи: C'), el: 'btn-command', when: function (g) { return g.player.inventory.length >= 3; } },
     { id: 'skill4', floor: 9, text: say('Четвёртое умение: R'), el: 'active-slot-3', when: crowd },
 
     // What the tank does in its own way: said when it has worked for the first time

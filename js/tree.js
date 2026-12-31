@@ -272,7 +272,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     r1:     ['🧱', say('Толстостенный корпус'), { armor: 6, maxHp: 40 }],
     r2:     ['⚔️', say('Шипастый Панцирь'), { thornsReflect: 0.22, maxHp: 85, armor: 8 }],
     center: ['✦', say('Монолит'), { maxHp: 55, armor: 5 }],
-    apex:   ['🛡️', say('Броня Дредноута'), { maxHp: 140, armor: 12, hpRegen: 3.5 }],
+    apex:   ['🛡️', say('Броня Исполина'), { maxHp: 140, armor: 12, hpRegen: 3.5 }],
     key:    ['🗿', say('Железный Колосс'), { keystone: 'iron_colossus', maxHp: 300, moveSpeedPct: -12 }]
   });
 
@@ -428,12 +428,12 @@ window.IronSanctuary = window.IronSanctuary || {};
   // end: what the last step gives and what it takes away.
   var ROADS = [
     { id: 'blast',  name: say('Взрывы'), icon: 'tal_explosive', trunk: ['d1', 'd2'], wheel: 'w_pyro', key: 'd_key',  end: say('огромные взрывы, но выстрелы реже') },
-    { id: 'crit',   name: say('Криты'),  icon: 'wpn_rail',      trunk: ['d1', 'd3'], wheel: 'w_snip', key: 'sn_key', end: say('снаряды летят насквозь, но без рикошетов') },
+    { id: 'crit',   name: say('Криты'),  icon: 'item_gun_rail',      trunk: ['d1', 'd3'], wheel: 'w_snip', key: 'sn_key', end: say('снаряды летят насквозь, но без рикошетов') },
     { id: 'storm',  name: say('Молнии', null, 'не одна'), icon: 'tal_chain',     trunk: ['s1', 's2'], wheel: 'w_strm', key: 's_key',  end: say('умения сильнее, но тратят прочность') },
     { id: 'turret', name: say('Турели'), icon: 'skill_turret',  trunk: ['s1', 's3'], wheel: 'w_eng',  key: 'en_key', end: say('ещё две турели, но пушка слабее') },
     { id: 'armor',  name: say('Броня'),  icon: 'slot_hull',     trunk: ['b1', 'b2'], wheel: 'w_tit',  key: 'b_key',  end: say('броня вдвое толще, но танк медленнее') },
-    { id: 'eagle',  name: say('Орёл'),   icon: 'crest',         trunk: ['b1', 'b3'], wheel: 'w_eag',  key: 'eg_key', end: say('Орёл намного крепче, но пушка слабее') },
-    { id: 'salvo',  name: say('Шквал'),  icon: 'wpn_gatling',   trunk: ['p1', 'p2'], wheel: 'w_gun',  key: 'p_key',  end: say('пушка сильнее и чаще, но танк хрупкий') },
+    { id: 'eagle',  name: say('Орёл'),   icon: 'item_eagle',       trunk: ['b1', 'b3'], wheel: 'w_eag',  key: 'eg_key', end: say('Орёл намного крепче, но пушка слабее') },
+    { id: 'salvo',  name: say('Шквал'),  icon: 'item_gun_gatling',   trunk: ['p1', 'p2'], wheel: 'w_gun',  key: 'p_key',  end: say('пушка сильнее и чаще, но танк хрупкий') },
     { id: 'ram',    name: say('Таран'),  icon: 'skill_dash',    trunk: ['p1', 'p3'], wheel: 'w_drf',  key: 'ph_key', end: say('танк очень быстрый, но броня тоньше') }
   ];
   ROADS.forEach(function (r) {

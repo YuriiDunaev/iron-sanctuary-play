@@ -3029,27 +3029,41 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.restore();
   };
 
-  // The picture of an enemy for the bestiary, looking up and to the left. elite: the id of its main
-  // property; such a tank stands in its ring
+  var PORTRAIT = 35; // half of the frame of a boss in the bestiary, in units of the picture
+  // The picture of an enemy for the bestiary, looking up and to the right. elite: the id of its main
+  // property; such a tank stands in its ring. A boss faces the viewer: only so do his tall parts, which
+  // stand up to the top of the screen, go along the hull and stay clear of the gun
   Renderer.prototype.drawEnemyPortrait = function (ctx, typeId, boss, elite, large) {
     if (elite) this._drawSoft(ctx, 'ring', '#4da6ff', 32, 0.9);
-    var art = (boss ? 'boss_' : 'foe_') + typeId;
+    var art = (boss ? 'boss_' : 'foe_') + typeId, angle = boss ? Math.PI / 2 : -Math.PI / 4, opts = { large: large };
+    var cos = Math.cos(angle), sin = Math.sin(angle);
     ctx.save();
-    ctx.rotate(-Math.PI / 4);
-    IS.Sprites.shadow(ctx, art + '_hull', -1, 4);
-    IS.Sprites.draw(ctx, art + '_hull', { large: large });
-    this._drawElitePart(ctx, elite, typeId, false, { large: large });
-    if (boss) {
-      ctx.restore();
-      this._drawBossTops(ctx, typeId, -Math.PI / 4, 1, false, { large: large });
-      ctx.save();
-      ctx.rotate(-Math.PI / 4);
+    if (boss) { // a tail or a spire that is higher than the frame: the whole machine is moved down and made smaller
+      var high = Renderer.bossHeight(typeId), k = Math.min(1, 2 * PORTRAIT / (high + PORTRAIT));
+      ctx.scale(k, k);
+      ctx.translate(0, Math.max(0, high - PORTRAIT) / 2);
     }
-    ctx.translate(boss ? 0 : TURRET_AT[typeId] || 0, 0);
-    IS.Sprites.draw(ctx, art + '_gun', { large: large });
-    this._drawElitePart(ctx, elite, typeId, true, { large: large });
+    ctx.save();
+    ctx.rotate(angle);
+    IS.Sprites.shadow(ctx, art + '_hull', 2 * cos + 3 * sin, 3 * cos - 2 * sin);
+    IS.Sprites.draw(ctx, art + '_hull', opts);
+    this._drawElitePart(ctx, elite, typeId, false, opts);
     ctx.restore();
-    if (boss) this._drawBossTops(ctx, typeId, -Math.PI / 4, 1, true, { large: large });
+    if (boss) this._drawBossTops(ctx, typeId, angle, 1, false, opts);
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.translate(boss ? 0 : TURRET_AT[typeId] || 0, 0);
+    IS.Sprites.draw(ctx, art + '_gun', opts);
+    this._drawElitePart(ctx, elite, typeId, true, opts);
+    ctx.restore();
+    if (boss) this._drawBossTops(ctx, typeId, angle, 1, true, opts);
+    ctx.restore();
+  };
+
+  // How far a boss who faces the viewer reaches up from his middle
+  Renderer.bossHeight = function (id) {
+    var top = IS.Sprites.MANIFEST['boss_' + id + '_top'];
+    return Math.max.apply(null, BOSS_LIFE[id].tops.map(function (p) { return top[0] * top[2] - p[0]; }));
   };
 
   // White light of a hit: it fades at once, and under a hail of shells it comes at most twice a

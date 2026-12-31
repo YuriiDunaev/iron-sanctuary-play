@@ -2,6 +2,14 @@ window.IronSanctuary = window.IronSanctuary || {};
 
 (function (IS) {
   var say = IS.say;
+  // A picture of a window that did not come: a phone loses a request now and then. It is asked for three times more
+  document.addEventListener('error', function (ev) {
+    var im = ev.target, tries = im && im.tagName === 'IMG' ? (Number(im.dataset.tries) || 0) + 1 : 9;
+    if (tries > 3) return;
+    im.dataset.tries = tries;
+    setTimeout(function () { if (im.isConnected && !im.naturalWidth) im.src = im.src; }, tries * 1500);
+  }, true);
+
   function UIManager(game) {
     this.game = game;
     this.commandOpen = false;

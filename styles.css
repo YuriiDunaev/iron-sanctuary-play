@@ -3825,6 +3825,16 @@ body.touch .skill-place .tank-card-body { max-width: none; }
   .trick-card b { font-size: 22px; }
   .trick-card span { font-size: 16px; }
 }
+/* The face is as wide as its two marks */
+@media (max-width: 900px) and (min-width: 561px) and (min-height: 521px) {
+  .crew-man { padding: 10px; }
+  .crew-tricks { left: 4px; bottom: 4px; gap: 4px; }
+  .crew-tricks .trophy-btn { width: 44px; height: 44px; }
+}
+@media (max-width: 640px) and (min-width: 561px) and (min-height: 521px) {
+  .crew-man { padding: 6px; }
+  .crew-tricks { left: 2px; gap: 2px; }
+}
 @media (max-width: 760px) and (max-height: 520px) {
   .crew-words b { font-size: 14px; }
   .crew-words span { font-size: 13px; }
@@ -3856,7 +3866,7 @@ body.touch .skill-place .tank-card-body { max-width: none; }
 @media (max-width: 560px) and (max-height: 860px) and (min-height: 521px) {
   #cmd-pane-crew { padding: 10px var(--edge) 14px; }
   .crew-row:not(.choosing) { gap: 8px; }
-  .crew-row:not(.choosing) .crew-man { grid-template-columns: 92px minmax(0, 1fr) 132px; grid-template-rows: minmax(0, 1fr) auto; gap: 4px 10px; padding: 7px; }
+  .crew-row:not(.choosing) .crew-man { grid-template-columns: 100px minmax(0, 1fr) 132px; grid-template-rows: minmax(0, 1fr) auto; gap: 4px 8px; padding: 7px; }
   .crew-row:not(.choosing) .crew-words { grid-column: 2 / -1; }
   .crew-row:not(.choosing) .upg-pips { align-self: center; }
   .crew-row:not(.choosing) .crew-words b { margin-bottom: 2px; font-size: 18px; }
@@ -3864,7 +3874,8 @@ body.touch .skill-place .tank-card-body { max-width: none; }
   .crew-row:not(.choosing) .menu-big { height: 44px; padding: 0 4px; font-size: 17px; }
 }
 @media (max-width: 560px) and (max-height: 660px) and (min-height: 521px), (max-width: 375px) and (max-height: 830px) and (min-height: 521px) {
-  .crew-row:not(.choosing) .crew-man { grid-template-columns: 80px minmax(0, 1fr) 128px; row-gap: 2px; padding: 5px; }
+  .crew-row:not(.choosing) .crew-man { grid-template-columns: 94px minmax(0, 1fr) 124px; gap: 2px 6px; padding: 5px; }
+  .crew-row:not(.choosing) .crew-tricks { left: 2px; gap: 2px; }
   .crew-row:not(.choosing) .crew-words b { margin-bottom: 0; font-size: 17px; }
   .crew-row:not(.choosing) .crew-words span { font-size: 13px; }
 }

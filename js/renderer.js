@@ -179,7 +179,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
   }
 
-  // Ground that burns for a while: the same shores as a pool, always hot lava. Or a hole with steam, one on a tile
+  // Ground that burns for a while: the same shores as a pool, always hot lava. Or a hole with steam or scarlet fire, one on a tile
   // Pictures made for the colours of the last biome are let go, or they pile up from floor to floor
   Renderer.prototype._dropOldArt = function (name) {
     var self = this;
@@ -946,9 +946,10 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.translate(hot.x, hot.y);
-      this._drawSoft(ctx, 'glow', '#ff6a1c', 26, 0.45 + 0.08 * Math.sin(now * 2.5 + hot.c + hot.r));
-      ctx.translate(((hot.c * 5 + hot.r) % 3 - 1) * 8, 8);
-      this._drawFlame(ctx, '#ff9436', now + hot.c * 0.37 + hot.r * 0.53, 0.8);
+      this._drawSoft(ctx, 'glow', hot.flare ? '#ff2348' : '#ff6a1c', 26, 0.45 + 0.08 * Math.sin(now * 2.5 + hot.c + hot.r));
+      if (hot.flare) ctx.translate(0, 6); // out of the middle of its ring
+      else ctx.translate(((hot.c * 5 + hot.r) % 3 - 1) * 8, 8);
+      this._drawFlame(ctx, hot.flare ? '#ff3d5e' : '#ff9436', now + hot.c * 0.37 + hot.r * 0.53, 0.8);
       ctx.restore();
     }
     if (game.lava) this._drawSea(ctx, game.lava, camX, camY, W, H, now);
@@ -1307,7 +1308,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var lavaGlow = this._lightArt('rgba(255, 180, 90');
     ctx.globalAlpha = 0.08;
     for (i = 0; i < lavaTiles.length; i++) {
-      if (!lavaTiles[i].steam) ctx.drawImage(lavaGlow, lavaTiles[i].x - 48, lavaTiles[i].y - 48, 96, 96);
+      if (!lavaTiles[i].steam && !lavaTiles[i].flare) ctx.drawImage(lavaGlow, lavaTiles[i].x - 48, lavaTiles[i].y - 48, 96, 96);
     }
     ctx.globalAlpha = 1;
 
@@ -1634,11 +1635,12 @@ window.IronSanctuary = window.IronSanctuary || {};
           });
         } else if (tile === T.HOT) {
           // Walkable scorching magma surge tile!
+          var scarlet = map.theme.layout === 'blood_cathedral';
           var isHot = function (cc, rr) { return map.tiles[rr] && map.tiles[rr][cc] === T.HOT; };
           var hotArt = this._hotTile(c % TEX_TILES, r % TEX_TILES, (isHot(c, r - 1) ? 0 : 1) | (isHot(c + 1, r) ? 0 : 2) |
             (isHot(c, r + 1) ? 0 : 4) | (isHot(c - 1, r) ? 0 : 8));
           if (hotArt) this._drawTile(ctx, hotArt, 0, 0, hotArt.width, hotArt.height, tx, ty, TS);
-          if (mine) p.hot.push({ x: tx + TS / 2, y: ty + TS / 2, c: c, r: r, steam: !!this.placeArt.hot });
+          if (mine) p.hot.push({ x: tx + TS / 2, y: ty + TS / 2, c: c, r: r, steam: !!this.placeArt.hot && !scarlet, flare: !!this.placeArt.hot && scarlet });
         } else if (tile === T.ICE) {
           if (this.iceArt) {
             var iu = map.tiles[r - 1] || NO_ROW, im = map.tiles[r], id = map.tiles[r + 1] || NO_ROW;
@@ -4056,6 +4058,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       : (layout === 'clockwork_vault' ? '240, 165, 48' : '255, 115, 35')))))));
     for (i = 0; i < lavaTiles.length; i++) {
       if (lavaTiles[i].steam) punchLight(lavaTiles[i].x, lavaTiles[i].y, 70, 'rgba(226, 240, 255, 0.6)');
+      else if (lavaTiles[i].flare) punchLight(lavaTiles[i].x, lavaTiles[i].y, 80, 'rgba(255, 60, 90, 0.6)');
       else punchLight(lavaTiles[i].x, lavaTiles[i].y, 92, 'rgba(' + hazRgb + ', 0.23)');
     }
 

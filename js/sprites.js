@@ -329,7 +329,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     storm_spire: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png'],
     frost_ring: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png'],
     lava_bridges: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png'],
-    blood_cathedral: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png']
+    blood_cathedral: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'hot.png']
   };
   var places = {};
   function place(layout) {

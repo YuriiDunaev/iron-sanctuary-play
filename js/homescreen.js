@@ -7,7 +7,8 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   var NAME = 'tankonaut_move_';
   var RUNS = Object.keys(IS.RUN_SAVES).map(function (kind) { return IS.RUN_SAVES[kind]; }); // the big raid is the first
-  var KEYS = ['iron_sanctuary_meta', 'iron_sanctuary_sound'].concat(RUNS);
+  var LANG = 'iron_sanctuary_lang'; // the icon has one of its own from its first moment: that is not progress
+  var KEYS = ['iron_sanctuary_meta', 'iron_sanctuary_sound', LANG].concat(RUNS);
   var PART = 3500;          // characters: a browser keeps up to 4096 bytes in a cookie, with its name
   var HEAD = 16;            // the time, a point, the number of parts, a point
   var MOST = 8;             // cookies: the site takes 32,000 characters
@@ -114,7 +115,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.expire();
       copy = navigator.standalone === true && read();
       if (!copy) return false;
-      try { own = KEYS.some(function (k) { return localStorage.getItem(k); }); } catch (e) { own = true; }
+      try { own = KEYS.some(function (k) { return k !== LANG && localStorage.getItem(k); }); } catch (e) { own = true; }
       if (own) { this.clear(); return false; }
       unpack(copy.text).then(function (saves) {
         try {

@@ -8,7 +8,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // What lies over the screen, from the top down
   var WINDOWS = ['settings-screen', 'crew-recruit-banner', 'victory-modal', 'gameover-screen', 'title-screen', 'trophy-modal', 'levelup-modal', 'rift-modal', 'forge-modal', 'command-modal', 'pause-modal'];
   var PRESSABLE = 'button:not(:disabled), input[type=range]:not(:disabled), [tabindex="0"], .recipe-row.ready';
-  var TABS = '.cmd-tab, .foe-tab';
+  var TABS = '.cmd-tab, .foe-tab:not([role="radio"])';
   var PUSH = 0.5;                        // the stick has to be pushed so far to move the frame
   var FIRST = 380, NEXT = 130;           // ms: a held side goes on by itself
   var STILL = 600;                       // ms on one place: then it shows what a mouse shows

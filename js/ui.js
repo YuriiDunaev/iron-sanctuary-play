@@ -112,7 +112,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     scene.src = IS.Icons.path('menu_scene');
     var pics = [scene].concat(Array.prototype.filter.call(document.images, function (im) { return im.closest('#menu-main'); }));
     var come = function () { return pics.filter(function (im) { return im.complete; }).length; };
-    this._cover(function () { return come() === pics.length; }, function () { return come() / pics.length; }, function () { self.menuCame = true; IS.Update.menuHere(); });
+    this._cover(function () { return come() === pics.length; }, function () { return come() / pics.length; }, function () {
+      self.menuCame = true;
+      IS.Update.menuHere();
+      self._afterLang();
+    });
   };
 
   // Starts a fight from the menu
@@ -946,6 +950,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // ==================== SETTINGS: ONE WINDOW FOR THE MENU AND THE PAUSE ====================
   var SPEAKER = 'M3 9v6h4l5 5V4L7 9z';
   var SPEAKER_ON = SPEAKER + 'M14 8a5 5 0 0 1 0 8M16.5 5a9 9 0 0 1 0 14', SPEAKER_OFF = SPEAKER + 'M15.5 9l6 6M21.5 9l-6 6';
+  var LANG_NOTE = 'iron_sanctuary_lang_note'; // of this tab: the page was loaded again by the settings
   var FULL_ON = 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', FULL_OFF = 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5';
   UIManager.prototype._bindSettings = function () {
     var self = this, g = this.game;
@@ -958,6 +963,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       self.closeSettings();
       if (self.paused) self.togglePause();
       else byId('btn-start-game').click();
+    });
+    document.querySelectorAll('#lang-pick button').forEach(function (el) {
+      el.addEventListener('click', function () { self.pickLang(el.lang); });
     });
     byId('set-volume').addEventListener('input', function () { IS.Sound.init(); IS.Sound.setVolume(this.value / 10); self.syncSettings(); });
     byId('set-volume').addEventListener('change', function () { IS.Sound.playGold(); }); // to hear the new volume
@@ -1001,6 +1009,25 @@ window.IronSanctuary = window.IronSanctuary || {};
     var el = document.getElementById('settings-screen');
     el.classList.remove('hidden');
     document.getElementById('btn-settings-close').focus({ preventScroll: true });
+  };
+
+  // The tables of the game are written in one language when they load, so another one loads the page again
+  UIManager.prototype.pickLang = function (lang) {
+    if (lang === IS.LANG || !IS.keepLang(lang)) return;
+    this.game.saveMeta();
+    try { sessionStorage.setItem(LANG_NOTE, '1'); } catch (e) {} // without it the page opens on the menu
+    location.reload();
+  };
+
+  // Back in the settings, on the language that was pressed
+  UIManager.prototype._afterLang = function () {
+    try {
+      if (!sessionStorage.getItem(LANG_NOTE)) return;
+      sessionStorage.removeItem(LANG_NOTE);
+    } catch (e) { return; }
+    if (this.game.running) return;
+    this.openSettings(document.getElementById('btn-settings'));
+    document.querySelector('#lang-pick [lang="' + IS.LANG + '"]').focus({ preventScroll: true });
   };
 
   UIManager.prototype.closeSettings = function () {
@@ -1066,6 +1093,12 @@ window.IronSanctuary = window.IronSanctuary || {};
     };
     mute('btn-mute', IS.Sound.muted, IS.Sound.muted ? say('Включить весь звук') : say('Выключить весь звук'), 'M');
     mute('btn-mute-music', IS.Sound.musicMuted, IS.Sound.musicMuted ? say('Включить музыку') : say('Выключить музыку'), 'N');
+    document.querySelectorAll('#lang-pick button').forEach(function (el) {
+      el.classList.toggle('selected', el.lang === IS.LANG);
+      el.setAttribute('aria-checked', String(el.lang === IS.LANG));
+    });
+    // A new language loads the page again: not in a fight
+    document.getElementById('lang-pick').classList.toggle('hidden', this.game.running || !IS.canPickLang);
     flip('set-autofire', this.game.autoFire);
     flip('set-equip', !this.game.meta.manualEquip);
     flip('set-shake', !this.game.meta.noShake);

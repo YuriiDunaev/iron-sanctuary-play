@@ -1817,6 +1817,14 @@ button.home-cell { cursor: pointer; }
 
 /* Settings, from the menu and over the pause */
 #settings-screen { background: #0a0b0b; }
+#settings-screen .menu-head { justify-content: space-between; align-items: center; }
+#lang-pick .foe-tab { margin: -8px 0; } /* the head stays as low as the title */
+#lang-pick.hidden { display: none; }
+@media (max-height: 345px) { /* the first row is close: the line goes up to the word */
+  #lang-pick .foe-tab { border: 0; }
+  #lang-pick .foe-tab.selected { background: linear-gradient(#f0b945, #f0b945) center bottom 7px / 100% 2px no-repeat; }
+}
+@media (max-width: 340px) { #lang-pick { gap: 12px; } #lang-pick .foe-tab { font-size: 17px; } }
 #title-screen:not(.hidden) ~ #settings-screen { background: rgba(9, 10, 10, 0.92); }
 body:has(#settings-screen:not(.hidden)) :is(#pause-modal, .menu-step, .menu-corner) { visibility: hidden; }
 .set-grid { display: grid; grid-auto-rows: minmax(0, 76px); gap: 10px; min-height: 0; }

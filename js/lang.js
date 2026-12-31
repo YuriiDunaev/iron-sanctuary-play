@@ -4,7 +4,25 @@ window.IronSanctuary = window.IronSanctuary || {};
 (function (IS) {
   'use strict';
 
-  IS.LANG = IS.LANG || 'ru';
+  // The language (specs/english/): the one that was chosen. Without it Russian for a player with progress, who has always
+  // played so, then the one of the device. It is kept at once: on the next visit a new player has progress too
+  var KEY = 'iron_sanctuary_lang', NEAR = /^(ru|uk|be|kk)\b/i; // the devices whose owners read Russian
+  var tables = IS.TABLES || {}, kept, played;
+  try { kept = localStorage.getItem(KEY); played = !!localStorage.getItem('iron_sanctuary_meta'); } catch (e) {}
+  if (!IS.LANG) {
+    IS.LANG = kept === 'ru' || tables[kept] ? kept : played || !tables.en || NEAR.test(window.navigator && navigator.language || 'ru') ? 'ru' : 'en';
+    IS.WORDS = tables[IS.LANG];
+  }
+  IS.TABLES = null; // the others are not needed
+
+  // Gives false when the storage is closed
+  IS.keepLang = function (lang) {
+    try {
+      localStorage.setItem(KEY, lang);
+      return localStorage.getItem(KEY) === lang;
+    } catch (e) { return false; }
+  };
+  IS.canPickLang = IS.keepLang(IS.LANG);
 
   function fill(text, put) {
     return put ? text.replace(/\{(\w+)\}/g, function (all, name) { return name in put ? put[name] : all; }) : text;

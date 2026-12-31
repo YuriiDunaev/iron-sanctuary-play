@@ -316,6 +316,27 @@ window.IronSanctuary = window.IronSanctuary || {};
     return e;
   }
 
+  // Pictures of the late places, assets/places/<layout>/. They come a floor earlier and all at once: until then the usual
+  // floor and walls are drawn
+  var PLACES = {
+    factory: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'things.png', 'belt.jpg', 'belt_side.png', 'lamp.png'],
+    city: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'things.png', 'rail.png', 'lamp.png', 'tower.png', 'light.png', 'dead.png']
+  };
+  var places = {};
+  function place(layout) {
+    var e = places[layout];
+    if (!PLACES[layout] || typeof Image === 'undefined') return null;
+    if (!e) {
+      e = places[layout] = { art: {}, left: PLACES[layout].length };
+      PLACES[layout].forEach(function (file) {
+        var im = e.art[file.split('.')[0]] = new Image();
+        im.onload = function () { if (!--e.left) loaded++; };
+        im.src = 'assets/places/' + layout + '/' + file;
+      });
+    }
+    return e.left ? null : e.art;
+  }
+
   // The paving under the Eagle, by the level of «Цитадель». It loads when somebody who has one starts a run
   var yards = {};
   function yard(level) {
@@ -423,6 +444,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
 
     yard: yard,
+    place: place,
+    PLACES: PLACES,
 
     // Calls back every time one of the large pictures arrives
     whenLarge: function (names, done) {

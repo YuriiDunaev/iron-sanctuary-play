@@ -181,7 +181,7 @@
       if (this.open(g, 'route') || floor >= BY_ID.route.floor || !g.campaignGraph || !g.campaignGraph[floor]) return null;
       var node = g.campaignGraph[floor][0], fresh = floor > g.meta.learnedFloor;
       return {
-        biomeId: node.biomeId,
+        biomeId: g.placesTo(floor)[0],
         modeId: fresh ? IS.LESSON_FLOORS[floor - 1].mode : (this.open(g, node.modeId) ? node.modeId : 'altars'),
         bonusId: 'camp'
       };

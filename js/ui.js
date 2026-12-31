@@ -1797,7 +1797,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (routeRow) {
       // A trophy helps to choose only when the paths have different bosses: the last floor has one for all
       var ownTrophies = routeRow.map(function (node) {
-        var theme = IS.FLOOR_THEMES.find(function (t) { return t.id === node.biomeId; }) || IS.FLOOR_THEMES[0];
+        var theme = g.placeOf(node.biomeId);
         return g.ownTrophyOf(nextFl, theme.bossId);
       });
       var sameTrophy = routeRow.length > 1 && ownTrophies.every(function (t) { return t === ownTrophies[0]; });
@@ -1805,7 +1805,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         (function (node) {
           var rift = (IS.Lessons.open(g, 'rules') && IS.RIFT_MODIFIERS.find(function (r) { return r.id === node.riftId; })) || IS.RIFT_MODIFIERS[0];
           var modeId = node.modeId || 'altars';
-          var biome = IS.FLOOR_THEMES.find(function (t) { return t.id === node.biomeId; }) || IS.FLOOR_THEMES[0];
+          var biome = g.placeOf(node.biomeId);
           var bonus = IS.ROUTE_BONUSES && IS.ROUTE_BONUSES.find(function (x) { return x.id === node.bonusId; });
           if (modeId === 'rescue') bonus = { word: 'Опытный ' + g.joinsOn(nextFl).role.toLowerCase(), desc: 'Сядет в танк уже обученным: первый навык можно выбрать сразу' };
           var bossObj = IS.BOSSES[(nextFl === finalFloor) ? 'iron_lord' : biome.bossId];

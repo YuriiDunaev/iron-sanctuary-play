@@ -52,7 +52,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // sharp screens. A kind whose picture is still loading is left out.
   var FLOOR_ART = {
     lava_bridges: 'cracked', toxic_ruins: 'cracked', obsidian_arena: 'cracked',
-    ash_desert: 'sand', storm_spire: 'metal', clockwork_vault: 'metal'
+    ash_desert: 'sand', storm_spire: 'metal', clockwork_vault: 'metal', factory: 'metal'
   };
   var LIQUID_BIOMES = { toxic_ruins: 1, frost_ring: 1, sunken_crypt: 1, blood_cathedral: 1, storm_spire: 1 };
   var TEX_TILES = 4; // one texture spans this many tiles
@@ -65,7 +65,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // Which bush of tile_bush.png grows in a biome: leaves, thorns, frost, seaweed, mushrooms, torn cable
   var BUSH_KIND = {
     catacombs: 0, blood_cathedral: 0, lava_bridges: 1, ash_desert: 1, obsidian_arena: 1,
-    frost_ring: 2, sunken_crypt: 3, toxic_ruins: 4, storm_spire: 5, clockwork_vault: 5
+    frost_ring: 2, sunken_crypt: 3, toxic_ruins: 4, storm_spire: 5, clockwork_vault: 5, factory: 5, city: 2
   };
   // Turrets that do not stand in the middle of the hull: so far along it
   var TURRET_AT = { scout: -6, sapper: -3.7, sniper: 2.8 };
@@ -324,12 +324,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       c.fillRect(x, y, w, h);
       c.globalCompositeOperation = 'source-over';
     };
-    var floor = S.image('tex_floor_' + (FLOOR_ART[theme.layout] || 'stone'));
-    var brick = S.image('tex_wall_brick');
-    var core = S.image('tex_wall_core');
+    var own = S.place(theme.layout) || {}; // a late place has its own pictures
+    this.placeArt = own;
+    var floor = own.floor || S.image('tex_floor_' + (FLOOR_ART[theme.layout] || 'stone'));
+    var brick = own.wall || S.image('tex_wall_brick');
+    var core = own.core || S.image('tex_wall_core');
     var ice = S.image('tex_ice');
-    var steel = [S.image('tile_steel'), S.image('tile_steel_2')];
-    var steelSide = S.image('tile_steel_side');
+    var steel = [own.steel || S.image('tile_steel'), own.steel_2 || S.image('tile_steel_2')];
+    var steelSide = own.steel_side || S.image('tile_steel_side');
     var bush = S.image('tile_bush');
     var rock = S.image('tex_rock');
     var each = function (fn) {
@@ -347,7 +349,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.iceArt = ice ? { img: ice, tiles: [] } : null;
 
     // Things on the floor, with a soft shadow and a little of the colour of the floor
-    var things = S.image('decor_' + theme.layout);
+    var things = own.things || S.image('decor_' + theme.layout);
     this.hasThings = !!things;
     if (things) {
       if (!this.sheet) this._sheetTile(TS, function () {});
@@ -556,9 +558,12 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // Plain floor all around, walls may cover a part: nothing lies on lava, ice or the portal
   Renderer.prototype._thingFits = function (map, t) {
-    var open = false;
+    var open = false, belts = map.belts && map.belts.length;
+    var onTrack = function (l) { return l.c === undefined ? t.r0 <= l.r && t.r1 >= l.r : t.c0 <= l.c && t.c1 >= l.c && t.r1 >= l.r0 && t.r0 <= l.r1; };
+    if (map.rails && map.rails.some(onTrack)) return false;
     for (var r = t.r0; r <= t.r1; r++) for (var c = t.c0; c <= t.c1; c++) {
       var tile = map.tiles[r] ? map.tiles[r][c] : T.STEEL;
+      if (belts && (map.beltAt(c, r) || map.beltAt(c, r - 1) || map.beltAt(c, r + 1))) return false;
       if (tile === T.FLOOR || tile === T.BUSH) open = true;
       else if (tile !== undefined && !isWall(tile)) return false;
     }
@@ -582,6 +587,144 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.restore();
     }
     ctx.restore();
+  };
+
+  // ---- Belts of the factory (specs/late-floors/) ----
+  // The rubber moves over the finished ground; the rails and the stripes beside it stand still, so they are a part of the ground
+  var BELT_LONG = TS * TEX_TILES, RAIL = 7, STRIPE = 9;
+  Renderer.prototype._drawBelts = function (ctx, map, camX, camY, W, H, now, still) {
+    var art = this.placeArt && this.placeArt.belt; // while it loads: plain dark rubber, but the belt carries already
+    if (!(map.belts && map.belts.length)) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    for (var i = 0; i < map.belts.length; i++) {
+      var b = map.belts[i], y = b.r0 * TS + RAIL, h = (b.r1 - b.r0 + 1) * TS - RAIL * 2;
+      if (y > camY + H || y + h < camY) continue;
+      var x0 = Math.max(b.c0 * TS, camX), x1 = Math.min((b.c1 + 1) * TS, camX + W);
+      if (x1 <= x0) continue;
+      var way = ((now * IS.BELT_SPEED * b.dir) % BELT_LONG + BELT_LONG) % BELT_LONG;
+      var x = Math.floor((x0 - way) / BELT_LONG) * BELT_LONG + way;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x0, y, x1 - x0, h);
+      ctx.clip();
+      if (!art) {
+        ctx.fillStyle = '#2c3036';
+        ctx.fillRect(x0, y, x1 - x0, h);
+        ctx.fillStyle = '#1d2024';
+        for (var rib = x; rib < x1; rib += BELT_LONG / 12) ctx.fillRect(rib, y, 2, h);
+      }
+      for (; art && x < x1; x += BELT_LONG) ctx.drawImage(art, 0, 0, art.width, art.height, x, y, BELT_LONG, h);
+      // Less motion: the rubber stands still, arrows show where it goes
+      for (x = Math.ceil(x0 / BELT_LONG - 1) * BELT_LONG + BELT_LONG / 2; still && x < x1 + 12; x += BELT_LONG) {
+        ctx.beginPath();
+        ctx.moveTo(x - 7 * b.dir, y + h / 2 - 12);
+        ctx.lineTo(x + 7 * b.dir, y + h / 2);
+        ctx.lineTo(x - 7 * b.dir, y + h / 2 + 12);
+        ctx.strokeStyle = 'rgba(214, 178, 72, 0.6)';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+
+  Renderer.prototype._drawBeltSides = function (ctx, map, x0, x1) {
+    var art = this.placeArt && this.placeArt.belt_side; // the rail above, the stripe below
+    if (!art || !(map.belts && map.belts.length)) return;
+    var half = art.height / 2;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    map.belts.forEach(function (b) {
+      var top = b.r0 * TS, bottom = (b.r1 + 1) * TS;
+      for (var x = b.c0 * TS; x < (b.c1 + 1) * TS; x += BELT_LONG) {
+        var long = Math.min(BELT_LONG, (b.c1 + 1) * TS - x), w = art.width * long / BELT_LONG;
+        if (x > x1 || x + long < x0) continue;
+        ctx.drawImage(art, 0, half, w, half, x, top - STRIPE - 2, long, STRIPE);
+        ctx.drawImage(art, 0, half, w, half, x, bottom + 2, long, STRIPE);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+        ctx.fillRect(x, bottom, long, 2);
+        ctx.drawImage(art, 0, 0, w, half, x, top, long, RAIL);
+        ctx.drawImage(art, 0, 0, w, half, x, bottom - RAIL, long, RAIL);
+      }
+    });
+    ctx.restore();
+  };
+
+  // ---- The city at dawn (specs/late-floors/) ----
+  // Tram tracks lie in the street: a part of the ground, houses and the courtyard cover them
+  Renderer.prototype._drawTracks = function (ctx, map) {
+    var art = this.placeArt && this.placeArt.rail;
+    if (!art || !(map.rails && map.rails.length)) return;
+    var high = BELT_LONG * art.height / art.width;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    map.rails.forEach(function (t) {
+      var up = t.c !== undefined, from = up ? t.r0 : 1, to = up ? t.r1 : map.cols - 2;
+      ctx.save();
+      ctx.translate((up ? t.c : from) * TS + (up ? TS / 2 : 0), (up ? from : t.r) * TS + (up ? 0 : TS / 2));
+      if (up) ctx.rotate(Math.PI / 2);
+      for (var x = 0, end = (to - from + 1) * TS; x < end; x += BELT_LONG) {
+        var long = Math.min(BELT_LONG, end - x);
+        ctx.drawImage(art, 0, 0, art.width * long / BELT_LONG, art.height, x, -high / 2, long, high);
+      }
+      ctx.restore();
+    });
+    ctx.restore();
+  };
+
+  // A searchlight on its block: the light turns, its beam lies on the street. Shot down, it stays there broken
+  Renderer.prototype._drawTowers = function (ctx, map, time, sees) {
+    var art = this.placeArt || {}; // while it loads, the beams are there already: they notice
+    if (!(map.towers && map.towers.length)) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    for (var i = 0; i < map.towers.length; i++) {
+      var t = map.towers[i], at = { x: t.c * TS + TS / 2, y: t.r * TS + TS / 2 - 2 };
+      if (!sees(at, IS.BEAM.far)) continue;
+      ctx.save();
+      ctx.translate(at.x, at.y);
+      if (!map.towerLit(t)) {
+        if (art.dead) ctx.drawImage(art.dead, -24, -24, 48, 48);
+      } else {
+        if (art.tower) ctx.drawImage(art.tower, -23, -23, 46, 46);
+        ctx.rotate(map.beamAngle(t, time));
+        ctx.globalCompositeOperation = 'lighter';
+        // It turns red while it holds the tank, and stays red for a moment after the alarm
+        var red = Math.max(t.seen || 0, Math.min(1, (t.red || 0) * 2));
+        for (var k = 0; k < 2; k++) {
+          var beam = this._beamArt(k), far = IS.BEAM.far, wide = far * beam.height / beam.width;
+          ctx.globalAlpha = k ? red : 1 - red;
+          if (ctx.globalAlpha > 0.01) ctx.drawImage(beam, 8, -wide / 2, far, wide);
+        }
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        var w = 34, h = art.light ? w * art.light.height / art.light.width : 0;
+        if (h) ctx.drawImage(art.light, -w * 0.45, -h / 2, w, h); // it turns on its plate, not in the middle of the picture
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+
+  // A wide soft cone, its point at the left. Its edges and its end fade. 0: calm, 1: red
+  Renderer.prototype._beamArt = function (red) {
+    this.beamPics = this.beamPics || [];
+    if (this.beamPics[red]) return this.beamPics[red];
+    var w = 150, half = IS.BEAM.half * 1.25, h = Math.ceil(w * Math.tan(half) * 2) + 2;
+    var c = this.beamPics[red] = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    var x = c.getContext('2d'), d = x.createImageData(w, h);
+    for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) {
+      var dy = j - (h - 1) / 2, far = Math.sqrt(i * i + dy * dy) / w, side = Math.abs(Math.atan2(dy, i + 3)) / half, k = (j * w + i) * 4;
+      var a = Math.max(0, 1 - side * side) * Math.max(0, 1 - far * far) * Math.min(1, far * 6 + 0.3);
+      d.data[k] = 255; d.data[k + 1] = red ? 74 : 226; d.data[k + 2] = red ? 40 : 150;
+      d.data[k + 3] = (red ? 165 : 105) * a;
+    }
+    x.putImageData(d, 0, 0);
+    return c;
   };
 
   // One block of a brick wall as it looks from above and a little from the front: along every
@@ -736,6 +879,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var jolt = IS.MOMENTS.shakePx * game.shake * game.shake; // only the picture: aiming does not move
     var camX = Math.round(game.camX + jolt * Math.sin(game.time * 71));
     var camY = Math.round(game.camY + jolt * Math.sin(game.time * 89 + 1));
+    this.signs = (map.theme.light && map.theme.light.signs) || 1;
     this.dpr = dpr;
     this.camX = camX;
     this.camY = camY;
@@ -750,6 +894,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     // What is out of sight is not drawn. m: how far the picture reaches from its middle
     var sees = function (o, m) { return o.x > camX - m && o.x < camX + W + m && o.y > camY - m && o.y < camY + H + m; };
 
+    this._drawBelts(ctx, map, camX, camY, W, H, game.calm ? 0 : game.time, game.calm);
+    this._drawTowers(ctx, map, game.beamTime(), sees);
     for (var li = 0; li < ground.lava.length; li++) this._drawLavaGlow(ctx, ground.lava[li], now, map.theme);
     for (var hi = 0; hi < ground.hot.length; hi++) {
       var hot = ground.hot[hi];
@@ -1412,7 +1558,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         this._putTile(ctx, 'pfloor_' + (c % 4) + '_' + (r % 4), tx, ty);
         // Not where the boss comes: it looks like a hatch he climbed out of
         // A rare grate on the painted floor, never two side by side
-        if (Math.max(Math.abs(c - (map.cols >> 1)), Math.abs(r - 5)) > 3 && tile === T.FLOOR && map.floorVar[r][c] === 3 && (c * 7 + r * 5) % 13 === 0) {
+        if (Math.max(Math.abs(c - (map.cols >> 1)), Math.abs(r - 5)) > 3 && tile === T.FLOOR && !(map.belts && map.belts.length) && map.floorVar[r][c] === 3 && (c * 7 + r * 5) % 13 === 0) {
           ctx.save();
           ctx.translate(tx + TS / 2, ty + TS / 2);
           ctx.globalAlpha = 0.7;
@@ -1457,6 +1603,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
 
     this._drawFloorThings(ctx, map, x0, y0, x1, y1);
+    this._drawBeltSides(ctx, map, x0, x1);
+    this._drawTracks(ctx, map);
     this._drawYard(ctx, game);
     this._beaconLamps(map, game.getBaseUpgradeLevel ? game.getBaseUpgradeLevel('beacon') : 0).forEach(function (l) {
       if (l.x < x0 - TS || l.x > x1 + TS || l.y < y0 - TS || l.y > y1 + TS) return;
@@ -1760,8 +1908,19 @@ window.IronSanctuary = window.IronSanctuary || {};
   }
 
   Renderer.prototype._drawTorch = function (ctx, x, y, color, t) {
+    var lamp = this.placeArt && this.placeArt.lamp;
     ctx.save();
     ctx.translate(x, y);
+    if (lamp) {
+      var lh = 24, lw = lh * lamp.width / lamp.height;
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(lamp, -lw / 2, -lh * 0.8, lw, lh);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.translate(0, -lh * 0.55);
+      this._drawSoft(ctx, 'glow', color, 34, 0.4);
+      ctx.restore();
+      return;
+    }
     this._drawSoft(ctx, 'glow', '#ff8a30', 50, 0.3 * fireLight(t));
     IS.Sprites.draw(ctx, 'torch_base');
     ctx.translate(0, -3);
@@ -2042,7 +2201,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.fill();
     ctx.translate(pr.x, pr.y);
     ctx.rotate(pr.angle);
-    this._drawSoftGlow(ctx, IS.SIGNS.danger, len * (wheel ? 0.8 : 0.95));
+    for (var n = this.signs > 1 ? 2 : 1; n > 0; n--) this._drawSoftGlow(ctx, IS.SIGNS.danger, len * (wheel ? 0.8 : 0.95));
     // Twice: one layer of the fire is too thin for a bright floor. Inside it is the colour of the effect
     ctx.drawImage(trail, -tail, -wide, tail, wide * 2);
     ctx.drawImage(trail, -tail, -wide, tail, wide * 2);
@@ -2886,8 +3045,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     from = Math.max(r0, from || 0);
     k = Math.max(0, Math.min(1, k));
     rgb = 'rgba(' + (rgb || '255, 45, 35') + ', ';
-    var rim = still ? 0.4 : 0.26, light = still ? 0.28 : 0.2;
-    (r - r0 < 90 ? [[r, 0.12 + 0.2 * k, rim + light * k, 0.9]] : [[r, 0.06, rim, 0.93], [from + (r - from) * k, 0, light, 0.6 + 0.32 * k * k]]).forEach(function (part) {
+    var more = this.signs || 1, rim = (still ? 0.4 : 0.26) * more, light = (still ? 0.28 : 0.2) * more;
+    (r - r0 < 90 ? [[r, (0.12 + 0.2 * k) * more, rim + light * k, 0.9]] : [[r, 0.06, rim, 0.93], [from + (r - from) * k, 0, light, 0.6 + 0.32 * k * k]]).forEach(function (part) {
       var far = part[0], in0 = r0 / far, at = function (q) { return in0 + (1 - in0) * q; };
       if (far - r0 < 1) return;
       var g = ctx.createRadialGradient(x, y, 0, x, y, far);
@@ -3751,6 +3910,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var sy = lh / Math.max(1, H);
     var map = game.map;
     var layout = (map.theme && map.theme.layout) || 'catacombs';
+    var own = map.theme && map.theme.light; // of a late place
 
     // Biome atmospheric ambient shadow tone (deepens during Abyss Eclipse rift, living Abyss Altar, OR Boss Phase 3 Eclipse!)
     var isDarkRift = (game.activeRift && game.activeRift.mods && game.activeRift.mods.dark)
@@ -3768,6 +3928,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       else if (layout === 'storm_spire') ambientColor = '#4c4e82';
       else if (layout === 'blood_cathedral') ambientColor = '#703d4b';
       else if (layout === 'clockwork_vault') ambientColor = '#6b5e49';
+      else if (own) ambientColor = own.ambient;
     }
 
     lCtx.globalCompositeOperation = 'source-over';
@@ -3775,7 +3936,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     lCtx.fillRect(0, 0, lw, lh);
     lCtx.globalCompositeOperation = 'lighter';
 
-    var self = this;
+    var self = this, lamps = own && !isDarkRift ? own.lamps : 1;
     function punchLight(wx, wy, radius, color) {
       var lx = (wx - camX) * sx;
       var ly = (wy - camY) * sy;
@@ -3784,7 +3945,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       // One ready picture per colour, its strength comes from the alpha: a new gradient for
       // every enemy and shell in every frame is too slow
       var cutAt = color.lastIndexOf(',');
-      lCtx.globalAlpha = Math.max(0, Math.min(1, parseFloat(color.slice(cutAt + 1))));
+      lCtx.globalAlpha = Math.max(0, Math.min(1, parseFloat(color.slice(cutAt + 1)))) * (radius > 60 || lamps === 1 ? lamps : 0.42); // a small one shows a thing in its own colours
       lCtx.drawImage(self._lightArt(color.slice(0, cutAt)), lx - lr, ly - lr, lr * 2, lr * 2);
       lCtx.globalAlpha = 1;
     }
@@ -3809,7 +3970,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
 
     // 3. Flickering Wall Torches / Braziers (distinct color for all 10 biomes!)
-    var torchRgb = layout === 'frost_ring' ? '110, 225, 255'
+    var torchRgb = own ? own.torch : layout === 'frost_ring' ? '110, 225, 255'
       : (layout === 'toxic_ruins' ? '140, 255, 95'
       : (layout === 'obsidian_arena' ? '220, 95, 255'
       : (layout === 'sunken_crypt' ? '80, 232, 218'
@@ -3823,7 +3984,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
 
     // 4. Lava / Acid / Water / Plasma / Blood Underglow illuminating adjacent walls!
-    var hazRgb = layout === 'toxic_ruins' ? '115, 245, 75'
+    var hazRgb = own ? own.hazard : layout === 'toxic_ruins' ? '115, 245, 75'
       : (layout === 'frost_ring' ? '75, 195, 255'
       : (layout === 'obsidian_arena' ? '235, 55, 145'
       : (layout === 'sunken_crypt' ? '45, 215, 230'
@@ -3935,6 +4096,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     else if (layout === 'frost_ring') rayRgb = '145, 228, 255';
     else if (layout === 'toxic_ruins') rayRgb = '135, 255, 110';
     else if (layout === 'obsidian_arena') rayRgb = '225, 95, 255';
+    else if (theme && theme.light) rayRgb = theme.light.ray;
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -4071,7 +4233,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     else if (layout === 'frost_ring') { moteColor = '#c4f4ff'; rise = 0.9; }
     else if (layout === 'toxic_ruins') { moteColor = '#9cff5c'; rise = -0.5; }
     else if (layout === 'obsidian_arena') { moteColor = '#ff59a8'; rise = -1.3; }
+    else if (theme && theme.light) { moteColor = theme.light.mote; rise = theme.light.rise; }
 
+    var grain = (theme && theme.light && theme.light.grain) || 1;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (var i = 0; i < this.ambientMotes.length; i++) {
@@ -4082,7 +4246,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.globalAlpha = alpha;
       ctx.fillStyle = moteColor;
       ctx.beginPath();
-      ctx.arc(px * W, py * H, m.size, 0, Math.PI * 2);
+      ctx.arc(px * W, py * H, m.size * grain, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -4130,7 +4294,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var tx = c * TS;
     var ty = r * TS;
     var tile = game.map.getTile(c, r);
-    var valid = (tile === T.FLOOR || tile === T.ICE || tile === T.BUSH) &&
+    var valid = (tile === T.FLOOR || tile === T.ICE || tile === T.BUSH) && !game.map.taken(c, r) &&
       c > 1 && r > 1 && c < game.map.cols - 2 && r < game.map.rows - 2 &&
       game.player.gold >= game.blueprintCost(bp);
 

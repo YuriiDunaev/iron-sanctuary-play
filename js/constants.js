@@ -266,6 +266,62 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
   ];
 
+  // Places far behind the enemy's lines (specs/late-floors/), each on one floor only. They have no boss of their own:
+  // it is one the raid has not met yet. The Abyss and the draw of places count by the ten above, so these stand apart
+  IS.LATE_PLACES = [
+    {
+      id: 'tank_factory',
+      floor: 7,
+      name: 'Танковый завод',
+      roman: 'XI',
+      layout: 'factory',
+      shortDesc: 'Светлые цеха, станки и сборочные ленты.',
+      floorA: '#7d868e',
+      floorB: '#959da4',
+      brickA: '#6f7a84',
+      brickB: '#8b959e',
+      steelA: '#4c545c',
+      steelB: '#7b858f',
+      bushB: '#4a5a4a',
+      hazardBase: '#5a2408',
+      hazardMid: [240, 110, 30],
+      hazardSpark: '#ffc45a',
+      torchColor: '#e6f2ff',
+      // The hall is light by itself. lamps: how strong the other lights are; signs: the same for warnings on the floor
+      light: { ambient: '#b4bec7', lamps: 0.25, signs: 1.5, torch: '225, 238, 255', hazard: '255, 190, 120', ray: '205, 225, 245', mote: '#66727e', rise: -0.4 }
+    },
+    {
+      id: 'dawn_city',
+      floor: 8,
+      name: 'Город на рассвете',
+      roman: 'XII',
+      layout: 'city',
+      shortDesc: 'Заснеженные улицы, разбитые дома и прожекторы.',
+      floorA: '#868b98',
+      floorB: '#9ea3af',
+      brickA: '#8a7a76',
+      brickB: '#a5938e',
+      steelA: '#5a5c62',
+      steelB: '#85888f',
+      bushB: '#5a6468',
+      hazardBase: '#22384a',
+      hazardMid: [120, 170, 200],
+      hazardSpark: '#cfe8ff',
+      torchColor: '#ffe2ae',
+      light: { ambient: '#c0c0cc', lamps: 0.25, signs: 1.5, torch: '255, 226, 174', hazard: '190, 220, 240', ray: '236, 226, 214', mote: '#aab2c0', rise: -0.6, grain: 0.6 }
+    }
+  ];
+  IS.PLACES = IS.FLOOR_THEMES.concat(IS.LATE_PLACES);
+  IS.place = function (id) {
+    return IS.PLACES.find(function (t) { return t.id === id; }) || null;
+  };
+  // A belt of the factory: how far it goes in a second, px
+  IS.BELT_SPEED = 30;
+  // A searchlight of the city: how far its beam reaches, half of its width (an angle), how fast it sweeps.
+  // A tank that stays in it for so many seconds is noticed: the nearest sleeping enemies come, so many from no further than
+  // this. Then the searchlight looks at nobody for a while
+  IS.BEAM = { far: 300, half: 0.2, speed: 0.45, notice: 0.9, calls: 4, from: 1000, red: 1.6, rest: 9 };
+
   // Staged Progression Unlocks — systems open floor-by-floor and stay unlocked permanently in meta!
   IS.SYSTEM_UNLOCKS = {
     gear:   { id: 'gear',   name: 'Снаряжение',       hotkey: 'I', starter: true, reqText: 'Доступно сразу' },

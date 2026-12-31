@@ -14,12 +14,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     // Pick forced biome theme (from Rift choice / saved run) or deterministic default by floor
     var baseTheme = null;
     if (forcedThemeId) {
-      for (var ti = 0; ti < IS.FLOOR_THEMES.length; ti++) {
-        if (IS.FLOOR_THEMES[ti].id === forcedThemeId) {
-          baseTheme = IS.FLOOR_THEMES[ti];
-          break;
-        }
-      }
+      baseTheme = IS.place(forcedThemeId);
     }
     if (!baseTheme) baseTheme = IS.FLOOR_THEMES[(floorNum - 1) % IS.FLOOR_THEMES.length];
     var abyssStart = (IS.CAMPAIGN_FLOORS || 10) + 1;
@@ -40,6 +35,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.floorVar = [];
     this.explored = [];
     this.torches = [];
+    this.rails = []; // of the city: tram tracks { r } from side to side or { c, r0, r1 } from north to south
+    this.towers = []; // of the city: searchlights { c, r, mid, swing }, each stands on a block of steel and falls with it
+    this.belts = []; // of the factory: { c0, c1, r0, r1, dir }, tiles; dir 1: to the right
     this.rooms = [];
     this.eagleTile = { c: Math.floor(this.cols / 2), r: this.rows - 4 };
     this.eagleOverridePos = null; // Used by Eagle Evacuation (Escort) floor mode!
@@ -407,6 +405,62 @@ window.IronSanctuary = window.IronSanctuary || {};
       ];
       this._carveCorridor(ec, er - 4, 22, 21, 2);
       this._carveCorridor(22, 11, pc, pr + 3, 2);
+    } else if (layout === 'factory') {
+      // The tank factory: one long hall, two belts from wall to wall and islands of machines between them
+      this._carveRect(3, 6, this.cols - 4, this.rows - 9, T.FLOOR);
+      this.belts = [
+        { c0: 3, c1: this.cols - 4, r0: 13, r1: 14, dir: 1 },
+        { c0: 3, c1: this.cols - 4, r0: 20, r1: 21, dir: -1 }
+      ];
+      // A machine: a press or a generator in a block of steel panels. A row stays free above each belt for the front of a wall
+      var machines = [[7, 7], [14, 8], [28, 8], [36, 7], [8, 16], [16, 16], [26, 16], [34, 16], [6, 24], [13, 23], [29, 23], [36, 24]];
+      for (var mi = 0; mi < machines.length; mi++) {
+        var mc = machines[mi][0], mr = machines[mi][1], wide = mr === 16 ? 2 : 1;
+        for (c = mc - 1; c <= mc + wide; c++) {
+          this._safeSet(c, mr, c === mc ? T.STEEL : T.BRICK);
+          if (wide === 2) this._safeSet(c, mr + 1, c === mc + 1 ? T.STEEL : T.BRICK);
+        }
+      }
+      // Troughs of molten steel at the side walls
+      this._carveRect(3, 16, 4, 17, T.LAVA);
+      this._carveRect(this.cols - 5, 16, this.cols - 4, 17, T.LAVA);
+      this.rooms = [
+        { cx: 10, cy: 9,  x1: 4,  y1: 6,  x2: 13, y2: 11 },
+        { cx: 22, cy: 9,  x1: 17, y1: 6,  x2: 26, y2: 11 },
+        { cx: 33, cy: 9,  x1: 30, y1: 6,  x2: 39, y2: 11 },
+        { cx: 10, cy: 22, x1: 4,  y1: 18, x2: 12, y2: 25 },
+        { cx: 33, cy: 22, x1: 31, y1: 18, x2: 39, y2: 25 },
+        { cx: 22, cy: 17, x1: 18, y1: 14, x2: 25, y2: 19 }
+      ];
+      this._carveCorridor(ec, er - 4, 22, 22, 2);
+      this._carveCorridor(22, 9, pc, pr + 3, 2);
+    } else if (layout === 'city') {
+      // The city at dawn: an avenue from north to south, three streets across it, houses and ruins between them
+      this._carveRect(3, 6, this.cols - 4, this.rows - 9, T.FLOOR);
+      this.rails = [{ r: 13 }, { c: 22, r0: pr + 1, r1: er - 3 }]; // from the portal to the wall of the Eagle
+      // A house is a solid block, a ruin has only its walls: [c0, r0, c1, r1, then its gaps]
+      [[3, 8, 5, 10], [15, 8, 17, 10], [27, 8, 29, 10], [38, 8, 40, 10], [12, 16, 16, 18], [28, 16, 32, 18],
+        [3, 21, 5, 23], [15, 21, 17, 23], [27, 21, 29, 23], [38, 21, 40, 23],
+        [5, 15, 9, 18, 7, 18, 9, 16], [35, 15, 39, 18, 37, 15, 35, 17]].forEach(function (h) {
+        for (var hr = h[1]; hr <= h[3]; hr++) for (var hc = h[0]; hc <= h[2]; hc++) {
+          var gap = h.length > 4 && ((hr > h[1] && hr < h[3] && hc > h[0] && hc < h[2]) || (hc === h[4] && hr === h[5]) || (hc === h[6] && hr === h[7]));
+          if (!gap) this._safeSet(hc, hr, T.BRICK);
+        }
+      }, this);
+      [[14, 12], [26, 11], [12, 24], [31, 24], [18, 19], [26, 15]].forEach(function (b) { this._safeSet(b[0], b[1], T.STEEL); }, this);
+      // Their beams never reach the courtyard of the Eagle
+      this.towers = [{ c: 18, r: 11, mid: 0.6, swing: 0.8 }, { c: 32, r: 14, mid: Math.PI, swing: 0.7 }, { c: 13, r: 20, mid: -0.3, swing: 0.6 }];
+      this.towers.forEach(function (t) { this._safeSet(t.c, t.r, T.STEEL); }, this);
+      this.rooms = [
+        { cx: 10, cy: 9,  x1: 6,  y1: 6,  x2: 14, y2: 12 },
+        { cx: 22, cy: 9,  x1: 18, y1: 7,  x2: 26, y2: 12 },
+        { cx: 33, cy: 9,  x1: 30, y1: 6,  x2: 37, y2: 12 },
+        { cx: 10, cy: 22, x1: 6,  y1: 19, x2: 14, y2: 25 },
+        { cx: 33, cy: 22, x1: 30, y1: 19, x2: 37, y2: 25 },
+        { cx: 22, cy: 17, x1: 18, y1: 14, x2: 26, y2: 20 }
+      ];
+      this._carveCorridor(ec, er - 4, 22, 22, 2);
+      this._carveCorridor(22, 9, pc, pr + 3, 2);
     } else {
       // FLOOR 1: Gothic Catacombs (6 wing chambers + brick corridors)
       var roomTemplates = [
@@ -522,6 +576,38 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // Reveal starting Sanctuary Citadel on minimap
     this.revealAround(ec * TS + TS / 2, er * TS + TS / 2, 9);
+  };
+
+  // A tower is alive while its block stands
+  DungeonMap.prototype.towerLit = function (t) {
+    return this.getTile(t.c, t.r) === T.STEEL;
+  };
+
+  // Where its beam points now
+  DungeonMap.prototype.beamAngle = function (t, time) {
+    return t.mid + t.swing * Math.sin(time * IS.BEAM.speed + t.c);
+  };
+
+  // Is this point in the light of the tower. Its lamp is high up: houses do not cover from it
+  DungeonMap.prototype.inBeam = function (t, time, x, y) {
+    var dx = x - (t.c + 0.5) * TS, dy = y - (t.r + 0.5) * TS;
+    if (!this.towerLit(t) || dx * dx + dy * dy > Math.pow(IS.BEAM.far * 0.85, 2)) return false;
+    var off = Math.atan2(dy, dx) - this.beamAngle(t, time);
+    return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < IS.BEAM.half;
+  };
+
+  // Nothing is built on a belt, nor where a searchlight stood: a new block would light it again
+  DungeonMap.prototype.taken = function (c, r) {
+    return !!this.beltAt(c, r) || this.towers.some(function (t) { return t.c === c && t.r === r; });
+  };
+
+  // The belt that this tile belongs to, or null
+  DungeonMap.prototype.beltAt = function (c, r) {
+    for (var i = 0; i < this.belts.length; i++) {
+      var b = this.belts[i];
+      if (c >= b.c0 && c <= b.c1 && r >= b.r0 && r <= b.r1) return b;
+    }
+    return null;
   };
 
   DungeonMap.prototype._carveRect = function (c1, r1, c2, r2, tile) {

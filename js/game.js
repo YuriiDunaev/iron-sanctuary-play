@@ -47,6 +47,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.activeEvent = null;
     this.runCrew = []; // crew members of this run: they join on their floors
     this.rareDone = {}; // rare tasks taken in this run
+    this.placesSeen = []; // ids of the places of this run
     this.prisoner = null; // who waits in the cage of this floor
     this.cage = null;
     this.freedCard = false;
@@ -702,11 +703,37 @@ window.IronSanctuary = window.IronSanctuary || {};
     return list.length ? list[list.length - 1] : null;
   };
 
-  // The paths to a floor. A rare task takes the place of one of them, by the seed: the saved graph stays as it is
+  // The places the three paths lead to: none that was seen in this run. By the seed and the places seen, so a reload
+  // and a Daily Run give the same ones. The road to floors 7-9 is one, and the paths differ by the task and the reward
+  Game.prototype.placesTo = function (floor) {
+    var late = IS.LATE_PLACES.find(function (t) { return t.floor === floor; });
+    if (late) return [late.id, late.id, late.id];
+    var self = this, key = (this.runSeed || 'RESUME') + '|place|' + floor;
+    var between = IS.FLOOR_THEMES.filter(function (t) { return t.id !== 'catacombs' && t.id !== 'obsidian_citadel'; });
+    var left = between.filter(function (t) { return self.placesSeen.indexOf(t.id) === -1; });
+    var ids = (left.length ? left : between).map(function (t) {
+      return { id: t.id, at: IS.RNG.at(key + t.id) };
+    }).sort(function (a, b) { return a.at - b.at; }).map(function (d) { return d.id; });
+    return [0, 1, 2].map(function (i) { return ids[floor < 7 ? i % ids.length : 0]; });
+  };
+
+  // A place with its boss. A late one takes the boss of a place that this run has not seen, and that place is then passed:
+  // it stands right after the late one in the list
+  Game.prototype.placeOf = function (id) {
+    var place = IS.place(id) || IS.FLOOR_THEMES[0], at = this.placesSeen.indexOf(place.id);
+    if (place.bossId) return place;
+    var home = (at !== -1 && IS.place(this.placesSeen[at + 1])) || IS.place(this.placesTo(place.floor + '|boss')[0]);
+    return Object.assign({}, place, { bossId: home.bossId, home: home.id });
+  };
+
+  // The paths to a floor. The place is a new one, and a rare task stands on one of them, by the seed: the saved graph stays as it is
   Game.prototype.routeRow = function (floor) {
     var row = this.campaignGraph && this.campaignGraph[floor], self = this;
     if (!row) return null;
-    row = row.slice();
+    if (floor < (IS.CAMPAIGN_FLOORS || 10)) {
+      var places = this.placesTo(floor);
+      row = row.map(function (node, i) { return Object.assign({}, node, { biomeId: places[i] }); });
+    } else row = row.slice();
     var free = row.map(function (_, i) { return i; });
     Object.keys(IS.RARE_TASKS).forEach(function (id) {
       var rule = IS.RARE_TASKS[id];
@@ -1102,6 +1129,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         freshKindFloor: this.freshKindFloor,
         runCrew: this.runCrew,
         rareDone: this.rareDone,
+        placesSeen: this.placesSeen,
         player: {
           classId: p.classId,
           level: p.level,
@@ -1186,6 +1214,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.runElapsedSec = 0;
     this.runCrew = [];
     this.rareDone = {};
+    this.placesSeen = [];
     this.ui.clearCrewRecruits();
     this.activeRouteBonus = null;
     this.forgeDiscount = 1.0;
@@ -1290,6 +1319,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     // Runs saved before the crew joined in every run: keep the crew the profile had
     this.runCrew = (Array.isArray(saved.runCrew) ? saved.runCrew : (this.meta.unlockedCrew || [])).slice();
     this.rareDone = saved.rareDone || {};
+    this.placesSeen = Array.isArray(saved.placesSeen) ? saved.placesSeen : []; // an older save begins with its floor
     this.ui.clearCrewRecruits();
 
     var sp = saved.player;
@@ -1376,6 +1406,13 @@ window.IronSanctuary = window.IronSanctuary || {};
     // Re-seed deterministically per floor when runSeed is set (Daily Run consistency!)
     if (this.runSeed) IS.RNG.setSeed(this.runSeed + '-F' + floorNum);
     this.map = new IS.DungeonMap(floorNum, forcedThemeId);
+    if (IS.LATE_PLACES.indexOf(this.map.theme) !== -1) this.map.theme = this.placeOf(this.map.theme.id);
+    if (this.placesSeen.indexOf(this.map.theme.id) === -1) {
+      this.placesSeen.push(this.map.theme.id);
+      if (this.map.theme.home) this.placesSeen.push(this.map.theme.home);
+    }
+    // The pictures of a late place come a floor earlier
+    IS.LATE_PLACES.forEach(function (t) { if (t.floor === floorNum || t.floor === floorNum + 1) IS.Sprites.place(t.layout); });
     this._checkSystemUnlocks(floorNum === 1 || isResume);
     this._checkCrewUnlocks(floorNum === 1 || isResume);
     var rm = (this.activeRift && this.activeRift.mods) || {};
@@ -1524,7 +1561,8 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     this.saveRun();
     this.ui.goalCardDue = true;
-    this.goalViewDue = !isResume && !calmScreen();
+    this.calm = calmScreen();
+    this.goalViewDue = !isResume && !this.calm;
     this.ui.updateHud(true);
     if (!isResume && this.player) IS.Contracts.note(this, 'floor', { tank: this.player.classId, floor: floorNum });
   };
@@ -1638,6 +1676,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.circle += 1;
     this.circleNext = false;
     this.rareDone = {};
+    this.placesSeen = [];
     this.victoryStats = null;
     this.victoryShown = false;
     this.activeAscension = Math.min(IS.ASCENSION_LEVELS.length - 1, this.activeAscension + 1);
@@ -1966,6 +2005,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var start = m.eagleTile.r * TS + TS / 2, way = start - ((m.portalTile.r + 3) * TS + TS / 2);
     this.barricades = rule.ambush.map(function (share) {
       var r = Math.floor((start - way * share) / TS) - 2;
+      while (m.beltAt(c, r) || m.beltAt(c, r + 1)) r--; // not on a belt, nor with its front over one
       for (var k = -1; k <= 1; k++) {
         m.setTile(c + k, r, T.BRICK);
         m.tileHp[r][c + k] = m.tileMaxHp[r][c + k] = rule.wall;
@@ -2426,7 +2466,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (reqP > 0 && r > maxEnemyRow) continue;
       var wx = c * TS + TS / 2;
       var wy = r * TS + TS / 2;
-      if (this._collidesMap(wx, wy, 16, false, false)) continue;
+      if (this._collidesMap(wx, wy, 16, false, false) || this.map.beltAt(c, r)) continue;
       if (reqP > 0 && p && U.dist(wx, wy, p.x, p.y) < reqP) continue;
       if (reqE > 0 && ep && U.dist(wx, wy, ep.x, ep.y) < reqE) continue;
       var crowded = false;
@@ -2463,6 +2503,10 @@ window.IronSanctuary = window.IronSanctuary || {};
       table = [['kamikaze', 22], ['flamer', 20], ['heavy', 20], ['medic', 18], ['shieldbearer', 16], ['sapper', 14], ['mortar', 12]];
     } else if (layout === 'clockwork_vault') {
       table = [['heavy', 22], ['mortar', 20], ['sapper', 18], ['tesla', 18], ['shieldbearer', 16], ['scout', 12], ['sniper', 12]];
+    } else if (layout === 'factory') {
+      table = [['soldier', 26], ['scout', 18], ['tesla', 14], ['sapper', 14], ['mortar', 14], ['heavy', 12], ['flamer', 12], ['kamikaze', 10], ['shieldbearer', 8], ['medic', 6]];
+    } else if (layout === 'city') {
+      table = [['soldier', 24], ['scout', 20], ['sniper', 14], ['mortar', 14], ['cryo', 12], ['sapper', 12], ['heavy', 12], ['medic', 12], ['shieldbearer', 8], ['kamikaze', 8]];
     } else if (floor >= 5 || layout === 'obsidian_arena') {
       table = [['tesla', 16], ['cryo', 14], ['flamer', 14], ['shieldbearer', 14], ['sapper', 14], ['medic', 12], ['kamikaze', 14], ['heavy', 16], ['mortar', 14], ['sniper', 12]];
     } else {
@@ -2805,6 +2849,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     this._updateEnemies(dt);
     this._updateTurrets(dt);
     this._updateTrophies(dt);
+    this._updateBelts(dt);
+    this._updateTowers(dt);
     this._separateTanks(dt);
     this._updateProjectiles(dt);
     this._updateDrills(dt);
@@ -4255,7 +4301,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // Prevent building on top of walls, lava, Eagle, Portal, Player, or Enemies!
     var tile = this.map.getTile(c, r);
-    if (tile !== T.FLOOR && tile !== T.ICE && tile !== T.BUSH) return false;
+    if ((tile !== T.FLOOR && tile !== T.ICE && tile !== T.BUSH) || this.map.taken(c, r)) return false;
     if (c === this.map.eagleTile.c && r === this.map.eagleTile.r) return false;
     if (c === this.map.portalTile.c && r === this.map.portalTile.r) return false;
 
@@ -5408,7 +5454,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
 
     // 3. Trigger periodic biome-specific cataclysms (Floor 2+)
-    if (this.map.floor < 2 || this.map.portalOpen || this.lava || !IS.Lessons.open(this, 'cataclysm')) return;
+    if (this.map.floor < 2 || this.map.theme.home || this.map.portalOpen || this.lava || !IS.Lessons.open(this, 'cataclysm')) return;
     this.cataclysmTimer -= dt;
     if (this.cataclysmTimer > 0) return;
     this.cataclysmTimer = 18;
@@ -6723,6 +6769,63 @@ window.IronSanctuary = window.IronSanctuary || {};
     tank.x = U.clamp(tank.x, TS + r, this.map.width - TS - r);
     tank.y = U.clamp(tank.y, TS + r, this.map.height - TS - r);
     return moved;
+  };
+
+  // The belts of the factory carry what lies or drives on them, the same way and no further than their end.
+  // What is built in stays, and so does an attack that has already marked its place
+  Game.prototype._updateBelts = function (dt) {
+    var map = this.map, self = this;
+    if (!map.belts.length) return;
+    var beltUnder = function (o) { return map.beltAt(Math.floor(o.x / TS), Math.floor(o.y / TS)); };
+    var step = IS.BELT_SPEED * dt;
+    [this.player].concat(this.enemies, this.turrets).forEach(function (o) {
+      if (!o || o.hp <= 0 || o.fixed || o.suite || o.isBaseTower || o.forge || o.move || o.trickOn || o.strikeOn) return;
+      var b = beltUnder(o);
+      if (b) self._moveTank(o, b.dir * step, 0, false);
+    });
+    [this.lootDrops, this.mines, this.casings, this.decals].forEach(function (list) {
+      for (var i = list.length - 1; i >= 0; i--) {
+        var o = list[i], b = beltUnder(o);
+        if (!b) continue;
+        if (o.kind === 'scorch') list.splice(i, 1); // a burnt place would lie half on the floor beside
+        else o.x = U.clamp(o.x + b.dir * step, b.c0 * TS + 14, (b.c1 + 1) * TS - 14);
+      }
+    });
+  };
+
+  // The clock of the searchlights: slower where the player asked for less motion
+  Game.prototype.beamTime = function () {
+    return this.time * (this.calm ? 0.4 : 1);
+  };
+
+  // The searchlights of the city. A tank that stays in a beam is noticed, and the nearest enemies that
+  // stand idle come to it. Nobody new appears, and those with a task of their own keep to it
+  Game.prototype._updateTowers = function (dt) {
+    var map = this.map, p = this.player, rule = IS.BEAM, self = this;
+    if (!map.towers.length) return;
+    map.towers.forEach(function (t) {
+      t.red = Math.max(0, (t.red || 0) - dt);
+      t.rest = Math.max(0, (t.rest || 0) - dt);
+      var lit = !p.dead && !t.rest && map.inBeam(t, self.beamTime(), p.x, p.y);
+      var idle = lit ? self._idleNear(p, rule.from) : [];
+      // Out of the light, it forgets the tank twice as fast
+      t.seen = Math.max(0, Math.min(1, (t.seen || 0) + (idle.length ? dt : -2 * dt) / rule.notice));
+      if (t.seen < 1) return;
+      t.seen = 0;
+      t.red = rule.red;
+      t.rest = rule.rest;
+      idle.slice(0, rule.calls).forEach(function (e) { e.aggro = true; });
+      IS.Sound.playAlarm();
+      self.addFloatingText(p.x, p.y - 30, 'Вас заметили', '#ff8a5c', 14);
+    });
+  };
+
+  // Enemies that know nothing of the player and have no task, the nearest first
+  Game.prototype._idleNear = function (at, reach) {
+    var far = function (e) { return U.dist(e.x, e.y, at.x, at.y); };
+    return this.enemies.filter(function (e) {
+      return e.hp > 0 && !e.aggro && !e.fixed && !e.waits && !e.raider && !e.duty && !e.targetEagle && !e.isConvoy && !e.isHuntTarget && e.tier !== 'boss' && far(e) < reach;
+    }).sort(function (a, b) { return far(a) - far(b); });
   };
 
   // Tank-to-tank soft separation so enemy tanks don't stack on top of each other

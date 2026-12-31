@@ -99,6 +99,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: say('Кузня Багрового Пламени'),
       roman: 'II',
       layout: 'lava_bridges',
+      views: ['lava_bridges', 'lava_bridges_hammer', 'lava_bridges_furnace'],
       shortDesc: say('Река лавы, 3 узких моста и периодические приливы магмы.'),
       floorA: '#261412',
       floorB: '#301916',
@@ -118,6 +119,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: say('Ледяной Склеп Забвения'),
       roman: 'III',
       layout: 'frost_ring',
+      views: ['frost_ring', 'frost_ring_tomb', 'frost_ring_gate'],
       shortDesc: say('Скользкое ледяное кольцо и бури, замораживающие пол.'),
       floorA: '#132133',
       floorB: '#1a2d45',
@@ -137,6 +139,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: say('Чумные Топи Бездны'),
       roman: 'IV',
       layout: 'toxic_ruins',
+      views: ['toxic_ruins', 'toxic_ruins_mill', 'toxic_ruins_tree'],
       shortDesc: say('Кислотные озёра, заросшие руины и живые засады.'),
       floorA: '#132118',
       floorB: '#1b2e22',
@@ -156,6 +159,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: say('Трон Пепла и Железа'),
       roman: 'V',
       layout: 'obsidian_arena',
+      views: ['obsidian_arena', 'obsidian_arena_gate', 'obsidian_arena_cannon'],
       shortDesc: say('Обсидиановый колизей, стальные монолиты и огненные рвы.'),
       floorA: '#1c1026',
       floorB: '#261636',
@@ -175,6 +179,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: say('Затонувшая Усыпальница'),
       roman: 'VI',
       layout: 'sunken_crypt',
+      views: ['sunken_crypt', 'sunken_crypt_statue', 'sunken_crypt_door'],
       shortDesc: say('Глубокие водные каналы, дамбы и прорывающиеся гейзеры.'),
       floorA: '#102024',
       floorB: '#162b30',
@@ -194,6 +199,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: say('Пепельная Цитадель Дюн'),
       roman: 'VII',
       layout: 'ash_desert',
+      views: ['ash_desert', 'ash_desert_wreck', 'ash_desert_tower'],
       shortDesc: say('Открытый амфитеатр дюн, смоляные ямы и пепельные бури.'),
       floorA: '#261d14',
       floorB: '#33271a',
@@ -213,6 +219,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: say('Шпиль Грозовой Инквизиции'),
       roman: 'VIII',
       layout: 'storm_spire',
+      views: ['storm_spire', 'storm_spire_coil', 'storm_spire_dynamo'],
       shortDesc: say('Грозовые генераторы, тесла-пилоны и удары молний с неба.'),
       floorA: '#141529',
       floorB: '#1c1e38',
@@ -232,6 +239,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: say('Багровый Собор Костей'),
       roman: 'IX',
       layout: 'blood_cathedral',
+      views: ['blood_cathedral', 'blood_cathedral_organ', 'blood_cathedral_bell'],
       shortDesc: say('Колоннады собора, каналы крови и алые ритуальные вспышки.'),
       floorA: '#211116',
       floorB: '#2b161d',
@@ -251,6 +259,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: say('Механический Свод Шестерён'),
       roman: 'X',
       layout: 'clockwork_vault',
+      views: ['clockwork_vault', 'clockwork_vault_pendulum', 'clockwork_vault_door'],
       shortDesc: say('Залы-шестерни, масляные конвейеры и паровые выбросы.'),
       floorA: '#1c1916',
       floorB: '#26221d',
@@ -268,7 +277,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   ];
 
   // Places far behind the enemy's lines (specs/late-floors/), each on one floor only. They have no boss of their own:
-  // it is one the raid has not met yet. All paths to their floor lead there, so each card shows another corner: views. The Abyss and the draw of places count by the ten above, so these stand apart
+  // it is one the raid has not met yet. The Abyss and the draw of places count by the ten above, so these stand apart
   IS.LATE_PLACES = [
     {
       id: 'tank_factory',

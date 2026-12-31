@@ -1959,6 +1959,8 @@ window.IronSanctuary = window.IronSanctuary || {};
         return g.ownTrophyOf(nextFl, theme.bossId);
       });
       var sameTrophy = routeRow.length > 1 && ownTrophies.every(function (t) { return t === ownTrophies[0]; });
+      // All paths to floors 7-10 lead to one place, so each card shows another corner of it: views. Of different places, each shows its main one
+      var samePlace = routeRow.every(function (node) { return node.biomeId === routeRow[0].biomeId; });
       for (var ri2 = 0; ri2 < routeRow.length; ri2++) {
         (function (node, at) {
           var rift = (IS.Lessons.open(g, 'rules') && IS.RIFT_MODIFIERS.find(function (r) { return r.id === node.riftId; })) || IS.RIFT_MODIFIERS[0];
@@ -1969,7 +1971,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           var bossObj = IS.BOSSES[(nextFl === finalFloor) ? 'iron_lord' : biome.bossId];
           var card = document.createElement('button');
           card.className = 'route-card';
-          card.innerHTML = routeCardHtml({ at: at, modeId: modeId, rift: rift, biome: biome, boss: modeId === 'run' ? null : bossObj, bonus: bonus, trophy: sameTrophy ? null : g.ownTrophyOf(nextFl, biome.bossId) });
+          card.innerHTML = routeCardHtml({ at: samePlace ? at : 0, modeId: modeId, rift: rift, biome: biome, boss: modeId === 'run' ? null : bossObj, bonus: bonus, trophy: sameTrophy ? null : g.ownTrophyOf(nextFl, biome.bossId) });
           card.onclick = function () {
             self.riftOpen = false;
             self.els.riftModal.classList.add('hidden');

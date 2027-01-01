@@ -1442,7 +1442,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // Rock, floor, pools, walls and their shadows hardly ever change. They are painted into pieces of
   // PIECE x PIECE tiles, and a frame only puts the pieces in their places. A piece is painted again
   // when the mark made of its tiles changes.
-  var PIECE = 6;
+  var PIECE = 6, SPARE_PIECES = 6;
   Renderer.prototype._drawGround = function (ctx, game, camX, camY, W, H) {
     var map = game.map, dpr = this.dpr, size = PIECE * TS, g = this.ground;
     var yard = this._yardArt(game);
@@ -1452,40 +1452,42 @@ window.IronSanctuary = window.IronSanctuary || {};
       var free = g ? g.free : [];
       if (g) g.pieces.forEach(function (p) { free.push(p.cv); });
       if (g && g.dpr !== dpr) free = free.filter(letGo);
-      g = this.ground = { map: map, key: key, dpr: dpr, pieces: new Map(), free: free, camX: camX, camY: camY };
+      g = this.ground = { map: map, key: key, dpr: dpr, pieces: new Map(), free: free, camX: camX, camY: camY, frame: 0 };
     }
     var i0 = Math.floor(camX / size), i1 = Math.floor((camX + W) / size), j0 = Math.floor(camY / size), j1 = Math.floor((camY + H) / size);
     var out = { bushes: [], lava: [], hot: [], portals: [] }, i, j, p;
-    // Pieces far behind give their canvas to new ones
-    g.pieces.forEach(function (old, k) {
-      if (old.i >= i0 - 1 && old.i <= i1 + 1 && old.j >= j0 - 1 && old.j <= j1 + 1) return;
-      g.free.push(old.cv);
-      g.pieces.delete(k);
-    });
+    // As many pieces as the screen can show, and a few more: a turn back does not paint them again
+    g.most = (Math.ceil(W / size) + 1) * (Math.ceil(H / size) + 1) + SPARE_PIECES;
+    g.view = [i0, i1, j0, j1];
+    g.frame++;
 
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     for (j = j0; j <= j1; j++) for (i = i0; i <= i1; i++) {
       if (game.lava && j * size > game.lava.y + 8) continue; // all of it is under the lava
       p = this._piece(game, i, j);
+      p.seen = g.frame;
       ctx.drawImage(p.cv, Math.round((i * size - camX) * dpr), Math.round((j * size - camY) * dpr));
       for (var kind in out) for (var n = 0; n < p[kind].length; n++) out[kind].push(p[kind][n]);
     }
     ctx.restore();
 
-    // One piece ahead of the camera, so that a whole row does not have to be painted in one frame
+    // One piece ahead of the camera, so that a whole row does not have to be painted in one frame.
+    // Only when the row is near: painted too early, it would push out pieces that are still needed
     var dx = camX - g.camX, dy = camY - g.camY;
     g.camX = camX;
     g.camY = camY;
     var ahead = [];
-    if (dx) for (j = j0; j <= j1; j++) ahead.push([dx > 0 ? i1 + 1 : i0 - 1, j]);
-    if (dy) for (i = i0; i <= i1; i++) ahead.push([i, dy > 0 ? j1 + 1 : j0 - 1]);
+    var soon = size / 3;
+    if (dx > 0 ? (i1 + 1) * size - camX - W < soon : dx < 0 && camX - i0 * size < soon) for (j = j0; j <= j1; j++) ahead.push([dx > 0 ? i1 + 1 : i0 - 1, j]);
+    if (dy > 0 ? (j1 + 1) * size - camY - H < soon : dy < 0 && camY - j0 * size < soon) for (i = i0; i <= i1; i++) ahead.push([i, dy > 0 ? j1 + 1 : j0 - 1]);
     for (i = 0; i < ahead.length; i++) {
       if (g.pieces.has(ahead[i][0] * 1000 + ahead[i][1])) continue;
       this._piece(game, ahead[i][0], ahead[i][1]);
       break;
     }
-    while (g.free.length > 6) letGo(g.free.pop());
+    while (g.free.length && g.free.length + g.pieces.size > g.most) letGo(g.free.pop());
+    while (g.pieces.size > g.most) letGo(this._oldPiece(g)); // the screen has become smaller
     return out;
   };
 
@@ -1570,12 +1572,26 @@ window.IronSanctuary = window.IronSanctuary || {};
     return left > 0.66 ? 3 : (left > 0.33 ? 2 : 1);
   }
 
+  // No room for one more: the piece that was off the screen longest gives its canvas
+  Renderer.prototype._oldPiece = function (g) {
+    var v = g.view, old = null, oldKey;
+    if (g.pieces.size < g.most) return null;
+    g.pieces.forEach(function (p, key) {
+      if (p.i >= v[0] && p.i <= v[1] && p.j >= v[2] && p.j <= v[3] || old && old.seen <= p.seen) return;
+      old = p;
+      oldKey = key;
+    });
+    if (!old) return null;
+    g.pieces.delete(oldKey);
+    return old.cv;
+  };
+
   Renderer.prototype._piece = function (game, i, j) {
     var g = this.ground, key = i * 1000 + j, p = g.pieces.get(key), mark = this._pieceMark(game.map, i, j);
     if (p && p.mark === mark) return p;
     var side = Math.ceil(PIECE * TS * g.dpr) + 1; // one pixel more: no gap between two pieces
     if (!p) {
-      p = { i: i, j: j, cv: g.free.pop() || document.createElement('canvas') };
+      p = { i: i, j: j, seen: g.frame, cv: g.free.pop() || this._oldPiece(g) || document.createElement('canvas') };
       g.pieces.set(key, p);
     }
     if (p.cv.width !== side) p.cv.width = p.cv.height = side;

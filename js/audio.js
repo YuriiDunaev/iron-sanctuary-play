@@ -491,8 +491,12 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // ---------- Parts that many sounds are made of ----------
+  // Recordings of one set that were made louder or quieter than the others of it
+  var TAKES = { ping_b: 0.33, plate_c: 0.5, plate_a: 1.25, arm_c: 0.65, bone_a: 1.8, bone_c: 0.6, tin_b: 0.55, ice_a: 1.5, ice_b: 0.7 };
+
   SoundEngine.prototype._rec = function (names, g, o) {
-    return this._layer('rec', Object.assign({}, o, { name: typeof names === 'string' ? names : one(names), g: g, rate: about((o && o.rate) || 1, 0.06) }));
+    var name = typeof names === 'string' ? names : one(names);
+    return this._layer('rec', Object.assign({}, o, { name: name, g: g * (name === names ? 1 : TAKES[name] || 1), rate: about((o && o.rate) || 1, 0.06) }));
   };
 
   SoundEngine.prototype._click = function (g, f) { this._layer('noise', { f: f || 2600, type: 'highpass', dur: 0.016, g: g }); };
@@ -723,8 +727,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     steel: function (k, broken) { // it throws the shell back and rings, hard and clear
       if (!this._rec(['steel_a', 'steel_b', 'steel_c'], 0.6 * k, { dur: 0.3 })) this._body(0.25 * k, 5000, 1500, 0.05, 2);
-      if (!this._rec(['ping_a', 'ping_b'], 0.3 * k, { rate: 1.1 })) this._ring(0.05 * k, 1100, 0.3);
-      this._ring(0.1 * k, 1620, 0.6);
+      if (!this._rec(['ping_a', 'ping_b'], 0.16 * k, { rate: 0.8 })) this._ring(0.05 * k, 1100, 0.3);
+      this._ring(0.06 * k, 1020, 0.4);
       if (broken) this._rec('scrap', 0.6, { at: 0.05 });
     },
     tin: function (k) { // a light tank: thin, high, it rattles
@@ -787,7 +791,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   SoundEngine.prototype.playHit = function (isCrit, body) {
     this.playImpact(body || 'armour', { hard: isCrit ? 1.25 : 1 });
     if (isCrit && !this._tooSoon('crit', 0.06)) {
-      this._ring(0.035, 1900, 0.3);
+      this._ring(0.03, 1250, 0.25);
       this._blow(0.35, 130, 46, 0.18);
     }
   };
@@ -842,10 +846,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._teeth(0.2, 2600, 2, 0.13);
       this._blow(0.05, 150, 90, 0.06);
     },
-    aim: function () { // the turret turns tooth by tooth, then the bolt closes: from here the sniper does not turn any more (IS.STRIKES.sniper)
-      for (var a = 0; a < 5; a++) this._layer('noise', { f: 1900 + a * 130, type: 'bandpass', q: 5, dur: 0.03, g: 0.22 + a * 0.03, at: 0.3 * Math.sqrt(a / 5) });
-      if (!this._rec('bolt', 0.24, { at: 0.34 })) for (var c = 0; c < 2; c++) this._layer('noise', { f: 2400 - c * 900, type: 'bandpass', q: 2, dur: 0.06, g: 0.3, at: 0.36 + c * 0.14 });
-      this._blow(0.1, 190, 90, 0.07, 0.52);
+    aim: function () { // the heavy turret turns on its gear, then the breech closes: from here the sniper does not turn any more (IS.STRIKES.sniper)
+      this._layer('noise', { deep: true, f: 420, dur: 0.36, rise: 0.12, g: 0.34 });
+      for (var a = 0; a < 3; a++) this._layer('noise', { f: 430 + a * 40, type: 'bandpass', q: 2.5, dur: 0.05, g: 0.5, at: 0.04 + a * 0.11 });
+      this._rec('latch', 0.3, { rate: 0.62, f: 1100, at: 0.35 });
+      this._blow(0.3, 120, 54, 0.15, 0.36);
     },
     rush: function () { this._layer('tone', { from: 46, to: 110, dur: 0.6, rise: 0.1, wave: 'sawtooth', f: 800, g: 0.2, drive: 3 }); this._layer('noise', { deep: true, f: 500, to: 1400, dur: 0.6, rise: 0.3, g: 0.3 }); }, // the engine is revved
     gaze: function () { this._buzz(0.07, 92, 0.95, 0, 0.7); this._buzz(0.05, 138, 0.95, 0.1, 0.6); },
@@ -1039,10 +1044,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (SKILLS[skillId]) SKILLS[skillId].call(this);
   };
 
-  // The sniper's shot is charged: a thin clear ring
+  // The shot of the player's sniper is charged: a shell goes home into the barrel
   SoundEngine.prototype.playCharged = function () {
-    this._rec('bolt', 0.16, { rate: 1.3 });
-    this._ring(0.03, 1760, 0.3, 0.1);
+    this._rec('latch', 0.24, { rate: 0.75, f: 1300 });
+    this._blow(0.2, 130, 60, 0.12, 0.03);
+    this._layer('noise', { f: 520, type: 'bandpass', q: 1.5, dur: 0.06, g: 0.35, at: 0.03 });
   };
 
   // An elite falls: a low blow under the explosion
@@ -1118,8 +1124,20 @@ window.IronSanctuary = window.IronSanctuary || {};
     playExplosion: 'boom', playEliteDeath: 'big', playBossDeath: 'fall', playLevelUp: 'prize', playHit: 'body', playSteelHit: 'body', playBrickHit: 'wall',
     playEnemyShot: 'foe', playGold: 'gold', playKillRow: 'row'
   };
-  // The recipes of the warnings are 26 dB apart; here they are brought to one level
-  var EVEN = { fuse: 2.2, fence: 4, poison: 3, claws: 3, leap: 3, cogs: 6, sting: 4.5, steam: 1.4, balls: 1.8, ice: 1.5, aim: 0.75, saws: 0.85, ram: 0.85, gaze: 0.8, slam: 0.8, rush: 0.8, line: 1.1, arms: 0.8 };
+  // The recipes are up to 26 dB apart, so one sign shouted and another was lost. Here the sounds of a group are brought together;
+  // measured through the whole chain by the loudness for the ear (specs/rich-sound, FR-011)
+  var EVEN = {
+    playWarning: { fuse: 2.2, fence: 3.2, poison: 1.84, claws: 3, leap: 3, cogs: 6, sting: 3.19, steam: 0.94, balls: 3.04, ice: 1.01, aim: 1.25, saws: 0.49, ram: 0.48, gaze: 0.8, slam: 1.5, rush: 1.2, line: 1.1, arms: 0.8, dig: 1.5, bell: 0.75, shell: 0.7, holy: 0.75 },
+    playAlarm: 0.78,
+    playShot: { gatling: 2.5, mortar: 1.3, flame: 0.5, rockets: 0.56, acid: 2.01, shotgun: 1.52 },
+    playEnemyShot: { dune_scorpion: 0.8, crusher: 0.59, archon_tesla: 0.48, iron_lord: 0.54, gear_juggernaut: 0.49 },
+    playBossBlow: { balls: 1.6, ram: 1.72, poison: 2.43, claws: 2.51, holy: 0.61, gaze: 1.42, steam: 1.38, cogs: 0.55, fire: 0.68, blast: 2.04, other: 2.02, fence: 1.99, sting: 4.33, bell: 0.62, leap: 0.78 },
+    playSkill: { mortar: 1.4, overcharge: 0.65, fan: 2.51, flask: 0.64, nova: 0.62, shield: 0.69, turret: 0.32 },
+    playImpact: { armour: 0.6, bronze: 0.66, brass: 0.5, plate: 1.23, shield: 0.75, ice: 1.23, steel: 1.52, crystal: 0.45, tin: 0.45, drum: 1.5 },
+    playBossHorn: 0.75,
+    playLootDrop: { unique: 0.63, mythic: 0.71 },
+    playTeleport: 0.76
+  };
 
   // A place for the sound that is asked for now, or null: it is not heard
   SoundEngine.prototype._leadOf = function (name, a) {
@@ -1131,20 +1149,25 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (name === 'playImpact' && id === 'body') kind = a[0];
     if (name === 'playSteelHit') kind = 'steel';
     if (name === 'playExplosion' && a[0]) id = 'big';
-    if (name === 'playEnemyShot' && IS.BOSSES[a[0]]) { id = 'boss'; g = 0.6; }
-    if (name === 'playWarning') { kind = a[0]; g = EVEN[kind] || 1; }
-    if (name === 'playAlarm') g = 1.7;
+    if (name === 'playEnemyShot' && IS.BOSSES[a[0]]) id = 'boss';
+    if (name === 'playWarning') kind = a[0];
     if (name === 'playLootDrop' && (a[0] === 'unique' || a[0] === 'mythic')) id = 'prize';
     // What would be refused below must not take the place of another and make the fight step back
     if (name === 'playWarning' && now - (last['warn-' + kind] === undefined ? -9 : last['warn-' + kind]) < (kind === 'fuse' ? 0.26 : 0.5)) return null;
     if (name === 'playLowHp' && now - (last.low === undefined ? -9 : last.low) < 5) return null;
     if (name === 'playShot' && a[1]) id = 'turret';
+    var block = name === 'playBrickHit' ? 'wall' : a[0]; // a wall is made of what this place is made of
+    var of = name === 'playSteelHit' ? 'steel' : name === 'playHit' ? a[1] || 'armour' : name === 'playImpact' || name === 'playBrickHit' ? (this.place && this.place[block]) || block : a[0];
+    var even = EVEN[/Hit$/.test(name) && name !== 'playPlayerHit' ? 'playImpact' : name];
+    if (even && id !== 'turret' && id !== 'guard') g = typeof even === 'number' ? even : even[of] || (id === 'boss' && name === 'playEnemyShot' ? 0.6 : 1);
     var near = id === 'eagle' || this._near === undefined ? 1 : id === 'danger' || id === 'boss' ? Math.max(0.7, this._near) : this._near;
     if (this._off && (id === 'wall' || id === 'foe' || id === 'body')) return null;
     var rule = GROUPS[id], key = 'g-' + id, past = now - (last[key] === undefined ? -9 : last[key]), same = last[key + kind] !== undefined && now - last[key + kind] < (rule.whole || 0);
     // A new material is let in sooner than the same one again
     if (past < (id === 'body' && !same ? 0.18 : rule.gap)) return null;
-    if (id === 'danger' && kind === 'fuse') { same = now - (last.fuse || -9) < 1.2; last.fuse = now; if (same) g *= 0.6; }
+    // A sign that comes again and again is known by then: weaker, and nothing steps back before it
+    var again = id === 'danger' && (kind === 'fuse' ? 1.2 : kind === 'aim' ? 4 : 0);
+    if (again) { again = last['again-' + kind] !== undefined && now - last['again-' + kind] < again; last['again-' + kind] = now; if (again) g *= 0.7; }
     // The small ones: not while something important starts, and not two in the same moment
     var small = id === 'wall' || id === 'foe' || id === 'gold' || id === 'row', since = function (k) { return now - (last[k] === undefined ? -9 : last[k]); };
     if (small && (since('small') < 0.25 || since('g-danger') < 0.35 || since('g-hurt') < 0.15 || since('g-big') < 0.25)) return null;
@@ -1165,7 +1188,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     while (mine.length >= rule.max) mine.shift().in.gain.setTargetAtTime(0, now, 0.03);
     var voice = { in: into, out: out, n: 0 };
     mine.push(voice);
-    if (rule.duck && !(id === 'danger' && kind === 'fuse' && same) && !(id === 'hurt' && a[0] < 0.03) && near > 0.4) this._duck(rule.duck[0], rule.duck[1]);
+    if (rule.duck && !again && !(id === 'hurt' && a[0] < 0.03) && near > 0.4) this._duck(rule.duck[0], rule.duck[1]);
     return { voice: voice, brief: brief ? rule.brief : 0 };
   };
 

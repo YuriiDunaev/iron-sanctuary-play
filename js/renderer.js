@@ -3896,6 +3896,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     for (var i = 0; i < b.rays.length; i++) {
       var ray = b.rays[i], a = p.turretAngle + ray.off;
       var x = p.x + Math.cos(p.turretAngle) * 20 - Math.sin(p.turretAngle) * ray.lat, y = p.y + Math.sin(p.turretAngle) * 20 + Math.cos(p.turretAngle) * ray.lat;
+      if (ray.lat === undefined) { a = ray.angle; x = ray.x; y = ray.y; } // from a wall, not from the barrel
       var ex = x + Math.cos(a) * ray.len, ey = y + Math.sin(a) * ray.len;
       this._drawBeam(ctx, x, y, ex, ey, color, width, alpha, true);
       if (b.heat > 0.6) this._drawBolt(ctx, x, y, ex, ey, '#d9ccff', 2, 0.5 * b.heat);
@@ -3924,7 +3925,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.ellipse(pr.x + 2, pr.y + 8, len * 0.32, r * 0.6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.translate(pr.x, pr.y - up * 62);
+    ctx.translate(pr.x, pr.y - up * (pr.hop ? 26 : 62));
     ctx.rotate(pr.angle);
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.8;

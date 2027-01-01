@@ -3479,9 +3479,10 @@ window.IronSanctuary = window.IronSanctuary || {};
       var back = function () { self.crewPick = null; self.renderCommandCenter(); };
       grid.appendChild(manCard(man, '', gearButton('', say('Назад'), back)));
       man.perks[asked.tier].options.forEach(function (opt) {
+        opt = IS.gunPerk(opt, p.stats.cannonStyle);
         var btn = document.createElement('button');
         btn.className = 'tank-card trick-card' + (p.crew[man.id][asked.tier] === opt.id ? ' chosen' : '');
-        btn.innerHTML = IS.Icons.trick(opt.id, 'trick-pic') + '<b>' + opt.name + '</b><span>' + opt.desc + '</span>';
+        btn.innerHTML = IS.Icons.trick(opt.art || opt.id, 'trick-pic') + '<b>' + opt.name + '</b><span>' + opt.desc + '</span>';
         btn.onclick = function () { if (g.selectCrewPerk(man.id, asked.tier, opt.id)) back(); };
         grid.appendChild(btn);
       });
@@ -3511,13 +3512,13 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
       var card = manCard(def, '<div class="upg-pips" title="' + ranks[Math.min(ranks.length, m.level) - 1] + '">' + marks + '</div>', button);
       ['tier1', 'tier2'].forEach(function (t) {
-        var opt = IS.crewPerk(def.id, t, m[t]);
+        var opt = IS.gunPerk(IS.crewPerk(def.id, t, m[t]), p.stats.cannonStyle);
         if (!opt) return;
         var btn = document.createElement('button');
         btn.className = 'tank-card trophy-btn';
         btn.title = opt.name + ': ' + opt.desc;
         btn.setAttribute('aria-label', opt.name);
-        btn.innerHTML = IS.Icons.trick(opt.id, 'tank-card-pic');
+        btn.innerHTML = IS.Icons.trick(opt.art || opt.id, 'tank-card-pic');
         btn.onclick = function () { open(def, t); };
         card.querySelector('.crew-tricks').appendChild(btn);
       });

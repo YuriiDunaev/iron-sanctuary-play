@@ -1425,6 +1425,30 @@ window.IronSanctuary = window.IronSanctuary || {};
     hold_breath: { far: 300, rate: 1.6 }
   };
 
+  // What a skill of the gunner is on a cannon where the usual one would do nothing. The id in the save stays,
+  // so the skill follows the cannon and nothing is chosen anew
+  IS.GUN_PERKS = {
+    mortar: {
+      ricochet_shot: { art: 'bomb_hop', name: say('Отскок'), desc: say('Бомба подпрыгивает и взрывается ещё раз'), far: 74, time: 0.34, share: 0.45, splash: 0.85 },
+      ap_shells: { art: 'down_hatch', name: say('Точно в люк'), desc: say('Прямое попадание бьёт сильнее'), gun: 1.8 },
+      inferno_crits: { name: say('Адские криты'), desc: say('После крита огонь горит дольше'), fire: 2 }
+    },
+    disc: {
+      ap_shells: { art: 'disc_fury', name: say('Раскрутка'), desc: say('С каждым врагом диск бьёт сильнее'), grow: 0.2, most: 2, size: 0.35 },
+      ricochet_shot: { art: 'disc_orbit', name: say('Последний круг'), desc: say('Вернувшись, диск облетает танк'), far: 68, time: 0.6, share: 0.6 }
+    },
+    ball: {
+      ap_shells: { art: 'ball_big', name: say('Большое ядро'), desc: say('Ядро крупнее и задевает больше врагов'), size: 1.5, most: 16.5 },
+      ricochet_shot: { art: 'ball_aim', name: say('Верный отскок'), desc: say('От стены ядро летит прямо во врага'), sight: 380 }
+    },
+    orb: { ap_shells: { art: 'orb_storm', name: say('Большая гроза'), desc: say('Шар достаёт дальше и бьёт больше врагов'), most: 6, reach: 130 } },
+    beam: { ricochet_shot: { name: say('Рикошет'), desc: say('Луч отражается от стен'), share: 0.7, reach: 0.7 } }
+  };
+  IS.gunPerk = function (opt, style) {
+    var own = opt && IS.GUN_PERKS[style] && IS.GUN_PERKS[style][opt.id];
+    return own ? { id: opt.id, art: own.art || opt.id, name: own.name, desc: own.desc } : opt;
+  };
+
   // A skill by its id, also one from a saved run that the main one no longer offers
   IS.crewPerk = function (roleId, tier, id) {
     var lists = IS.TANK_CLASSES.map(function (c) { return IS.crewOf(c.id); }).concat([IS.CREW_ROSTER]);

@@ -3655,7 +3655,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // Общий залп: turrets of the suite repeat the shells that the tank has just fired, each at its own target
   Game.prototype._salvo = function (from) {
-    var p = this.player, self = this, shells = this.projectiles.slice(from), way = IS.GUN_WAYS.beam;
+    var p = this.player, self = this, shells = this.projectiles.slice(from).filter(function (pr) { return !pr.mirrored; }), way = IS.GUN_WAYS.beam;
     this.turrets.forEach(function (t) {
       if (!t.suite || t.hp <= 0) return;
       t.salvoAt = self.time;
@@ -3920,7 +3920,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (style === 'beam') {
       p.beam = { life: 0.2, rays: [], heat: p.beam ? p.beam.heat : 0, on: p.beam ? p.beam.on : 0 };
       // Warmed by what the barrel looks at, however many beams there are
-      this._warmBeam(p.beam, this._castBeam(muzzleX, muzzleY, p.turretAngle, way.reach).en, shotInterval);
+      var look = this._castBeam(muzzleX, muzzleY, p.turretAngle, way.reach), back = this._mirrorRay(muzzleX, muzzleY, p.turretAngle, look);
+      this._warmBeam(p.beam, look.en || (back && back.en), shotInterval);
     }
     var firstShell = this.projectiles.length;
     for (var i = 0; i < fireCount; i++) {
@@ -3945,7 +3946,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       var pSpd = style === 'flame' ? s.projSpeed * U.rand(0.92, 1.16) : s.projSpeed;
       var pRad = (style === 'heavy' || style === 'drill' ? 7.8 : (style === 'flame' ? 6.5 : (style === 'gatling' || style === 'shotgun' ? 3.8 : 4.8))) + (s.projSizeBonus || 0);
       if (way) pRad = way.radius + (s.projSizeBonus || 0);
-      var missed = false;
+      if (style === 'ball' && p.hasPerk('gunner', 'ap_shells')) pRad = Math.min(IS.GUN_PERKS.ball.ap_shells.most, pRad * IS.GUN_PERKS.ball.ap_shells.size); // never larger than a tank
+      var missed = false, mirror = null;
       var life = style === 'flame' ? 0.56 : (style === 'shotgun' ? 0.95 : (style === 'gatling' ? 1.35 : 2.1)), lob = null;
       if (way) life = way.life;
       var aim = U.dist(p.x, p.y, this.mouse.worldX, this.mouse.worldY);
@@ -3957,6 +3959,8 @@ window.IronSanctuary = window.IronSanctuary || {};
         var ray = this._castBeam(sx, sy, ang, way.reach);
         dmg *= way.cold + way.heat * p.beam.heat;
         p.beam.rays.push({ lat: latOff, off: offAngle, len: ray.len, hit: ray.hit });
+        mirror = this._mirrorRay(sx, sy, ang, ray);
+        if (mirror) p.beam.rays.push(mirror);
         missed = !ray.hit; // turrets of a common salvo repeat it at their own targets
         if (missed && !p.talents.eng_salvo) continue;
         // The shell of a beam is born at its end, so it hits as any other
@@ -4002,6 +4006,15 @@ window.IronSanctuary = window.IronSanctuary || {};
         color: color
       }));
       if (missed) this.projectiles[this.projectiles.length - 1].missed = true;
+      // The second part of the beam is a shell of its own, so neither of them bounces as others do: it would hit twice
+      if (mirror) this.projectiles[this.projectiles.length - 1].ricochetLeft = 0;
+      if (mirror && mirror.hit) {
+        var second = Object.assign(Object.create(IS.Projectile.prototype), this.projectiles[this.projectiles.length - 1], {
+          x: mirror.x + Math.cos(mirror.angle) * mirror.len, y: mirror.y + Math.sin(mirror.angle) * mirror.len, hitIds: {}, damage: dmg * IS.GUN_PERKS.beam.ricochet_shot.share, mirrored: true
+        });
+        this._aimShell(second, mirror.angle);
+        this.projectiles.push(second);
+      }
     }
     if (p.talents.eng_salvo) {
       this._salvo(firstShell);
@@ -6673,6 +6686,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         pr.damage *= pr.way.grow;
         pr.hitIds = {};
         pr.altarHit = null;
+        this._aimBall(pr);
       } else pr.ricochetLeft--;
       this.spawnShockRing(pr.x, pr.y, 24, pr.color);
       return false;
@@ -7184,6 +7198,13 @@ window.IronSanctuary = window.IronSanctuary || {};
       p.energy = Math.min(p.stats.maxEnergy, p.energy + p.stats.maxEnergy * IS.CREW_PERKS.common_circuit.energy);
       this.lightningArcs.push({ x1: pr.by.x, y1: pr.by.y, x2: p.x, y2: p.y, life: 0.16, maxLife: 0.16, color: '#b69cff' });
     }
+    // Точно в люк: the bomb falls on the enemy itself and not beside
+    if (pr.lob && !pr.stray && p.hasPerk('gunner', 'ap_shells') && U.dist(pr.x, pr.y, en.x, en.y) <= en.radius + pr.radius) {
+      hitDmg *= IS.GUN_PERKS.mortar.ap_shells.gun;
+      this.spawnShockRing(en.x, en.y, en.radius + 12, '#fff0c2');
+      this.spawnParticles(en.x, en.y, '#ffe6a3', 9, 210);
+      IS.Sound.at(en.x, en.y).playSteelHit();
+    }
     en.stung = true;
     en.takeDamage(hitDmg, pr.isCrit, this, false, hitFromAng);
     if (en.hp <= 0) {
@@ -7281,6 +7302,20 @@ window.IronSanctuary = window.IronSanctuary || {};
     return { len: reach, hit: false, en: null };
   };
 
+  // Рикошет of a beam: its second part, from the wall that the first one has met. Null without the skill or the wall
+  Game.prototype._mirrorRay = function (x, y, ang, ray) {
+    var rule = IS.GUN_PERKS.beam.ricochet_shot;
+    if (!ray.hit || ray.en || !this.player.hasPerk('gunner', 'ricochet_shot')) return null;
+    var ex = x + Math.cos(ang) * ray.len, ey = y + Math.sin(ang) * ray.len, nx = ex + Math.cos(ang) * 8, ny = ey + Math.sin(ang) * 8;
+    var col = Math.floor(nx / TS), row = Math.floor(ny / TS), c0 = Math.floor(ex / TS), r0 = Math.floor(ey / TS);
+    if (!this.map.isSolidForBullet(col, row) || (c0 === col && r0 === row)) return null;
+    var side = c0 !== col && (r0 === row || this.map.isSolidForBullet(col, r0)), up = r0 !== row && (c0 === col || this.map.isSolidForBullet(c0, row));
+    if (!side && !up) side = up = true; // right into a corner
+    var turned = Math.atan2(up ? -Math.sin(ang) : Math.sin(ang), side ? -Math.cos(ang) : Math.cos(ang));
+    var part = this._castBeam(ex, ey, turned, IS.GUN_WAYS.beam.reach * rule.reach);
+    return { x: ex, y: ey, angle: turned, len: part.len, hit: part.hit, en: part.en };
+  };
+
   // The longer the beam stays on one enemy, the stronger it is
   Game.prototype._warmBeam = function (beam, en, dt) {
     var on = en ? en.uid : 0;
@@ -7294,7 +7329,15 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (pr.style === 'disc') {
       if (!pr.returning && pr.age >= w.out) this._turnDisc(pr);
       if (pr.returning) {
-        if (U.dist(pr.x, pr.y, p.x, p.y) < p.radius + 10) return true;
+        if (pr.lap) return this._circleDisc(pr, dt);
+        if (U.dist(pr.x, pr.y, p.x, p.y) < p.radius + 10) {
+          if (!p.hasPerk('gunner', 'ricochet_shot')) return true;
+          pr.lap = { a: pr.angle, left: IS.GUN_PERKS.disc.ricochet_shot.time };
+          pr.damage *= IS.GUN_PERKS.disc.ricochet_shot.share;
+          pr.hitIds = {};
+          pr.altarHit = null;
+          return this._circleDisc(pr, dt);
+        }
         this._aimShell(pr, Math.atan2(p.y - pr.y, p.x - pr.x));
       }
     } else if (pr.style === 'rockets') {
@@ -7305,8 +7348,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       pr.pulse = (pr.pulse || 0) - dt;
       if (pr.pulse > 0) return false;
       pr.pulse = w.gap;
-      var near = this.enemies.filter(function (e) { return e.hp > 0 && !self._offGround(e) && U.dist(pr.x, pr.y, e.x, e.y) < w.reach + e.radius && !(pr.stray && self._sleepsOn(e)); })
-        .sort(function (a, b) { return U.dist(pr.x, pr.y, a.x, a.y) - U.dist(pr.x, pr.y, b.x, b.y); }).slice(0, w.most);
+      var storm = p.hasPerk('gunner', 'ap_shells') && !pr.stray ? IS.GUN_PERKS.orb.ap_shells : w;
+      var near = this.enemies.filter(function (e) { return e.hp > 0 && !self._offGround(e) && U.dist(pr.x, pr.y, e.x, e.y) < storm.reach + e.radius && !(pr.stray && self._sleepsOn(e)); })
+        .sort(function (a, b) { return U.dist(pr.x, pr.y, a.x, a.y) - U.dist(pr.x, pr.y, b.x, b.y); }).slice(0, storm.most);
       var full = pr.damage;
       pr.damage = full * w.share;
       near.forEach(function (e) {
@@ -7321,11 +7365,45 @@ window.IronSanctuary = window.IronSanctuary || {};
     return false;
   };
 
+  // Раскрутка: every enemy makes the disc stronger, larger and hotter
+  Game.prototype._spinDisc = function (pr) {
+    var rule = IS.GUN_PERKS.disc.ap_shells, full = (rule.most - 1) / rule.grow, was = 1 + rule.grow * pr.spun;
+    if (pr.spun >= full) return;
+    pr.spun++;
+    pr.damage *= (1 + rule.grow * pr.spun) / was;
+    pr.radius *= (1 + rule.size * pr.spun / full) / (1 + rule.size * (pr.spun - 1) / full);
+    this.spawnParticles(pr.x, pr.y, '#ffb347', 4 + pr.spun * 2, 190);
+  };
+
+  // Последний круг: the disc goes once round the tank, wherever it drives
+  Game.prototype._circleDisc = function (pr, dt) {
+    var p = this.player, rule = IS.GUN_PERKS.disc.ricochet_shot, lap = pr.lap;
+    if (lap.left <= 0 || p.dead) return true;
+    lap.left -= dt;
+    lap.a += Math.PI * 2 / rule.time * dt;
+    pr.life = Math.max(pr.life, 0.1);
+    pr.vx = (p.x + Math.cos(lap.a) * rule.far - pr.x) / dt;
+    pr.vy = (p.y + Math.sin(lap.a) * rule.far - pr.y) / dt;
+    pr.angle = lap.a + Math.PI / 2;
+    return false;
+  };
+
   Game.prototype._aimShell = function (pr, angle) {
     var speed = Math.hypot(pr.vx, pr.vy);
     pr.angle = angle;
     pr.vx = Math.cos(angle) * speed;
     pr.vy = Math.sin(angle) * speed;
+  };
+
+  // Верный отскок: a ball that has come off a wall flies at the nearest enemy it can reach
+  Game.prototype._aimBall = function (pr) {
+    if (pr.stray || !this.player.hasPerk('gunner', 'ricochet_shot')) return;
+    var self = this, best = null, far = IS.GUN_PERKS.ball.ricochet_shot.sight;
+    this.enemies.forEach(function (e) {
+      var d = U.dist(pr.x, pr.y, e.x, e.y);
+      if (e.hp > 0 && d < far && !self._offGround(e) && !self._sleepsOn(e) && self.map.hasLineOfSight(pr.x, pr.y, e.x, e.y) && !self._wallStops(pr.x, pr.y, e.x, e.y)) { best = e; far = d; }
+    });
+    if (best) this._aimShell(pr, Math.atan2(best.y - pr.y, best.x - pr.x));
   };
 
   // On the way back a disc goes over walls and hits everybody once more
@@ -7397,8 +7475,28 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (o.kind === 'tesla_pylon' && U.dist(pr.x, pr.y, o.x, o.y) <= pr.splash + o.radius) this._triggerTeslaPylon(o);
     }, this);
     IS.Sound.at(pr.x, pr.y).playExplosion(false);
-    this.fires.push({ x: pr.x, y: pr.y, radius: pr.splash * 0.85, life: pr.way.fire, maxLife: pr.way.fire, dps: Math.max(1, Math.round(pr.damage * pr.way.burn)) });
-    if (this.fires.length > 14) this.fires.shift();
+    if (pr.hop) return;
+    var p = this.player, perks = IS.GUN_PERKS.mortar;
+    var time = pr.way.fire * (pr.isCrit && p.hasPerk('gunner', 'inferno_crits') ? perks.inferno_crits.fire : 1);
+    this.fires.push({ x: pr.x, y: pr.y, radius: pr.splash * 0.85, life: time, maxLife: time, dps: Math.max(1, Math.round(pr.damage * pr.way.burn)) });
+    if (this.fires.length > 14) { // the one that would go out first makes room
+      var weak = this.fires.reduce(function (a, b) { return b.life < a.life ? b : a; });
+      this.fires.splice(this.fires.indexOf(weak), 1);
+    }
+    if (!pr.stray && p.hasPerk('gunner', 'ricochet_shot')) this._hopPot(pr, perks.ricochet_shot);
+  };
+
+  // Отскок: the bomb flies on a little, lower and weaker. It leaves no fire of its own, or it would push out the old ones
+  Game.prototype._hopPot = function (pr, rule) {
+    var way = Math.atan2(pr.lob.y - pr.lob.y0, pr.lob.x - pr.lob.x0), edge = TS * 1.5;
+    this.projectiles.push(Object.assign(Object.create(IS.Projectile.prototype), pr, {
+      hop: true, hitIds: {}, age: 0, life: rule.time, maxLife: rule.time, damage: pr.damage * rule.share, splash: pr.splash * rule.splash, procCoeff: pr.procCoeff * rule.share,
+      lob: {
+        x0: pr.x, y0: pr.y,
+        x: U.clamp(pr.x + Math.cos(way) * rule.far, edge, this.map.width - edge),
+        y: U.clamp(pr.y + Math.sin(way) * rule.far, edge, this.map.height - edge)
+      }
+    }));
   };
 
   Game.prototype._updateFires = function (dt) {
@@ -7502,6 +7600,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             pr.hitIds = {};
             pr.altarHit = null;
             this.spawnShockRing(pr.x, pr.y, 24, pr.color);
+            this._aimBall(pr);
           }
           continue;
         }
@@ -7622,6 +7721,7 @@ window.IronSanctuary = window.IronSanctuary || {};
               consumed = true;
               break;
             }
+            if (pr.way && pr.style === 'disc' && p.hasPerk('gunner', 'ap_shells')) this._spinDisc(pr);
             if (pr.way && pr.style === 'harpoon' && en.hp > 0 && en.tier !== 'boss' && !en.fixed) this._pin(pr, en, hitDmg);
             if (pr.drill && en.hp > 0) {
               this.drills.push({ en: en, damage: hitDmg * IS.DRILL.bite, left: pr.drill, timer: IS.DRILL.gap, angle: pr.angle, size: pr.radius });

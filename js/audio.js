@@ -4,6 +4,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   function SoundEngine() {
     this.ctx = null;
     this.ear = null;   // who listens: the tank of the player
+    this.view = null;  // what of the field is seen: { camX, camY, viewW, viewH }
     this.place = null; // of what the walls of the floor are made: { wall, block }
     this.shell = null; // the shell that flies now, see playImpact
     // The player's switches outlive the page
@@ -160,6 +161,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     wet.connect(this.musicMaster);
     var beside = this.ctx.createGain(); // the effects are louder than the music was made for
     beside.gain.value = 1.7;
+    this.beside = beside;
     this.musicMaster.connect(beside);
     beside.connect(this.out);
 
@@ -317,6 +319,16 @@ window.IronSanctuary = window.IronSanctuary || {};
   var BUSY = 40, FULL = 64;   // layers at once: from BUSY on no tails, from FULL on nothing but short ones
   var MADE = 1.8;             // the plain tones and noises beside the layers
   var SOFT = {};
+  var CEIL = new Float32Array(2048); // straight up to 0.7, then it bends
+  for (var ci = 0; ci < 2048; ci++) { var cx = ci / 1023.5 - 1, ca = Math.abs(cx); CEIL[ci] = (ca < 0.7 ? ca : 0.7 + 0.25 * Math.tanh((ca - 0.7) / 0.25)) * (cx < 0 ? -1 : 1); }
+  var BUSES = {
+    danger: { eq: [['highpass', 70]] },
+    own:    { eq: [['highpass', 40], ['peaking', 2400, 7]], echo: 1 },
+    boom:   { eq: [['highpass', 45]], echo: 1 },
+    hits:   { eq: [['highpass', 170]] },
+    far:    { eq: [['highpass', 160], ['lowpass', 2600]] }, // walls and shots of enemies
+    gain:   { eq: [['highpass', 250]] }                     // loot, gold, rows, levels
+  };
 
   function soft(k) {
     if (!SOFT[k]) {
@@ -353,30 +365,32 @@ window.IronSanctuary = window.IronSanctuary || {};
       e[Math.floor((0.067 - c * 0.009) * sr)] += 0.5;
     }
 
-    var bus = this.fx = ctx.createGain(), press = ctx.createDynamicsCompressor(), top = ctx.createWaveShaper(), end = ctx.createGain();
-    var thin = ctx.createBiquadFilter(), echo = ctx.createConvolver(), wet = ctx.createGain();
-    press.threshold.value = -16;
-    press.ratio.value = 4;
-    press.knee.value = 10;
-    press.attack.value = 0.004;
-    press.release.value = 0.16;
-    top.curve = soft(1.3);
-    end.gain.value = 0.5;
-    thin.type = 'highpass';
-    thin.frequency.value = 180;
-    echo.buffer = ir;
-    wet.gain.value = 0.3;
-    bus.connect(press);
-    bus.connect(thin);
-    thin.connect(echo);
-    echo.connect(wet);
-    wet.connect(press);
-    press.connect(top);
-    top.connect(end);
-    end.connect(this.out);
+    // Each kind of sound has its own way, its own range and its own ducking; they meet before one limiter that works only on peaks
+    var all = this.fx = ctx.createGain(), limit = ctx.createDynamicsCompressor(), top = ctx.createWaveShaper(), end = ctx.createGain();
+    var echo = ctx.createConvolver(), thin = ctx.createBiquadFilter(), wet = ctx.createGain(), self = this;
+    all.gain.value = 0.8;
+    limit.threshold.value = -8; limit.knee.value = 4; limit.ratio.value = 12; limit.attack.value = 0.002; limit.release.value = 0.1;
+    end.gain.value = 0.85; // takes back the make-up gain of the browser
+    top.curve = CEIL;
+    echo.buffer = ir; thin.type = 'highpass'; thin.frequency.value = 250; wet.gain.value = 0.14;
+    thin.connect(echo); echo.connect(wet); wet.connect(all);
+    all.connect(limit); limit.connect(end); end.connect(top); top.connect(this.out);
+    this.bus = {}; this._voices = {}; this._down = {};
+    Object.keys(BUSES).forEach(function (id) {
+      var b = BUSES[id], first = ctx.createGain(), last = ctx.createGain(), node = first;
+      (b.eq || []).forEach(function (q) {
+        var f = ctx.createBiquadFilter();
+        f.type = q[0]; f.frequency.value = q[1];
+        if (q[2]) f.gain.value = q[2];
+        node.connect(f); node = f;
+      });
+      node.connect(last); last.connect(all);
+      if (b.echo) { var send = ctx.createGain(); send.gain.value = b.echo; last.connect(send); send.connect(thin); }
+      self.bus[id] = { in: first, out: last };
+    });
 
     // The recordings. Until they are read, and where they cannot be, the made sounds are heard in their place
-    var self = this, files = IS.SOUND_FILES || {};
+    var files = IS.SOUND_FILES || {};
     this.recs = {};
     Object.keys(files).forEach(function (name, i) {
       setTimeout(read, 10 * Math.floor(i / 4), name); // a few at a time: the first press must not stop the picture
@@ -398,8 +412,12 @@ window.IronSanctuary = window.IronSanctuary || {};
   SoundEngine.prototype.at = function (x, y) {
     var ear = this.ear;
     if (!ear) return this;
-    this._pan = Math.max(-0.6, Math.min(0.6, (x - ear.x) / 700));
-    this._near = 0.3 + 0.7 * Math.max(0, 1 - Math.max(0, Math.hypot(x - ear.x, y - ear.y) - 120) / 800);
+    this._pan = Math.max(-0.7, Math.min(0.7, (x - ear.x) / 600));
+    this._far = Math.hypot(x - ear.x, y - ear.y);
+    // Off the screen. At the edge of the map, as beside the Eagle, the player is not in the middle of it
+    var view = this.view || { camX: ear.x - 640, camY: ear.y - 400, viewW: 1280, viewH: 800 };
+    this._off = x < view.camX - 40 || x > view.camX + view.viewW + 40 || y < view.camY - 40 || y > view.camY + view.viewH + 40;
+    this._near = 1 / (1 + Math.pow(Math.max(0, this._far - 120) / 330, 1.5)); // -3 dB at 300, -6 at 450, -9 at 600
     return this;
   };
 
@@ -410,9 +428,13 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (this.muted || !ctx || !this.fx) return false;
     var rec = kind === 'rec' && this.recs[o.name], busy = this._busy || 0;
     if (kind === 'rec' && !rec) return false;
-    var dur = rec ? Math.min(o.dur || 9, (rec.buf.duration - rec.from) / (o.rate || 1)) : o.dur;
+    var dur = rec ? Math.min(o.dur || 9, (rec.buf.duration - rec.from) / (o.rate || 1)) : o.dur, lead = this._lead;
+    if (lead && lead.brief) { // one of many: only its beginning
+      if (o.at > lead.brief * 0.75) return true;
+      dur = Math.min(dur, lead.brief);
+    }
     if (busy >= FULL && dur > 0.15 || busy >= BUSY && dur > 0.5) return true; // dropped on purpose: nothing has to stand in for it
-    var t = ctx.currentTime + (o.at || 0), g = o.g * (this._near === undefined ? 1 : this._near) * (this._up || 1), src, line, next;
+    var t = ctx.currentTime + (o.at || 0), g = o.g * (this._up || 1), src, line, next;
     var add = function (node) { line.connect(node); line = node; };
     if (kind === 'tone') {
       src = ctx.createOscillator();
@@ -444,19 +466,15 @@ window.IronSanctuary = window.IronSanctuary || {};
     var rise = o.rise || 0.001;
     next.gain.setValueAtTime(0.0001, t);
     next.gain.linearRampToValueAtTime(g, t + rise);
-    if (rec && !o.dur) next.gain.setValueAtTime(g, t + Math.max(rise, dur - 0.02)); // a recording ends by itself
+    if (rec && !o.dur && !(lead && lead.brief)) next.gain.setValueAtTime(g, t + Math.max(rise, dur - 0.02)); // a recording ends by itself
     else next.gain.exponentialRampToValueAtTime(Math.max(0.0001, g * 0.006), t + Math.max(rise + 0.01, dur));
     next.gain.linearRampToValueAtTime(0.00001, t + Math.max(rise + 0.01, dur) + 0.01);
     add(next);
-    if (this._pan && ctx.createStereoPanner) {
-      next = ctx.createStereoPanner();
-      next.pan.value = this._pan;
-      add(next);
-    }
-    line.connect(this.fx);
-    var self = this;
+    var voice = lead && lead.voice, self = this;
+    line.connect(voice ? voice.in : this.fx);
+    if (voice) voice.n++;
     this._busy = busy + 1;
-    src.onended = function () { self._busy--; line.disconnect(); };
+    src.onended = function () { self._busy--; line.disconnect(); if (voice && !--voice.n) voice.out.disconnect(); };
     if (rec) src.start(t, rec.from);
     else if (kind === 'noise') src.start(t, rnd());
     else src.start(t);
@@ -643,7 +661,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     for (var i = 0; i < n; i++) this._layer('noise', { f: about(4600, 0.4), type: 'highpass', dur: about(0.014, 0.6), g: about(g, 0.5), at: (at || 0) + rnd() * over });
   };
 
-  SoundEngine.prototype.playShot = function (style) {
+  // turret: a helper of the player shoots, not the player
+  SoundEngine.prototype.playShot = function (style, turret) {
     (SHOTS[style] || SHOTS.standard).call(this);
   };
 
@@ -831,7 +850,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     rush: function () { this._layer('tone', { from: 46, to: 110, dur: 0.6, rise: 0.1, wave: 'sawtooth', f: 800, g: 0.2, drive: 3 }); this._layer('noise', { deep: true, f: 500, to: 1400, dur: 0.6, rise: 0.3, g: 0.3 }); }, // the engine is revved
     gaze: function () { this._buzz(0.07, 92, 0.95, 0, 0.7); this._buzz(0.05, 138, 0.95, 0.1, 0.6); },
     fence: function () { this._rattle(0.05, 820, 8, 0.09, 0.07); }, // a chain runs
-    slam: function () { this._layer('tone', { from: 50, to: 95, dur: 0.85, rise: 0.2, wave: 'sawtooth', f: 500, g: 0.2, drive: 2 }); this._teeth(0.12, 700, 6, 0.7); },
+    slam: function () { this._layer('tone', { from: 50, to: 95, dur: 0.85, rise: 0.2, wave: 'sawtooth', f: 500, g: 0.2, drive: 2 }); this._teeth(0.3, 850, 6, 0.7); },
     saws: function () { // the saw spins up
       this._layer('noise', { f: 900, to: 3400, type: 'bandpass', q: 1.2, dur: 0.85, rise: 0.55, g: 0.22 });
       this._layer('tone', { from: 48, to: 120, dur: 0.85, rise: 0.3, wave: 'sawtooth', f: 900, g: 0.14, drive: 3 });
@@ -855,7 +874,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     blast: function () { this._layer('noise', { f: 3800, type: 'highpass', dur: 0.95, rise: 0.6, g: 0.06 }); for (var i = 0; i < 4; i++) this._blow(0.14 + i * 0.05, 92, 50, 0.13, 0.9 * Math.sqrt(i / 4)); },
     sting: function () { for (var i = 0; i < 9; i++) this._layer('noise', { f: about(3300, 0.1), type: 'bandpass', q: 3, dur: 0.03, g: 0.08 + i * 0.015, at: 0.8 * Math.sqrt(i / 9) }); }, // the tail rattles
     claws: function () { this._teeth(0.2, 1500, 4, 0.36); this._rec('sheet_b', 0.1, { rate: 1.2 }); },
-    dig: function () { this._noise(1.5, 260, 0.2, 'lowpass'); this._layer('tone', { from: 46, to: 70, dur: 1.5, wave: 'sawtooth', f: 400, g: 0.1, drive: 2 }); },
+    dig: function () { this._noise(1.5, 260, 0.2, 'lowpass'); this._layer('tone', { from: 46, to: 70, dur: 1.5, wave: 'sawtooth', f: 400, g: 0.1, drive: 2 }); this._crumbs(0.22, 850, 10, 1.3); },
     bell: function () { if (!this._rec('bong', 0.16, { rate: 0.7 })) this._ring(0.05, 196, 0.8); this._tone(196, 196, 0.8, 'sine', 0.05); },
     cogs: function () { this._teeth(0.16, 1100, 7, 0.7); this._rattle(0.025, 620, 7, 0.1, 0.05); },
     steam: function () { this._noise(0.85, 2400, 0.09, 'bandpass'); },
@@ -936,7 +955,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   SoundEngine.prototype.playLowHp = function () {
     if (this._tooSoon('low', 5)) return;
     // The heart of the machine knocks
-    for (var i = 0; i < 2; i++) { this._blow(0.6, 82, 44, 0.16, i * 0.22); this._ring(0.05, 220, 0.3, i * 0.22); }
+    for (var i = 0; i < 2; i++) { this._blow(0.6, 82, 44, 0.16, i * 0.22); this._ring(0.05, 220, 0.3, i * 0.22); this._layer('noise', { f: 900, type: 'bandpass', q: 1.5, dur: 0.07, g: 0.7, at: i * 0.22 }); } // the last one is for a small loudspeaker
   };
 
   // kind: what was in it, 'cryo' or 'acid'
@@ -1069,16 +1088,115 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Object.assign(IS.SOUND_KINDS, { foes: Object.keys(ENEMY_SHOTS), warnings: Object.keys(WARNINGS), blows: Object.keys(BLOW_BODY), skills: Object.keys(SKILLS) });
 
-  // The side and the distance belong to one sound: whatever it was, the next one starts without them
+  // ---------- Who is heard (specs/rich-sound, A Clear Fight) ----------
+  // bus, g: trim; gap: seconds between two; whole: sooner than that it is brief (seconds) and weaker (again);
+  // max: how many at once, the oldest is let go; duck: what steps back, to what level, for how long
+  var GROUPS = {
+    danger: { bus: 'danger', g: 1.3, gap: 0.12, max: 3, duck: [{ own: 0.55, boom: 0.45, hits: 0.35, far: 0.3, gain: 0.3, music: 0.6 }, 0.35] },
+    hurt:   { bus: 'danger', g: 1.2,  gap: 0.22, whole: 0.6, brief: 0.2, again: 0.7, max: 2, duck: [{ own: 0.7, boom: 0.5, hits: 0.4, far: 0.35, gain: 0.35 }, 0.18] },
+    boss:   { bus: 'danger', g: 1.25, gap: 0.2, max: 2, duck: [{ own: 0.55, boom: 0.45, hits: 0.4, far: 0.3, gain: 0.3, music: 0.6 }, 0.3] },
+    shot:   { bus: 'own',    g: 0.8,  gap: 0.15, whole: 0.25, brief: 0.15, again: 0.75, max: 1 },
+    skill:  { bus: 'own',    g: 0.7,  gap: 0.35, max: 1, whole: 1.2, brief: 0.3, again: 0.7, duck: [{ hits: 0.6, far: 0.5 }, 0.15] },
+    boom:   { bus: 'boom',   g: 0.5,  gap: 0.25, whole: 1, brief: 0.25, again: 0.7, max: 1, duck: [{ hits: 0.5, far: 0.5 }, 0.1] },
+    big:    { bus: 'boom',   g: 0.5,  gap: 0.45, whole: 1.8, brief: 0.4, again: 0.6, max: 1, duck: [{ hits: 0.4, far: 0.4, gain: 0.5, music: 0.7 }, 0.22] },
+    fall:   { bus: 'boom',   g: 0.6,  gap: 0,    max: 1, duck: [{ own: 0.6, hits: 0.3, far: 0.3, gain: 0.4, music: 0.4 }, 1.2] },
+    eagle:  { bus: 'danger', g: 0.5,  gap: 1.2,  max: 1 },
+    guard:  { bus: 'danger', g: 0.5,  gap: 0.4, max: 1 },
+    body:   { bus: 'hits',   g: 0.42, gap: 0.3,  whole: 0.7, brief: 0.13, again: 0.65, max: 1 },
+    wall:   { bus: 'far',    g: 0.28, gap: 0.6,  whole: 1.5, brief: 0.1, again: 0.7, max: 1 },
+    foe:    { bus: 'far',    g: 0.6,  gap: 0.4,  whole: 0.8, brief: 0.18, again: 0.7, max: 1 },
+    turret: { bus: 'far',    g: 0.7,  gap: 0.4,  max: 1 },
+    gold:   { bus: 'gain',   g: 0.6,  gap: 0.6,  max: 1 },
+    row:    { bus: 'gain',   g: 0.8,  gap: 0.6,  max: 1 },
+    prize:  { bus: 'gain',   g: 0.8,  gap: 0.4,  max: 1 }, // a level, a find worth running for
+    gain:   { bus: 'gain',   g: 0.7,  gap: 1,    max: 1 }
+  };
+  var ROOM = { danger: 99, hurt: 99, boss: 99, shot: 99, eagle: 99, fall: 99, prize: 99, big: 8, body: 8, boom: 7, skill: 7, gain: 7 };
+  var LEAD = {
+    playWarning: 'danger', playAlarm: 'danger', playLowHp: 'danger', playTeleport: 'danger', playBossHorn: 'danger',
+    playBossBlow: 'boss', playPlayerHit: 'hurt', playShot: 'shot', playSkill: 'skill', playCharged: 'skill',
+    playExplosion: 'boom', playEliteDeath: 'big', playBossDeath: 'fall', playLevelUp: 'prize', playHit: 'body', playSteelHit: 'body', playBrickHit: 'wall',
+    playEnemyShot: 'foe', playGold: 'gold', playKillRow: 'row'
+  };
+  // The recipes of the warnings are 26 dB apart; here they are brought to one level
+  var EVEN = { fuse: 2.2, fence: 4, poison: 3, claws: 3, leap: 3, cogs: 6, sting: 4.5, steam: 1.4, balls: 1.8, ice: 1.5, aim: 0.75, saws: 0.85, ram: 0.85, gaze: 0.8, slam: 0.8, rush: 0.8, line: 1.1, arms: 0.8 };
+
+  // A place for the sound that is asked for now, or null: it is not heard
+  SoundEngine.prototype._leadOf = function (name, a) {
+    if (this.muted) return null;
+    if (!this.bus) return {}; // the tests have no buses: the sound is played plainly
+    var now = this.ctx.currentTime, last = this._last = this._last || {}, id = LEAD[name] || 'gain', kind = '', g = 1;
+    if (name === 'playImpact') id = a[0] === 'bronze' ? 'eagle' : a[0] === 'wall' || a[0] === 'block' ? 'wall' : a[0] === 'shield' && this._near === undefined ? 'guard' : 'body';
+    if (name === 'playHit') kind = a[1] || 'armour';
+    if (name === 'playImpact' && id === 'body') kind = a[0];
+    if (name === 'playSteelHit') kind = 'steel';
+    if (name === 'playExplosion' && a[0]) id = 'big';
+    if (name === 'playEnemyShot' && IS.BOSSES[a[0]]) { id = 'boss'; g = 0.6; }
+    if (name === 'playWarning') { kind = a[0]; g = EVEN[kind] || 1; }
+    if (name === 'playAlarm') g = 1.7;
+    if (name === 'playLootDrop' && (a[0] === 'unique' || a[0] === 'mythic')) id = 'prize';
+    // What would be refused below must not take the place of another and make the fight step back
+    if (name === 'playWarning' && now - (last['warn-' + kind] === undefined ? -9 : last['warn-' + kind]) < (kind === 'fuse' ? 0.26 : 0.5)) return null;
+    if (name === 'playLowHp' && now - (last.low === undefined ? -9 : last.low) < 5) return null;
+    if (name === 'playShot' && a[1]) id = 'turret';
+    var near = id === 'eagle' || this._near === undefined ? 1 : id === 'danger' || id === 'boss' ? Math.max(0.7, this._near) : this._near;
+    if (this._off && (id === 'wall' || id === 'foe' || id === 'body')) return null;
+    var rule = GROUPS[id], key = 'g-' + id, past = now - (last[key] === undefined ? -9 : last[key]), same = last[key + kind] !== undefined && now - last[key + kind] < (rule.whole || 0);
+    // A new material is let in sooner than the same one again
+    if (past < (id === 'body' && !same ? 0.18 : rule.gap)) return null;
+    if (id === 'danger' && kind === 'fuse') { same = now - (last.fuse || -9) < 1.2; last.fuse = now; if (same) g *= 0.6; }
+    // The small ones: not while something important starts, and not two in the same moment
+    var small = id === 'wall' || id === 'foe' || id === 'gold' || id === 'row', since = function (k) { return now - (last[k] === undefined ? -9 : last[k]); };
+    if (small && (since('small') < 0.25 || since('g-danger') < 0.35 || since('g-hurt') < 0.15 || since('g-big') < 0.25)) return null;
+    if (id === 'wall' && since('g-body') < 0.5 || id === 'body' && since('g-big') < 0.12) return null;
+    if (id === 'boom' && since('g-big') < 0.4) return null;
+    // No more than that in one second, whatever happens; danger and the gun of the player are not counted out
+    var heard = last.heard = (last.heard || []).filter(function (t) { return now - t < 1 && t <= now; });
+    if (heard.length >= (ROOM[id] || (small ? 4 : 6))) return null;
+    if (id !== 'shot') heard.push(now);
+    if (small || id === 'body') last.small = now;
+    last[key] = last[key + kind] = now;
+    var brief = rule.whole && (kind && id === 'body' ? same : past < rule.whole);
+    // One sound has one gain and one side, so it can be let go as a whole
+    var ctx = this.ctx, into = ctx.createGain(), out = into, all = this._voices = this._voices || {}, mine = all[id] = (all[id] || []).filter(function (v) { return v.n > 0; });
+    into.gain.value = rule.g * g * near * (brief ? rule.again : 1);
+    if (this._pan && ctx.createStereoPanner) { out = ctx.createStereoPanner(); out.pan.value = this._pan; into.connect(out); }
+    out.connect(this.bus[rule.bus].in);
+    while (mine.length >= rule.max) mine.shift().in.gain.setTargetAtTime(0, now, 0.03);
+    var voice = { in: into, out: out, n: 0 };
+    mine.push(voice);
+    if (rule.duck && !(id === 'danger' && kind === 'fuse' && same) && !(id === 'hurt' && a[0] < 0.03) && near > 0.4) this._duck(rule.duck[0], rule.duck[1]);
+    return { voice: voice, brief: brief ? rule.brief : 0 };
+  };
+
+  // Each bus steps back by its own measure and comes back by itself; a weaker call does not lift a deeper one
+  SoundEngine.prototype._duck = function (who, hold) {
+    var t = this.ctx.currentTime, down = this._down = this._down || {}, self = this;
+    Object.keys(who).forEach(function (id) {
+      var node = id === 'music' ? self.beside : self.bus[id].out, d = down[id], full = id === 'music' ? 1.7 : 1;
+      if (!node) return;
+      var to = who[id], until = t + hold;
+      if (d && d.until > t) { to = Math.min(to, d.to); until = Math.max(until, d.until); }
+      down[id] = { to: to, until: until };
+      node.gain.cancelScheduledValues(t);
+      node.gain.setTargetAtTime(to * full, t, 0.012);
+      node.gain.setTargetAtTime(full, until, 0.11);
+    });
+  };
+
   Object.keys(SoundEngine.prototype).filter(function (n) { return /^play/.test(n); }).forEach(function (n) {
     var play = SoundEngine.prototype[n];
     SoundEngine.prototype[n] = function () {
-      this._deep = (this._deep || 0) + 1; // one sound may call another
-      try { return play.apply(this, arguments); } finally {
-        if (!--this._deep) this._pan = this._near = this._up = undefined;
+      var outer = !this._deep; // one sound may call another
+      if (outer) this._lead = this.ctx ? this._leadOf(n, arguments) : null;
+      this._deep = (this._deep || 0) + 1;
+      try { if (!outer || this._lead) return play.apply(this, arguments); } finally {
+        var voice = outer && this._lead && this._lead.voice;
+        if (voice && !voice.n) voice.out.disconnect(); // nothing was played: no sound will end and free it
+        if (!--this._deep) this._pan = this._near = this._far = this._off = this._up = this._lead = undefined;
       }
     };
   });
-
   IS.Sound = new SoundEngine();
+
 })(window.IronSanctuary);

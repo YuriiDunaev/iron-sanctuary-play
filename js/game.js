@@ -1585,6 +1585,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (IS.LATE_PLACES.indexOf(this.map.theme) !== -1) this.map.theme = this.placeOf(this.map.theme.id);
     IS.Sound.place = this.map.theme;
     IS.Sound.ear = this.player;
+    IS.Sound.view = this;
     if (this.placesSeen.indexOf(this.map.theme.id) === -1) {
       this.placesSeen.push(this.map.theme.id);
       if (this.map.theme.home) this.placesSeen.push(this.map.theme.home);
@@ -2992,7 +2993,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.shakeScreen(1);
       if (bend) this.slowMo = M.slowTime;
     } else if (en.tier !== 'normal') {
-      IS.Sound.playEliteDeath();
+      IS.Sound.at(en.x, en.y).playEliteDeath();
       if (bend && this.stopWait <= 0) {
         this.hitStop = M.stopTime;
         this.stopWait = M.stopWait;
@@ -4617,7 +4618,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             brickPower: 1,
             color: iceShells ? '#8ef8ff' : t.suite ? '#c3a6ff' : '#ffe066'
           }));
-          IS.Sound.playShot('gatling');
+          IS.Sound.at(t.x, t.y).playShot('gatling', true);
         }
       }
     }
@@ -6253,7 +6254,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           this._detonateKamikaze(e);
           continue;
         }
-        if (!targetIsEagle && distToTarget < 230) IS.Sound.playWarning('fuse');
+        if (!targetIsEagle && distToTarget < 230) IS.Sound.at(e.x, e.y).playWarning('fuse');
       }
 
       if (e.tier === 'boss') {
@@ -6457,7 +6458,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     e.strikeOn = 'warn';
     e.strikeTimer = IS.STRIKES[e.typeId].warn;
     e.strikeAngle = angle;
-    IS.Sound.playWarning({ sniper: 'aim', scout: 'rush', heavy: 'slam', flamer: 'fire', shieldbearer: 'unfold' }[e.typeId]);
+    IS.Sound.at(e.x, e.y).playWarning({ sniper: 'aim', scout: 'rush', heavy: 'slam', flamer: 'fire', shieldbearer: 'unfold' }[e.typeId]);
   };
 
   Game.prototype._endStrike = function (e) {
@@ -8041,7 +8042,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (en.isRival || en.isConvoy) IS.Contracts.note(this, 'guest', { rival: en.isRival, convoy: en.isConvoy });
     }
     var isBig = en.tier === 'boss' || en.tier === 'unique';
-    IS.Sound.at(en.x, en.y).playExplosion(isBig);
+    if (en.tier === 'normal') IS.Sound.at(en.x, en.y).playExplosion(false); // an elite and a boss have a death of their own
     this._feelKill(en);
     this.spawnParticles(en.x, en.y, en.trim || '#ff8a33', isBig ? 36 : 16, isBig ? 220 : 140);
     this.spawnShockRing(en.x, en.y, isBig ? 95 : 42, en.trim || '#ff9c38');

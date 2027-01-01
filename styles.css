@@ -2675,6 +2675,13 @@ body.touch .crb-content em { margin: 8px 0 12px; font-size: 17px; }
 
 .art-icon.bare { border: 0; border-radius: 0; background: none; box-shadow: none; object-fit: contain; } /* no background of its own */
 .art-icon.on-black { border: 0; background: none; box-shadow: none; mix-blend-mode: lighten; } /* painted on black */
+/* A large picture on black without a frame: what is painted up to its edge (a chain, a lightning, a log) goes out softly, not in a cut */
+.deal-pic[src*="trophy_"], .art-icon.on-black:is(.pick-pic, .tank-pick-pic) {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent), linear-gradient(transparent, #000 15%, #000 85%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent), linear-gradient(transparent, #000 15%, #000 85%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
 .art-icon.xs { width: 17px; height: 17px; margin-right: 4px; vertical-align: -3px; }
 .art-icon.sm { width: 22px; height: 22px; margin-right: 5px; vertical-align: -5px; }
 .art-icon.md { width: 32px; height: 32px; }

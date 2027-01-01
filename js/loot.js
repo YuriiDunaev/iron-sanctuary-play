@@ -159,6 +159,11 @@ window.IronSanctuary = window.IronSanctuary || {};
   // What the thing says about itself, written anew in the language of the game: after a save is loaded, and when a new one is made
   function renew(item) {
     if (!item || !BASES[item.slot]) return item;
+    // Melted from two first things, it is a find like any other: it has its picture and may go to the vault
+    if (item.fused && item.isStarter) {
+      if (item.slot !== 'cannon') item.kind = getItemKind(item);
+      delete item.isStarter;
+    }
     if (!item.named) item.named = IS.OldNames.read(item);
     item.name = titleOf(item);
     [item.affixes, item.full && item.full.affixes].forEach(function (list) {

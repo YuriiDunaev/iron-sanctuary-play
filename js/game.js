@@ -449,8 +449,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       raw = JSON.parse(this.metaText || 'null');
       if (raw) {
         def.glory = raw.glory || 0;
-        def.unlockedClasses = Array.isArray(raw.unlockedClasses) && raw.unlockedClasses.length ? raw.unlockedClasses : ['paladin'];
-        def.selectedClass = raw.selectedClass || 'paladin';
+        // A broken profile: only tanks that exist, and the chosen one is among the opened
+        def.unlockedClasses = IS.TANK_CLASSES.map(function (c) { return c.id; }).filter(function (id) { return id === 'paladin' || Array.isArray(raw.unlockedClasses) && raw.unlockedClasses.indexOf(id) !== -1; });
+        def.selectedClass = def.unlockedClasses.indexOf(raw.selectedClass) !== -1 ? raw.selectedClass : 'paladin';
         def.bestFloor = raw.bestFloor || 0;
         def.bestKills = raw.bestKills || 0;
         def.manualFire = raw.manualFire === true;
@@ -4986,7 +4987,19 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
       if (!overlaps) return { x: cx, y: cy };
     }
-    return { x: wx, y: wy };
+    return this._collidesMap(wx, wy, 16, false, false) ? this._nearTile(wx, wy) : { x: wx, y: wy };
+  };
+
+  // Chance has found nothing, as in a passage of one tile: the middle of the nearest tile with room
+  Game.prototype._nearTile = function (wx, wy) {
+    var best = { x: wx, y: wy }, least = Infinity;
+    for (var r = 1; r < this.map.rows - 1; r++) for (var c = 1; c < this.map.cols - 1; c++) {
+      var x = c * TS + TS / 2, y = r * TS + TS / 2, d = U.dist(wx, wy, x, y);
+      if (d >= least || this._collidesMap(x, y, 16, false, false)) continue;
+      least = d;
+      best = { x: x, y: y };
+    }
+    return best;
   };
 
   // ==================== TACTICAL ALTARS, FLOOR MODES, PROPS, EVENTS, CATACLYSMS & EVOLUTIONS ====================

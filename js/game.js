@@ -1094,6 +1094,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     renewFloorIds(fs, m.theme);
     // Older saves have an anvil on the map: now it is plain floor
     m.tiles = fs.tiles.map(function (row) { return row.map(function (t) { return t === T.ANVIL ? T.FLOOR : t; }); });
+    // A floor saved before the place had its landmarks stays without them
+    m.landmarks = m.landmarks.filter(function (l) {
+      for (var r = l.r0; r <= l.r1; r++) for (var c = l.c0; c <= l.c1; c++) if (m.inLandmark(l, c, r) && m.tiles[r][c] !== T.STEEL) return false;
+      return true;
+    });
     m.tileHp = fs.tileHp;
     m.tileMaxHp = fs.tileMaxHp;
     m.explored = fs.explored.map(function (row) { return row.split('').map(function (v) { return v === '1'; }); });

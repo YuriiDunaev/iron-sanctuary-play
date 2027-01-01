@@ -328,7 +328,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     sunken_crypt: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'hot.png'],
     storm_spire: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png'],
     frost_ring: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png'],
-    lava_bridges: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png'],
+    lava_bridges: ['floor.webp', 'core.webp', 'wall.webp', 'steel.png', 'steel_2.png', 'steel_side.png', 'anvil.webp', 'furnace.webp', 'flow.webp', 'crust.webp', 'lobes.webp', 'post.webp', 'bridge.webp', 'chain.webp'],
     blood_cathedral: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'hot.png']
   };
   var places = {};

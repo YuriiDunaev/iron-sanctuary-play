@@ -102,6 +102,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       roman: 'II',
       layout: 'lava_bridges',
       views: ['lava_bridges', 'lava_bridges_hammer', 'lava_bridges_furnace'],
+      floorLight: 2, // its cast iron is painted darker than the other floors
       shortDesc: say('Река лавы, 3 узких моста и периодические приливы магмы.'),
       floorA: '#261412',
       floorB: '#301916',

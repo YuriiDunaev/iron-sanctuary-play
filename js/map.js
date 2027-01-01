@@ -39,6 +39,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.rails = []; // of the city: tram tracks { r } from side to side or { c, r0, r1 } from north to south
     this.towers = []; // of the city: searchlights { c, r, mid, swing }, each stands on a block of steel and falls with it
     this.belts = []; // of the factory: { c0, c1, r0, r1, dir }, tiles; dir 1: to the right
+    this.landmarks = []; // things larger than a block (specs/epic-places/): { art, c0, r0, c1, r1, round }, tiles; nothing breaks them
+    this.bridges = []; // over molten metal, from north to south: { c, r0, r1 }, the middle column and the tiles with metal below
+    this.posts = []; // blocks of steel that look like posts of a bridge { c, r }; each breaks as common steel does
     this.rooms = [];
     this.eagleTile = { c: Math.floor(this.cols / 2), r: this.rows - 4 };
     this.eagleOverridePos = null; // Used by Eagle Evacuation (Escort) floor mode!
@@ -97,14 +100,18 @@ window.IronSanctuary = window.IronSanctuary || {};
       var bridges = [8, 22, 35];
       for (var bi = 0; bi < bridges.length; bi++) {
         this._carveRect(bridges[bi] - 1, 14, bridges[bi] + 1, 18, T.FLOOR);
-        // Steel bridge guard posts
-        this._safeSet(bridges[bi] - 2, 14, T.STEEL);
-        this._safeSet(bridges[bi] + 2, 14, T.STEEL);
+        this.bridges.push({ c: bridges[bi], r0: 15, r1: 17 });
+        // Steel posts at the four corners of a bridge
+        [[-2, 14], [2, 14], [-2, 18], [2, 18]].forEach(function (at) {
+          this.posts.push({ c: bridges[bi] + at[0], r: at[1] });
+          this._safeSet(bridges[bi] + at[0], at[1], T.STEEL);
+        }, this);
       }
       // Brick foundry smelters & cover walls
       for (var fy = 9; fy <= 22; fy += 5) {
         if (fy >= 14 && fy <= 18) continue;
         for (var fx = 6; fx <= this.cols - 7; fx += 8) {
+          if (fx === 22 && fy > 18) continue; // it would close the middle bridge between its posts
           this._safeSet(fx, fy, T.STEEL);
           this._safeSet(fx + 1, fy, T.BRICK);
           this._safeSet(fx - 1, fy, T.BRICK);
@@ -120,6 +127,13 @@ window.IronSanctuary = window.IronSanctuary || {};
       ];
       this._carveCorridor(ec, er - 4, 22, 21, 2);
       this._carveCorridor(22, 10, pc, pr + 3, 2);
+      // East of the middle bridge the river is a lake with the great anvil in it: the convoy goes up the middle
+      for (var ly = 12; ly <= 19; ly++) {
+        for (var lk = 25; lk <= 32; lk++) this._safeSet(lk, ly, T.LAVA);
+      }
+      this._landmark('anvil', 26, 14, 31, 17, true);
+      // Furnaces burn in the northern wall
+      [5, 11, 30, 36].forEach(function (fc) { this._landmark('furnace', fc, 5, fc + 2, 6); }, this);
     } else if (layout === 'frost_ring') {
       // FLOOR 3: Frozen Frost Crypt — giant icy ring arena + central glacial island + slippery ICE speedways!
       this._carveRect(4, 7, this.cols - 5, this.rows - 9, T.FLOOR);
@@ -575,6 +589,10 @@ window.IronSanctuary = window.IronSanctuary || {};
       });
     }
 
+    if (this.landmarks.length) {
+      this.torches = this.torches.filter(function (t) { return !this.isSolidForTank(Math.floor(t.x / TS), Math.floor(t.y / TS)); }, this);
+    }
+
     // Reveal starting Sanctuary Citadel on minimap
     this.revealAround(ec * TS + TS / 2, er * TS + TS / 2, 9);
   };
@@ -643,6 +661,30 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (Math.abs(c - this.eagleTile.c) <= 3 && Math.abs(r - this.eagleTile.r) <= 3) return;
     if (Math.abs(c - this.portalTile.c) <= 2 && Math.abs(r - this.portalTile.r) <= 2) return;
     this.setTile(c, r, tile);
+  };
+
+  DungeonMap.prototype._landmark = function (art, c0, r0, c1, r1, round) {
+    var l = { art: art, c0: c0, r0: r0, c1: c1, r1: r1, round: !!round };
+    for (var r = r0; r <= r1; r++) {
+      for (var c = c0; c <= c1; c++) if (this.inLandmark(l, c, r)) this.setTile(c, r, T.STEEL);
+    }
+    this.landmarks.push(l);
+  };
+
+  // A round one leaves its four corners to what is around it
+  DungeonMap.prototype.inLandmark = function (l, c, r) {
+    return c >= l.c0 && c <= l.c1 && r >= l.r0 && r <= l.r1 && !(l.round && (c === l.c0 || c === l.c1) && (r === l.r0 || r === l.r1));
+  };
+
+  DungeonMap.prototype.onBridge = function (c, r) {
+    return this.bridges.some(function (b) { return Math.abs(c - b.c) <= 1 && r >= b.r0 && r <= b.r1; });
+  };
+
+  DungeonMap.prototype.landmarkAt = function (c, r) {
+    for (var i = 0; i < this.landmarks.length; i++) {
+      if (this.inLandmark(this.landmarks[i], c, r)) return this.landmarks[i];
+    }
+    return null;
   };
 
   DungeonMap.prototype.setTile = function (c, r, type) {
@@ -715,7 +757,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // volley: shared by all shells of one shot of the player's gun. A brick that was whole before the
   // shot is left standing with 1 point (specs/brick-strength/).
   DungeonMap.prototype.damageTile = function (c, r, brickPower, canBreakSteel, volley) {
-    if (c <= 0 || r <= 0 || c >= this.cols - 1 || r >= this.rows - 1) {
+    if (c <= 0 || r <= 0 || c >= this.cols - 1 || r >= this.rows - 1 || this.landmarkAt(c, r)) {
       return { hit: true, destroyed: false, steel: true };
     }
     var t = this.tiles[r][c];

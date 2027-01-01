@@ -185,7 +185,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   Renderer.prototype._dropOldArt = function (name) {
     var self = this;
     this.lastTheme = name;
-    ['flames', 'lightCache', 'softCache', 'outCache'].forEach(function (kind) {
+    ['flames', 'lightCache', 'softCache', 'outCache', 'rankHulls', 'stills'].forEach(function (kind) {
       Object.keys(self[kind] || {}).forEach(function (k) { if (self[kind][k]) letGo(self[kind][k]); });
       self[kind] = {};
     });
@@ -946,6 +946,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     var camY = Math.round(game.camY + jolt * Math.sin(game.time * 89 + 1));
     this.signs = (map.theme.light && map.theme.light.signs) || 1;
     this.dpr = dpr;
+    this.viewW = W;
+    this.viewH = H;
     this.camX = camX;
     this.camY = camY;
     var now = game.time + (game.waitClock || 0);
@@ -2082,12 +2084,35 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // Field object with its shadow.
+  // What does not change is painted once and then put as one picture: lines and letters cost much more than a picture.
+  // `halfW` and `halfH` are how far it reaches from its middle, `grow` makes it larger
+  Renderer.prototype._still = function (ctx, key, halfW, halfH, paint, grow) {
+    var art = (this.stills = this.stills || {})[key], px = 3, w = halfW * (grow || 1), h = halfH * (grow || 1), smooth = ctx.imageSmoothingEnabled;
+    if (!art) {
+      art = this.stills[key] = document.createElement('canvas');
+      art.width = halfW * 2 * px;
+      art.height = halfH * 2 * px;
+      var c = art.getContext('2d');
+      c.scale(px, px);
+      c.translate(halfW, halfH);
+      paint(c);
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(art, -w, -h, w * 2, h * 2);
+    ctx.imageSmoothingEnabled = smooth;
+  };
   Renderer.prototype._drawPaintedProp = function (ctx, name, shadowR, isHit, glow, color) {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    ctx.beginPath();
-    ctx.ellipse(2, shadowR * 0.6, shadowR, shadowR * 0.55, 0, 0, Math.PI * 2);
-    ctx.fill();
-    IS.Sprites.draw(ctx, name, { flash: isHit ? 0.85 : 0, glow: glow || null, color: color || null });
+    if (!IS.Sprites.image(name)) return;
+    var half = Math.ceil(IS.Sprites.MANIFEST[name][0] * 0.66) + 8;
+    this._still(ctx, name + shadowR + glow + color, half, half, function (c) { // with its light and its shadow
+      c.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      c.beginPath();
+      c.ellipse(2, shadowR * 0.6, shadowR, shadowR * 0.55, 0, 0, Math.PI * 2);
+      c.fill();
+      IS.Sprites.draw(c, name, { glow: glow || null, color: color || null });
+    });
+    if (isHit) IS.Sprites.white(ctx, name, 0.85);
   };
 
   Renderer.prototype._drawChest = function (ctx, ch, now) {
@@ -2130,10 +2155,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var ready = prp.cooldown <= 0;
       this._drawPaintedProp(ctx, 'prop_pylon', 12, false, ready ? '#c48aff' : null);
       if (ready) {
-        ctx.font = '700 9px "Fira Sans", "Trebuchet MS", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#d4a6ff';
-        ctx.fillText(say('Тесла'), 0, -30);
+        this._word(ctx, say('Тесла'), 700, 9, '#d4a6ff', -30);
       }
     }
     ctx.restore();
@@ -2249,18 +2271,25 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // The shape of a role, 12 px
   Renderer.prototype._drawRoleMark = function (ctx, role, x, y) {
-    this.rolePaths = this.rolePaths || {};
-    var path = this.rolePaths[role] || (this.rolePaths[role] = new Path2D(IS.ROLES[role].glyph));
-    ctx.save();
-    ctx.translate(x - 5.5, y - 5.5);
-    ctx.scale(11 / 24, 11 / 24);
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = '#080506';
-    ctx.stroke(path);
-    ctx.fillStyle = IS.ROLES[role].color;
-    ctx.fill(path);
-    ctx.restore();
+    this.roleArt = this.roleArt || {};
+    var cv = this.roleArt[role], side = 15, px = 4; // the sign is 11 wide, its dark edge goes around it
+    if (!cv) {
+      cv = this.roleArt[role] = document.createElement('canvas');
+      cv.width = cv.height = side * px;
+      var c = cv.getContext('2d'), path = new Path2D(IS.ROLES[role].glyph);
+      c.scale(px, px);
+      c.translate((side - 11) / 2, (side - 11) / 2);
+      c.scale(11 / 24, 11 / 24);
+      c.lineJoin = 'round';
+      c.lineWidth = 6;
+      c.strokeStyle = '#080506';
+      c.stroke(path);
+      c.fillStyle = IS.ROLES[role].color;
+      c.fill(path);
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(cv, x - side / 2, y - side / 2, side, side);
   };
 
   Renderer.prototype._drawSigns = function (ctx, game) {
@@ -2346,14 +2375,19 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // What each altar does now, as a beam from it to those it works on
   Renderer.prototype._drawAltarWork = function (ctx, game, now) {
-    var self = this;
+    var self = this, x0 = this.camX - 20, y0 = this.camY - 20, x1 = this.camX + game.viewW + 20, y1 = this.camY + game.viewH + 20;
+    // Most crystals are far away: a beam or a ring that does not touch the screen is not drawn
+    var seen = function (ax, ay, bx, by) { return Math.max(ax, bx) > x0 && Math.min(ax, bx) < x1 && Math.max(ay, by) > y0 && Math.min(ay, by) < y1; };
     game.altars.forEach(function (al) {
       var col = (IS.ALTAR_ROLES[al.role] || {}).color, to = [], top = al.y - 15, breath = 0.75 + 0.25 * Math.sin(now * 3 + al.pulse);
       if (al.role === 'shield') to = game.altars.filter(function (o) { return o !== al; });
       if (al.role === 'blood') to = game.enemies.filter(function (e) { return e.hp > 0 && e.hp < e.maxHp && IS.UTILS.dist(al.x, al.y, e.x, e.y) < 260; });
       if (al.role === 'wrath') to = game.raidWarning ? [game.raidWarning] : game.enemies.filter(function (e) { return e.raider; }).slice(0, 4);
-      to.forEach(function (o) { self._drawBeam(ctx, al.x, top, o.x, o.y - (o.role ? 15 : 0), col, 5, 0.55 * breath, true); });
-      if (al.role === 'abyss') { // the darkness goes up and spreads over the floor
+      to.forEach(function (o) {
+        var y = o.y - (o.role ? 15 : 0);
+        if (seen(al.x, top, o.x, y)) self._drawBeam(ctx, al.x, top, o.x, y, col, 5, 0.55 * breath, true);
+      });
+      if (al.role === 'abyss' && seen(al.x - 220, top - 260, al.x + 220, top + 220)) { // the darkness goes up and spreads over the floor
         for (var k = 0; k < 3; k++) {
           var way = (now * 0.35 + k / 3) % 1;
           ctx.save();
@@ -2382,6 +2416,19 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.restore();
   };
 
+  // A word under or over a thing, as a picture. Until its font has come it is written anew, not kept in another font
+  Renderer.prototype._word = function (ctx, word, weight, size, color, y) {
+    var font = weight + ' ' + size + 'px "Fira Sans", "Trebuchet MS", sans-serif', write = function (c) {
+      c.font = font;
+      c.textAlign = 'center';
+      c.fillStyle = color;
+      c.fillText(word, 0, 0);
+    };
+    ctx.translate(0, y);
+    if (document.fonts && !document.fonts.check(font, word)) write(ctx);
+    else this._still(ctx, word + weight + size + color, 64, size + 2, write);
+    ctx.translate(0, -y);
+  };
   Renderer.prototype._drawAltar = function (ctx, al, now, shieldActive) {
     ctx.save();
     ctx.translate(al.x, al.y);
@@ -2391,9 +2438,11 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // Protective shield dome if a Shield Altar is alive and protecting this altar!
     if (shieldActive && al.role !== 'shield') {
-      ctx.strokeStyle = 'rgba(100, 195, 255, 0.72)';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.arc(0, -8, 34, 0, Math.PI * 2); ctx.stroke();
+      this._still(ctx, 'dome', 36, 44, function (c) {
+        c.strokeStyle = 'rgba(100, 195, 255, 0.72)';
+        c.lineWidth = 2.2;
+        c.beginPath(); c.arc(0, -8, 34, 0, Math.PI * 2); c.stroke();
+      });
     }
 
     // Every crystal sits in what tells its work: a shield, a bowl of blood, a brazier, a ring of claws
@@ -2406,10 +2455,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // Tactical Role label
     if (al.roleMeta) {
-      ctx.font = '800 10px "Fira Sans", "Trebuchet MS", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = col;
-      ctx.fillText(al.roleMeta.name, 0, 39);
+      this._word(ctx, al.roleMeta.name, 800, 10, col, 39);
     }
 
     // Health bar
@@ -3131,34 +3177,41 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // Armour kit that shows how far the enemy has grown by this floor.
-  Renderer.prototype._drawRankKit = function (ctx, hull, rank, hit) {
-    var art = rank.kit ? this._rankPlates(hull, 'rank_' + rank.kit) : null;
+  Renderer.prototype._drawRankHull = function (ctx, hull, rank, hit) {
+    var art = this._rankHull(hull, rank);
     if (!art) return;
-    var m = IS.Sprites.MANIFEST[hull], k = m[0] / Math.max(art.width, art.height), alpha = ctx.globalAlpha;
-    var w = art.width * k, h = art.height * k, smooth = ctx.imageSmoothingEnabled;
+    var m = IS.Sprites.MANIFEST[hull], k = m[0] / art.long, smooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.globalAlpha = alpha * (1 - hit);
-    ctx.drawImage(art, -w * m[1], -h * m[2], w, h);
-    ctx.globalAlpha = alpha;
+    ctx.drawImage(art, -(art.width - 2 * art.pad) * k * m[1] - art.pad * k, -(art.height - 2 * art.pad) * k * m[2] - art.pad * k, art.width * k, art.height * k);
     ctx.imageSmoothingEnabled = smooth;
+    if (hit > 0) IS.Sprites.white(ctx, hull, hit);
   };
 
-  // Plates of the rank, cut to the shape of the hull: the rank is seen and the shape stays its own.
-  // Made once for every hull and rank.
-  Renderer.prototype._rankPlates = function (hull, kit) {
-    this.plates = this.plates || {};
-    var key = hull + kit;
-    if (this.plates[key]) return this.plates[key];
-    var im = IS.Sprites.image(hull), plates = IS.Sprites.image(kit);
-    if (!im || !plates) return null;
-    var cv = document.createElement('canvas'), c = cv.getContext('2d');
-    cv.width = im.width;
-    cv.height = im.height;
-    c.drawImage(im, 0, 0);
-    c.globalCompositeOperation = 'source-in';
-    c.drawImage(plates, -1, -1, im.width + 2, im.height + 2);
-    this.plates[key] = cv;
+  // The hull with the light of its rank under it and the plates of the rank on it, in one picture. The plates are cut to
+  // the shape of the hull: the rank is seen and the shape stays its own. Made once for every hull and rank of a floor.
+  Renderer.prototype._rankHull = function (hull, rank) {
+    this.rankHulls = this.rankHulls || {};
+    var key = hull + rank.kit + rank.glow;
+    if (this.rankHulls[key]) return this.rankHulls[key];
+    var im = IS.Sprites.image(hull), plates = rank.kit ? IS.Sprites.image('rank_' + rank.kit) : null;
+    if (!im || rank.kit && !plates) return null;
+    var cv = document.createElement('canvas'), c = cv.getContext('2d'), w = im.width, h = im.height, light = rank.glow && IS.Sprites.outline(hull, rank.glow);
+    cv.long = Math.max(w, h);
+    cv.pad = light ? light.pad : 0;
+    cv.width = w + cv.pad * 2;
+    cv.height = h + cv.pad * 2;
+    if (plates) {
+      c.drawImage(im, cv.pad, cv.pad);
+      c.globalCompositeOperation = 'source-in';
+      c.drawImage(plates, cv.pad - 1, cv.pad - 1, w + 2, h + 2);
+      c.globalCompositeOperation = 'destination-over';
+    }
+    c.drawImage(im, cv.pad, cv.pad);
+    c.globalCompositeOperation = 'destination-over';
+    c.globalAlpha = 0.8;
+    if (light) c.drawImage(light.img, 0, 0, cv.width, cv.height);
+    this.rankHulls[key] = cv;
     return cv;
   };
 
@@ -3421,8 +3474,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (e.hasFrontShield && e.strikeOn && e.wing) this._drawWings(ctx, e, scale, hit);
     var rankGlow = 0.8 + 0.1 * Math.sin(now * 2 + r);
     if (legs) this._drawWalker(ctx, e, hullArt, { flash: hit }, come);
-    else IS.Sprites.draw(ctx, hullArt, { flash: hit, glow: rank.glow, glowAlpha: rankGlow });
-    if (e.tier !== 'boss' && !e.fixed) this._drawRankKit(ctx, hullArt, rank, hit);
+    else if (boss || e.fixed) IS.Sprites.draw(ctx, hullArt, { flash: hit, glow: rank.glow, glowAlpha: rankGlow });
+    else this._drawRankHull(ctx, hullArt, rank, hit);
     this._drawElitePart(ctx, trait, e.typeId, false, { flash: hit });
     this._drawEnemyLiveParts(ctx, e, now);
     this._drawBossLights(ctx, e, 'hull', now);
@@ -3672,15 +3725,28 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // One light of a beam along x. taper: so many px of each end fade out and grow thin
   Renderer.prototype._beamStrip = function (ctx, color, len, half, alpha, taper) {
-    var art = this._softArt('beam', color), end = Math.min(taper, len * 0.4), n = 6;
+    var art = this._softArt('beam', color), end = Math.min(taper, len * 0.4);
     ctx.globalAlpha = alpha;
     ctx.drawImage(art, end, -half, len - end * 2, half * 2);
-    for (var i = 0; end && i < n; i++) {
-      var k = (i + 0.5) / n, h = half * Math.sqrt(k), w = end / n;
-      ctx.globalAlpha = alpha * k;
-      ctx.drawImage(art, i * w, -h, w, h * 2);
-      ctx.drawImage(art, len - (i + 1) * w, -h, w, h * 2);
+    if (!end) return;
+    var tips = this._beamTips(color), w = tips.width / 2;
+    ctx.drawImage(tips, 0, 0, w, tips.height, 0, -half, end, half * 2);
+    ctx.drawImage(tips, w, 0, w, tips.height, len - end, -half, end, half * 2);
+  };
+
+  // Both ends of a beam in one picture, the left one and the right one: they grow thinner and melt
+  Renderer.prototype._beamTips = function (color) {
+    var art = this._softArt('beam', color), key = 'tips' + color; // the first line makes the list of soft pictures
+    if (this.softCache[key]) return this.softCache[key];
+    var cv = document.createElement('canvas'), c = cv.getContext('2d'), W = 48, H = cv.height = 64;
+    cv.width = W * 2;
+    for (var i = 0; i < W; i++) {
+      var k = (i + 0.5) / W, h = H * Math.sqrt(k);
+      c.globalAlpha = k;
+      c.drawImage(art, i, (H - h) / 2, 1, h);
+      c.drawImage(art, W * 2 - i - 1, (H - h) / 2, 1, h);
     }
+    return (this.softCache[key] = cv);
   };
 
   // Lightning: a broken beam. calm: do not shake (the game is paused).
@@ -4365,17 +4431,23 @@ window.IronSanctuary = window.IronSanctuary || {};
     var grain = (theme && theme.light && theme.light.grain) || 1;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    // All of one strength are one path: 64 paths in a frame cost more than the ground. A step of strength is not seen
+    var steps = 6, list = [];
     for (var i = 0; i < this.ambientMotes.length; i++) {
-      var m = this.ambientMotes[i];
-      var py = ((m.y + now * m.speed * rise) % 1 + 1) % 1;
-      var px = ((m.x + Math.sin(now * 0.7 + m.phase) * 0.03) % 1 + 1) % 1;
-      var alpha = 0.2 + 0.14 * (0.5 + 0.5 * Math.sin(now * 1.4 + m.phase));
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = moteColor;
-      ctx.beginPath();
-      ctx.arc(px * W, py * H, m.size * grain, 0, Math.PI * 2);
-      ctx.fill();
+      var m = this.ambientMotes[i], k = Math.min(steps - 1, Math.floor((0.5 + 0.5 * Math.sin(now * 1.4 + m.phase)) * steps));
+      (list[k] = list[k] || []).push(m);
     }
+    ctx.fillStyle = moteColor;
+    list.forEach(function (motes, k) {
+      ctx.globalAlpha = 0.2 + 0.14 * (k + 0.5) / steps;
+      ctx.beginPath();
+      motes.forEach(function (m) {
+        var px = (((m.x + Math.sin(now * 0.7 + m.phase) * 0.03) % 1 + 1) % 1) * W, py = (((m.y + now * m.speed * rise) % 1 + 1) % 1) * H;
+        ctx.moveTo(px + m.size * grain, py);
+        ctx.arc(px, py, m.size * grain, 0, Math.PI * 2);
+      });
+      ctx.fill();
+    });
     ctx.restore();
   };
 
@@ -4487,6 +4559,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.save();
     for (var i = 0; i < lights.length; i++) {
       var t = lights[i], breath = 0.5 + 0.5 * Math.sin(now * 2.2 + i);
+      if (Math.abs(t.x - this.camX - this.viewW / 2) > this.viewW / 2 + LIGHT_W || t.y < this.camY - 40 || t.y > this.camY + this.viewH + LIGHT_H + 40) continue;
       var foot = t.y - LIGHT_H + (t instanceof IS.DarkAltar && t.role !== 'hq' ? -26 : 10); // an altar keeps its own colours
       // First as paint, so that it stays gold on a blue or green floor, then as light
       ctx.globalCompositeOperation = 'source-over';
@@ -4495,11 +4568,15 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.25 + 0.15 * breath;
       ctx.drawImage(art, t.x - LIGHT_W / 2, foot);
-      ctx.strokeStyle = GOAL_COLOR;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.ellipse(t.x, t.y + 6, 34 + 4 * breath, 17 + 2 * breath, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.translate(t.x, t.y + 6);
+      this._still(ctx, 'goal', 37, 20, function (c) {
+        c.strokeStyle = GOAL_COLOR;
+        c.lineWidth = 2.4;
+        c.beginPath();
+        c.ellipse(0, 0, 34, 17, 0, 0, Math.PI * 2);
+        c.stroke();
+      }, 1 + 0.118 * breath);
+      ctx.translate(-t.x, -t.y - 6);
     }
     ctx.restore();
   };

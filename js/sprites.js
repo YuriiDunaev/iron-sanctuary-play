@@ -580,6 +580,22 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.imageSmoothingEnabled = smooth;
     },
 
+    // The coloured outline by itself: { img (half the size), pad }
+    outline: function (name, color) { return glow(load(name), color); },
+
+    // Only the white light of a hit, over what is drawn already
+    white: function (ctx, name, alpha) {
+      var m = sizes(name), e = load(name), was = ctx.globalAlpha;
+      if (!e.ready) return;
+      var k = m[0] / Math.max(e.img.width, e.img.height), w = e.img.width * k, h = e.img.height * k, smooth = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.globalAlpha = was * Math.min(1, alpha);
+      ctx.drawImage(tint(e, '#ffffff'), -w * m[1], -h * m[2], w, h);
+      ctx.globalAlpha = was;
+      ctx.imageSmoothingEnabled = smooth;
+    },
+
     // Distance from the pivot to the right edge: where the barrel ends.
     muzzle: function (name) {
       var m = sizes(name), im = m && load(name).img;

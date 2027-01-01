@@ -39,6 +39,7 @@
       s.particles = ['#8a7a68', '#ff8a47', '#ffd85e'].map(function (c) { return { x: s.at.x, y: s.at.y, life: 0.2, maxLife: 0.3, size: 3, color: c }; });
       s.floatingTexts = ['#ffffff', '#ffd85e'].map(function (c) { return { x: s.at.x, y: s.at.y, text: '1234567890', color: c, size: 13, life: 0.9 }; });
     });
+    casts.push(function (s) { self._drawDangerLine(self.ctx, { x: s.at.x - s.camX, y: s.at.y - s.camY, x2: s.at.x - s.camX + 90, y2: s.at.y - s.camY }, true); }); // where a shot will go
     [['fire', 0.7], ['fire', 0.4], ['fire', 0.15], ['cryo', 0.6], ['acid', 0.6]].forEach(function (b) {
       casts.push(function (s) { s.blasts = [{ x: s.at.x, y: s.at.y, radius: 60, kind: b[0], rot: 0, life: b[1] * 0.8, maxLife: 0.8 }]; });
     });

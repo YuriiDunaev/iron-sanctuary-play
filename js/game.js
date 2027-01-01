@@ -4045,7 +4045,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.spawnParticles(muzzleX, muzzleY, '#d175ff', 8, 120);
     }
 
-    if (style !== 'beam' || p.setShotCounter % 3 === 0) IS.Sound.playShot(s.rapid ? 'gatling' : s.cannonStyle);
+    IS.Sound.playShot(s.rapid && style !== 'beam' ? 'gatling' : s.cannonStyle);
     if (style !== 'beam') this.spawnParticles(muzzleX, muzzleY, color, s.cannonStyle === 'gatling' ? 2 : 5, 95);
 
     // Eject spinning brass shell casing sideways from turret!

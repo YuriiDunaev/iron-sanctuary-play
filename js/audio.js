@@ -322,9 +322,9 @@ window.IronSanctuary = window.IronSanctuary || {};
   var CEIL = new Float32Array(2048); // straight up to 0.7, then it bends
   for (var ci = 0; ci < 2048; ci++) { var cx = ci / 1023.5 - 1, ca = Math.abs(cx); CEIL[ci] = (ca < 0.7 ? ca : 0.7 + 0.25 * Math.tanh((ca - 0.7) / 0.25)) * (cx < 0 ? -1 : 1); }
   var BUSES = {
-    danger: { eq: [['highpass', 70]] },
-    own:    { eq: [['highpass', 40], ['peaking', 2400, 7]], echo: 1 },
-    boom:   { eq: [['highpass', 45]], echo: 1 },
+    danger: { eq: [['highpass', 110], ['highpass', 110]] }, // no booming: what is under it only hums on a phone and drones in headphones
+    own:    { eq: [['highpass', 110], ['highpass', 110], ['peaking', 2400, 5]], echo: 1 },
+    boom:   { eq: [['highpass', 110], ['highpass', 110]], echo: 1 },
     hits:   { eq: [['highpass', 170]] },
     far:    { eq: [['highpass', 160], ['lowpass', 2600]] }, // walls and shots of enemies
     gain:   { eq: [['highpass', 250]] }                     // loot, gold, rows, levels
@@ -507,12 +507,18 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   SoundEngine.prototype._click = function (g, f) { this._layer('noise', { f: f || 2600, type: 'highpass', dur: 0.016, g: g }); };
 
-  SoundEngine.prototype._body = function (g, f, to, dur, drive, at) { this._layer('noise', { f: about(f, 0.08), to: to, dur: dur, g: g, drive: drive, at: at }); };
+  SoundEngine.prototype._body = function (g, f, to, dur, drive, at) { this._layer('noise', { f: about(f, 0.08), to: this._real() ? Math.max(to, f * 0.45) : to, dur: dur, g: g, drive: drive, at: at }); };
 
   // The blow that is felt: a deep tone that falls
-  SoundEngine.prototype._blow = function (g, from, to, dur, at) { this._layer('tone', { from: about(from, 0.05), to: to, glide: 0.6, dur: dur, g: g, drive: 1.8, at: at }); };
+  // Only where the recordings cannot be read: a made tone that falls is no gun (the owner, 2027-01-01)
+  SoundEngine.prototype._blow = function (g, from, to, dur, at) { if (!this._real()) this._layer('tone', { from: about(from, 0.05), to: to, glide: 0.6, dur: dur, g: g, drive: 1.8, at: at }); };
 
-  SoundEngine.prototype._rumble = function (g, f, dur, at) { this._layer('noise', { deep: true, f: f, to: f * 0.12, dur: dur, g: g, at: at }); };
+  SoundEngine.prototype._rumble = function (g, f, dur, at) {
+    if (this._real()) this._layer('noise', { f: f * 1.3, type: 'bandpass', dur: dur, g: g * 0.22, at: at }); // air and fire, it stays where it is
+    else this._layer('noise', { deep: true, f: f, to: f * 0.12, dur: dur, g: g, at: at });
+  };
+
+  SoundEngine.prototype._real = function () { return !!(this.recs && this.recs.cannon_a); };
 
   // Metal rings with tones that do not fit each other, the high ones die first
   var RING = [[1, 1], [1.47, 0.8], [2.09, 0.7], [2.56, 0.55], [3.39, 0.45]];
@@ -581,7 +587,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     rockets: function () { // it is lit with a pop, roars and flies away
       if (!this._rec('shot_b', 0.4, { rate: 0.75, dur: 0.22 })) this._body(0.35, 3000, 300, 0.12, 4);
       if (!this._rec('rocket', 0.85, { dur: 0.95 })) this._layer('noise', { f: 2600, to: 500, type: 'bandpass', dur: 0.8, rise: 0.02, g: 0.5, drive: 3 });
-      this._layer('noise', { deep: true, f: 900, to: 160, dur: 0.8, rise: 0.03, g: 0.55 });
       this._blow(0.4, 130, 42, 0.22);
     },
     flame: function () {
@@ -601,10 +606,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (!this._rec('thunder', 0.28, { rate: 1.25, dur: 0.55, at: 0.02 })) this._rumble(0.3, 700, 0.5, 0.02); // short: the next one comes in half a second
       this._blow(0.4, 150, 44, 0.16);
     },
-    plasma: function () {
-      this._body(0.4, 1500, 260, 0.16, 4);
-      this._buzz(0.13, 138, 0.22);
-      this._blow(0.28, 190, 62, 0.16);
+    plasma: function () { // a hot clot: a crack, then it hisses
+      if (!this._rec('shot_b', 0.5, { rate: 0.85, dur: 0.25 })) this._body(0.4, 1500, 260, 0.16, 4);
+      this._rec(['zap_a', 'zap_b'], 0.35, { rate: 0.75, dur: 0.3 });
       this._crackle(0.12, 3, 0.1);
     },
     beam: function () { // it burns without a break: every call takes over from the one before, from another place of the recording
@@ -616,10 +620,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._rec(['zap_a', 'zap_b'], 0.6, { rate: 1.3, dur: 0.16 }); // it is lit
       this._blow(0.7, 140, 48, 0.14);
     },
-    orb: function () {
-      this._buzz(0.13, 78, 0.4, 0, 0.1);
-      this._crackle(0.16, 6, 0.3);
-      this._blow(0.3, 140, 60, 0.22);
+    orb: function () { // a ball of sparks is let go
+      if (!this._rec('zap_c', 0.5, { rate: 0.8, dur: 0.45 })) this._crackle(0.16, 6, 0.3);
+      this._buzz(0.1, 78, 0.45, 0.02, 0.03);
     },
     frost: function () {
       this._layer('noise', { f: 6500, to: 2600, type: 'bandpass', dur: 0.2, g: 0.2 });
@@ -640,24 +643,22 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     harpoon: function () {
       if (!this._rec('latch', 0.4, { rate: 1.25, dur: 0.3 })) this._ring(0.05, 700, 0.2);
-      this._body(0.35, 3000, 500, 0.14, 4);
-      this._blow(0.35, 170, 56, 0.2);
-      this._layer('noise', { f: 2200, to: 1100, type: 'bandpass', q: 1.3, dur: 0.3, at: 0.04, g: 0.1 }); // the cable runs
+      if (!this._rec('shot_c', 0.5, { rate: 0.8, dur: 0.3 })) this._body(0.35, 3000, 500, 0.14, 4);
+      this._layer('noise', { f: 2200, to: 1500, type: 'bandpass', q: 1.3, dur: 0.3, at: 0.04, g: 0.1 }); // the cable runs
     },
     drill: function () {
-      this._buzz(0.12, 88, 0.3, 0, 0.04);
-      this._teeth(0.14, 2300, 6, 0.24);
-      this._body(0.35, 3600, 420, 0.16, 4);
-      this._blow(0.35, 150, 50, 0.2);
+      if (!this._rec('cannon_a', 0.5, { rate: 1.2, dur: 0.35 })) this._body(0.35, 3600, 420, 0.16, 4);
+      this._teeth(0.2, 2300, 6, 0.24);
     },
-    acid: function () {
-      this._layer('noise', { f: 1400, to: 500, type: 'bandpass', q: 2, dur: 0.18, g: 0.3 });
-      this._blow(0.2, 150, 64, 0.12);
+    acid: function () { // a pump spits
+      this._rec('latch', 0.3, { rate: 1.2, dur: 0.15 });
+      this._layer('noise', { f: 2600, type: 'bandpass', q: 1, dur: 0.22, rise: 0.01, g: 0.3 });
     }
   };
 
   // Current in a coil: a rough hum that stays where it is. No tone glides up or down the scale here: that is a toy's sound
   SoundEngine.prototype._buzz = function (g, f, dur, at, rise) {
+    if (this._rec('arc', g * 0.5, { dur: dur, rise: rise || 0.01, at: at, skip: rnd() * 0.5 })) return; // a real arc
     // One tone and a still filter: two that are almost alike, or a filter that moves, would sing
     this._layer('tone', { from: about(f, 0.02), dur: dur, rise: rise, wave: 'sawtooth', f: f * 10, g: g * 1.7, drive: 3, at: at });
   };
@@ -834,7 +835,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     archon_tesla: function (v) { // a clap of thunder out of two coils
       if (!this._rec(['zap_a', 'zap_b', 'zap_c'], 0.6 * v, { rate: 0.9, dur: 0.5 })) this._crackle(0.26 * v, 8, 0.2);
-      this._blow(0.7 * v, 135, 38, 0.26); this._rec('thunder', 0.5 * v, { rate: 1.05, dur: 0.9, at: 0.02 });
+      this._blow(0.7 * v, 135, 38, 0.26); this._rec('thunder', 0.3 * v, { rate: 1.15, dur: 0.9, at: 0.02 });
     },
     gear_juggernaut: function (v) { // two barrels one after another, the gears turn on
       for (var i = 0; i < 2; i++) { this._rec('cannon_a', 0.5 * v, { rate: 0.95, dur: 0.55, at: i * 0.08 }); this._blow(0.36 * v, 130, 40, 0.17, i * 0.08); }
@@ -891,13 +892,15 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._rec('latch', 0.3, { rate: 0.62, f: 1100, at: 0.35 });
       this._blow(0.3, 120, 54, 0.15, 0.36);
     },
-    rush: function () { this._layer('tone', { from: 46, to: 110, dur: 0.6, rise: 0.1, wave: 'sawtooth', f: 800, g: 0.2, drive: 3 }); this._layer('noise', { deep: true, f: 500, to: 1400, dur: 0.6, rise: 0.3, g: 0.3 }); }, // the engine is revved
+    rush: function () { // the engine is revved: its valves, faster and faster
+      for (var i = 0; i < 12; i++) this._layer('noise', { f: about(900, 0.1), type: 'bandpass', q: 1.6, dur: 0.04, g: 0.25 + i * 0.03, at: 0.6 * Math.sqrt(i / 12) });
+      this._rec('rocket', 0.16, { dur: 0.6, rise: 0.3 });
+    },
     gaze: function () { this._buzz(0.07, 92, 0.95, 0, 0.7); this._buzz(0.05, 138, 0.95, 0.1, 0.6); },
     fence: function () { this._rattle(0.05, 820, 8, 0.09, 0.07); }, // a chain runs
-    slam: function () { this._layer('tone', { from: 50, to: 95, dur: 0.85, rise: 0.2, wave: 'sawtooth', f: 500, g: 0.2, drive: 2 }); this._teeth(0.3, 850, 6, 0.7); },
+    slam: function () { this._teeth(0.5, 850, 7, 0.7); this._rec('latch', 0.3, { rate: 0.8, at: 0.72 }); },
     saws: function () { // the saw spins up
       this._layer('noise', { f: 900, to: 3400, type: 'bandpass', q: 1.2, dur: 0.85, rise: 0.55, g: 0.22 });
-      this._layer('tone', { from: 48, to: 120, dur: 0.85, rise: 0.3, wave: 'sawtooth', f: 900, g: 0.14, drive: 3 });
     },
     line: function () { this._buzz(0.1, 100, 0.8, 0, 0.6); for (var i = 0; i < 4; i++) this._crackle(0.08, i + 1, 0.16, i * 0.18); }, // the coils load
     unfold: function () { // steel slides on steel, then locks
@@ -918,7 +921,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     blast: function () { this._layer('noise', { f: 3800, type: 'highpass', dur: 0.95, rise: 0.6, g: 0.06 }); for (var i = 0; i < 4; i++) this._blow(0.14 + i * 0.05, 92, 50, 0.13, 0.9 * Math.sqrt(i / 4)); },
     sting: function () { for (var i = 0; i < 9; i++) this._layer('noise', { f: about(3300, 0.1), type: 'bandpass', q: 3, dur: 0.03, g: 0.08 + i * 0.015, at: 0.8 * Math.sqrt(i / 9) }); }, // the tail rattles
     claws: function () { this._teeth(0.2, 1500, 4, 0.36); this._rec('sheet_b', 0.1, { rate: 1.2 }); },
-    dig: function () { this._noise(1.5, 260, 0.2, 'lowpass'); this._layer('tone', { from: 46, to: 70, dur: 1.5, wave: 'sawtooth', f: 400, g: 0.1, drive: 2 }); this._crumbs(0.22, 850, 10, 1.3); },
+    dig: function () { this._rec('rubble_d', 0.35, { rate: 0.9, rise: 0.3 }); this._crumbs(0.4, 850, 14, 1.4); },
     bell: function () { if (!this._rec('bong', 0.16, { rate: 0.7 })) this._ring(0.05, 196, 0.8); this._tone(196, 196, 0.8, 'sine', 0.05); },
     cogs: function () { this._teeth(0.16, 1100, 7, 0.7); this._rattle(0.025, 620, 7, 0.1, 0.05); },
     steam: function () { this._noise(0.85, 2400, 0.09, 'bandpass'); },
@@ -954,7 +957,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // What the blow of a boss is made of, under its own voice
   var BLOW_BODY = {
-    ram: function () { this._rumble(0.6, 900, 0.7); this._rec('scrap', 0.24, { rate: 0.8 }); this._layer('tone', { from: 60, to: 130, dur: 0.6, wave: 'sawtooth', f: 900, g: 0.2, drive: 3 }); },
+    ram: function () { if (!this._rec('big_b', 0.5, { rate: 1, dur: 0.7 })) this._rumble(0.6, 900, 0.7); this._rec('scrap', 0.4, { rate: 0.8 }); this._rec('slab', 0.5, { rate: 0.9 }); },
     gaze: function () { this._buzz(0.14, 92, 1.1); this._buzz(0.07, 184, 1.1); this._layer('noise', { f: 2600, type: 'bandpass', dur: 1.1, rise: 0.03, g: 0.1 }); },
     pike: function () { MATERIALS.steel.call(this, 0.9); this._rec('slab', 0.5, { rate: 0.9 }); this._blow(0.4, 130, 40, 0.24); },
     fence: function () { this._rec('slab', 0.45, { rate: 0.8 }); this._blow(0.35, 120, 36, 0.3); MATERIALS.steel.call(this, 0.9); this._crackle(0.2, 6, 0.3); this._rattle(0.05, 760, 4, 0.06, 0.1); },
@@ -1005,7 +1008,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   SoundEngine.prototype.playLowHp = function () {
     if (this._tooSoon('low', 5)) return;
     // The heart of the machine knocks
-    for (var i = 0; i < 2; i++) { this._blow(0.6, 82, 44, 0.16, i * 0.22); this._ring(0.05, 220, 0.3, i * 0.22); this._layer('noise', { f: 900, type: 'bandpass', q: 1.5, dur: 0.07, g: 0.7, at: i * 0.22 }); } // the last one is for a small loudspeaker
+    for (var i = 0; i < 2; i++) { this._blow(0.6, 82, 44, 0.16, i * 0.22); this._rec('slab', 0.5, { rate: 0.9, dur: 0.16, at: i * 0.22 }); this._ring(0.05, 220, 0.3, i * 0.22); this._layer('noise', { f: 900, type: 'bandpass', q: 1.5, dur: 0.07, g: 0.7, at: i * 0.22 }); } // the last one is for a small loudspeaker
   };
 
   // kind: what was in it, 'cryo' or 'acid'
@@ -1066,12 +1069,15 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   var SKILLS = {
-    dash: function () { this._rumble(0.7, 1400, 0.6); this._body(0.3, 900, 2200, 0.35, 2); this._layer('tone', { from: 58, to: 125, dur: 0.45, wave: 'sawtooth', f: 800, g: 0.24, drive: 3 }); },
+    dash: function () { // a charge in the exhaust throws the tank forward
+      if (!this._rec('rocket', 0.6, { rate: 1.1, dur: 0.5 })) this._body(0.3, 900, 2200, 0.35, 2);
+      this._rec('shot_b', 0.25, { rate: 0.8, dur: 0.2 });
+    },
     mortar: function () { SHOTS.mortar.call(this); },
     fan: function () { SHOTS.shotgun.call(this); },
-    nova: function () { this._blow(0.6, 130, 36, 0.45); this._layer('noise', { f: 5200, to: 900, type: 'bandpass', dur: 0.6, g: 0.25 }); this._crackle(0.24, 14, 0.35); },
+    nova: function () { if (!this._rec('boom_a', 0.6, { rate: 1.1, dur: 0.6 })) this._blow(0.6, 130, 36, 0.45); this._rec('zap_c', 0.4, { dur: 0.5 }); this._crackle(0.24, 10, 0.35); },
     turret: function () { if (!this._rec('load', 0.5, { rate: 1.1 })) this._teeth(0.2, 1500, 4, 0.3); this._rec('latch', 0.3, { at: 0.35 }); this._blow(0.3, 120, 50, 0.14, 0.36); },
-    overcharge: function () { this._crackle(0.24, 14, 0.45); this._buzz(0.17, 98, 0.55, 0, 0.3); this._blow(0.4, 110, 44, 0.24, 0.4); },
+    overcharge: function () { this._crackle(0.24, 14, 0.45); this._buzz(0.17, 98, 0.5, 0, 0.3); if (!this._rec(['zap_a', 'zap_b'], 0.6, { at: 0.42 })) this._blow(0.4, 110, 44, 0.24, 0.4); },
     flask: function () { // a valve opens, the metal warms up
       this._rec('latch', 0.24, { rate: 1.2, dur: 0.2 });
       this._layer('noise', { f: 3600, to: 1600, type: 'bandpass', dur: 0.5, rise: 0.05, g: 0.2, at: 0.06 });
@@ -1132,7 +1138,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     for (var i = 0; i < 4; i++) this._layer('tone', { from: i % 2 ? 311 : 233, dur: 0.22, rise: 0.015, wave: 'sawtooth', f: 1500, g: 0.13, drive: 2, at: i < 2 ? 0 : 0.27 });
   };
 
-  SoundEngine.prototype.playBossHorn = function () {
+  SoundEngine.prototype.playBossHorn = function () { // an iron bell, not a horn
+    if (this._rec('gong', 0.6, { rate: 0.75 })) { this._rec('bong', 0.35, { rate: 0.5, at: 0.05 }); return; }
     this._tone(110, 92, 0.9, 'sawtooth', 0.18, 0);
     this._tone(165, 138, 0.9, 'square', 0.10, 0.05);
   };
@@ -1174,15 +1181,15 @@ window.IronSanctuary = window.IronSanctuary || {};
   // The recipes are up to 26 dB apart, so one sign shouted and another was lost. Here the sounds of a group are brought together;
   // measured through the whole chain by the loudness for the ear (specs/rich-sound, FR-011)
   var EVEN = {
-    playWarning: { fuse: 2.2, fence: 3.2, poison: 1.84, claws: 3, leap: 3, cogs: 6, sting: 3.19, steam: 0.94, balls: 3.04, ice: 1.01, aim: 1.25, saws: 0.49, ram: 0.48, gaze: 0.8, slam: 1.5, rush: 1.2, line: 1.1, arms: 0.8, dig: 1.5, bell: 0.75, shell: 0.7, holy: 0.75 },
+    playWarning: { fuse: 2.2, fence: 2.85, poison: 1.64, claws: 3, leap: 3, cogs: 4.77, sting: 3.19, steam: 0.94, balls: 4.29, ice: 1.01, aim: 1.25, saws: 0.49, ram: 0.48, gaze: 2.84, slam: 0.72, rush: 0.76, line: 2.19, arms: 2.13, dig: 0.96, bell: 0.75, shell: 0.59, holy: 0.75, unfold: 1.12, fire: 0.79 },
     playAlarm: 0.78,
-    playShot: { lightning: 0.87, beam: 0.45, gatling: 2.5, mortar: 0.85, flame: 0.5, rockets: 0.56, acid: 2.01, shotgun: 1.52 },
+    playShot: { lightning: 0.87, beam: 0.45, gatling: 2.5, mortar: 0.85, flame: 0.5, rockets: 0.56, acid: 0.71, shotgun: 1.52, drill: 3.55, harpoon: 2, plasma: 1.78, orb: 0.79, ball: 0.71 },
     playEnemyShot: { dune_scorpion: 0.78, crusher: 0.55, archon_tesla: 0.65, iron_lord: 0.52, gear_juggernaut: 0.56, moloch: 0.53, leviathan: 0.91, behemoth: 1.18, drowned_admiral: 0.92, crimson_cardinal: 1.06 },
-    playBossBlow: { balls: 1.6, ram: 1.72, poison: 3.51, claws: 1.23, holy: 0.61, gaze: 1.42, steam: 1.38, cogs: 0.47, fire: 0.68, blast: 2.04, other: 1, fence: 0.93, sting: 0.84, bell: 0.62, leap: 0.78, saws: 0.99 },
-    playSkill: { mortar: 1, overcharge: 0.65, fan: 2.51, flask: 0.64, nova: 0.62, shield: 0.69, turret: 0.32 },
+    playBossBlow: { balls: 1.6, ram: 1.09, poison: 2.48, claws: 1.23, holy: 0.61, gaze: 2.25, steam: 1.38, cogs: 0.47, fire: 0.68, blast: 1.44, other: 1, fence: 0.93, sting: 0.84, bell: 0.62, leap: 0.78, saws: 0.99 },
+    playSkill: { mortar: 1, overcharge: 0.46, fan: 2.51, flask: 0.64, nova: 0.55, shield: 0.69, turret: 0.32, dash: 1.78 },
     playImpact: { armour: 0.6, bronze: 0.66, brass: 0.5, plate: 1.23, shield: 0.75, ice: 1.23, steel: 1.52, crystal: 0.45, tin: 0.45, drum: 1.7 },
     crash: { brick: 1, steel: 0.75, stone: 0.62, ice: 1, bone: 0.62, machine: 0.4, brass: 0.38 },
-    playBossHorn: 0.75,
+    playBossHorn: 0.36,
     playLootDrop: { unique: 0.63, mythic: 0.71 },
     playTeleport: 0.76
   };

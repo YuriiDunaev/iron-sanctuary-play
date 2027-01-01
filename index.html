@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
   <link rel="apple-touch-icon" href="assets/icons/app_icon.png" />
   <title>TANKONAUT</title>
-  <link rel="stylesheet" href="styles.css?v=2feaa44f" />
+  <link rel="stylesheet" href="styles.css?v=5ab347b9" />
 </head>
 <body>
   <!-- Over everything until the menu can be shown, and before a fight whose pictures are still on the way -->
@@ -242,15 +242,18 @@
         <div class="cmd-head">
           <div class="cmd-tabs" id="cmd-tabs">
             <span class="pad-only" data-sign="LB"></span>
+            <button class="cmd-tab hidden" data-forge="shop"><img src="assets/icons/tab_forge.png" alt="">Кузница</button>
             <button class="cmd-tab active" data-tab="gear"><img src="assets/icons/tile_contracts.png" alt="">Вещи<span class="inline-badge hidden" id="tab-badge-gear">▲</span></button>
             <button class="cmd-tab" data-tab="tank"><img src="assets/icons/tab_repair.png" alt="">Танк<span class="inline-badge hidden" id="tab-badge-tank">▲</span></button>
             <button class="cmd-tab" data-tab="skills"><img src="assets/icons/tab_skills.png" alt="">Умения<span class="inline-badge hidden" id="tab-badge-skills">▲</span></button>
             <button class="cmd-tab" data-tab="crew"><img src="assets/icons/tab_crew.png" alt="">Экипаж<span class="inline-badge hidden" id="tab-badge-crew">▲</span></button>
+            <button class="cmd-tab hidden" data-forge="raise"><img src="assets/icons/item_gun_heavy.png" alt="">Усилить</button>
             <span class="pad-only" data-sign="RB"></span>
           </div>
           <div class="cmd-gold" title="Золото"><span id="inv-gold-val">0</span> ●</div>
           <span class="pad-only" data-sign="B"></span>
           <button class="close-btn" id="close-command" aria-label="Закрыть">✕</button>
+          <button class="menu-big hidden" id="btn-stop-next">Дальше</button>
         </div>
 
         <!-- TAB 1: THE WORN ITEMS AROUND THE TANK, THE BAG, ONE CHOSEN ITEM IN FULL -->
@@ -330,12 +333,16 @@
     </div>
 
     <!-- THE FORGE BETWEEN THE FLOORS: two repairs, the goods, one chosen thing, the way on -->
-    <div id="forge-modal" class="modal-overlay hidden">
+    <div id="forge-modal" class="modal-overlay round-end hidden">
       <div class="gothic-panel command-panel">
         <div class="cmd-head">
           <div class="cmd-tabs" id="forge-tabs">
             <button class="cmd-tab" data-forge="shop"><img src="assets/icons/tab_forge.png" alt="">Кузница</button>
-            <button class="cmd-tab" data-forge="raise"><img src="assets/icons/tab_repair.png" alt="">Усилить</button>
+            <button class="cmd-tab" data-tab="gear"><img src="assets/icons/tile_contracts.png" alt="">Вещи<span class="inline-badge hidden">▲</span></button>
+            <button class="cmd-tab" data-tab="tank"><img src="assets/icons/tab_repair.png" alt="">Танк<span class="inline-badge hidden">▲</span></button>
+            <button class="cmd-tab" data-tab="skills"><img src="assets/icons/tab_skills.png" alt="">Умения<span class="inline-badge hidden">▲</span></button>
+            <button class="cmd-tab" data-tab="crew"><img src="assets/icons/tab_crew.png" alt="">Экипаж<span class="inline-badge hidden">▲</span></button>
+            <button class="cmd-tab" data-forge="raise"><img src="assets/icons/item_gun_heavy.png" alt="">Усилить</button>
           </div>
           <div class="cmd-gold" title="Золото"><span id="forge-gold-val">0</span> ●</div>
         </div>
@@ -617,29 +624,29 @@
   <!-- Game Scripts -->
   <script src="js/lang/en.js?v=93cd4b3b"></script>
   <script src="js/lang.js?v=b1e731aa"></script>
-  <script src="js/constants.js?v=d92bb954"></script>
+  <script src="js/constants.js?v=35dc299d"></script>
   <script src="js/tree.js?v=773cdcb5"></script>
   <script src="js/sounds.js?v=c4475635"></script>
   <script src="js/orchestra.js?v=ac287040"></script>
-  <script src="js/audio.js?v=1677c27e"></script>
+  <script src="js/audio.js?v=a042e163"></script>
   <script src="js/music.js?v=35e6f26e"></script>
   <script src="js/loot.js?v=f51596f3"></script>
   <script src="js/oldnames.js?v=232f1937"></script>
   <script src="js/map.js?v=a432a03b"></script>
   <script src="js/entities.js?v=32e9a096"></script>
   <script src="js/contracts.js?v=1029d102"></script>
-  <script src="js/lessons.js?v=f2df1b1e"></script>
+  <script src="js/lessons.js?v=346371c6"></script>
   <script src="js/sprites.js?v=5ee8b9cb"></script>
   <script src="js/renderer.js?v=c21627b3"></script>
   <script src="js/touch.js?v=fb907115"></script>
   <script src="js/gamepad.js?v=858d3c63"></script>
-  <script src="js/padmenu.js?v=67c3f13c"></script>
+  <script src="js/padmenu.js?v=14bea499"></script>
   <script src="js/padsigns.js?v=5f275cc9"></script>
   <script src="js/update.js?v=38de8dab"></script>
   <script src="js/homescreen.js?v=cd920991"></script>
   <script src="js/install.js?v=947fb61e"></script>
-  <script src="js/ui.js?v=051506c8"></script>
-  <script src="js/game.js?v=c113c86c"></script>
+  <script src="js/ui.js?v=f42cd4c4"></script>
+  <script src="js/game.js?v=8e3b3a5a"></script>
   <script src="js/bosses.js?v=8fc8210a"></script>
   <script src="js/entrance.js?v=3a3c4355"></script>
 </body>

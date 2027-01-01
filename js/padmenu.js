@@ -174,7 +174,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (b === A && this.at) return this.at.click();
       if (b === B || (b === VIEW && this.root.id === 'command-modal') || (b === MENU && this.root.id === 'pause-modal')) return this._back();
       if (b !== LB && b !== RB) return;
-      if (this.root.id === 'command-modal') return ui.cycleCommandTab(b === RB ? 1 : -1);
+      if (this.root.id === 'command-modal' && !ui.stopOpen) return ui.cycleCommandTab(b === RB ? 1 : -1);
       var tabs = this.buttons(this.root).filter(function (el) { return el.matches(TABS); });
       var on = tabs.findIndex(function (el) { return el.classList.contains('active') || el.classList.contains('selected') || el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-pressed') === 'true'; });
       if (tabs.length) tabs[(on + (b === RB ? 1 : tabs.length - 1)) % tabs.length].click();

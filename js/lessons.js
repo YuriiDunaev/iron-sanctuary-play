@@ -43,7 +43,7 @@
       when: function (g) { return !!g.raidWarning || g.enemies.some(function (e) { return e.raider; }); } },
     { id: 'gear', floor: 1, text: say('Ваши вещи: Tab'), el: 'btn-command', when: function (g) { return g.player.inventory.length > 0; } },
 
-    { id: 'forge', floor: 2, text: say('За порталом ждёт кузница: там тратят золото'), when: function (g) { return g.map.portalOpen && g.player.gold >= 40; } },
+    { id: 'forge', floor: 1, text: say('За порталом ждёт кузница: там тратят золото'), when: function (g) { return g.map.portalOpen && g.player.gold >= 40; } },
     { id: 'tank', floor: 2 },
     { id: 'raid', floor: 2, text: say('Отряд обходит вас. Вернитесь к Орлу'),
       when: function (g) { return !!g.raidWarning && g.raidWarning.side !== 'front'; } },
@@ -185,7 +185,7 @@
       return {
         biomeId: g.placesTo(floor)[0],
         modeId: fresh ? IS.LESSON_FLOORS[floor - 1].mode : (this.open(g, node.modeId) ? node.modeId : 'altars'),
-        bonusId: 'camp'
+        bonusId: null // a reward is chosen: a camp on every floor would repair the tank and the Eagle for nothing
       };
     },
 

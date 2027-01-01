@@ -254,9 +254,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (self.ui.commandOpen) {
         if (code === 'Escape' || code === 'Tab') {
           ev.preventDefault();
-          self.ui.closeModals();
+          if (self.ui.stopOpen) self.ui.openStop('shop'); // one step back
+          else self.ui.closeModals();
           return;
         }
+        if (self.ui.stopOpen) return;
         if (code === 'KeyQ') { self.ui.cycleCommandTab(-1); return; }
         if (code === 'KeyE') { self.ui.cycleCommandTab(1); return; }
         if (code === 'KeyI') { self.ui.openCommandCenter('gear'); return; }
@@ -1563,7 +1565,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.setBuildMode(false);
     this.lessonHint = null;
     this.ui.showLessonHint('');
-    var forgeWas = IS.Lessons.open(this, 'forge'); // before the lessons of this floor: could he be repaired for gold
     IS.Lessons.reach(this, floorNum);
     this.prisoner = this.cage = this.hq = this.lava = null;
     this.freedCard = false;
@@ -1606,7 +1607,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.player.turretAngle = this.player.hullAngle;
 
     // Scale Sanctuary fortification with deeper floors + permanent Base Walls upgrades (never re-grant on resume!)
-    var eagle = this._eagleOnFloor(floorNum, !forgeWas);
+    var eagle = this._eagleOnFloor(floorNum);
     this.eagleMaxHp = eagle.max;
     this.eagleHp = isResume ? Math.min(eagle.max, Math.max(1, this.eagleHp)) : eagle.hp;
     var wallsLvl = this.getBaseUpgradeLevel('walls');
@@ -1749,9 +1750,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!isResume && this.player) IS.Contracts.note(this, 'floor', { tank: this.player.classId, floor: floorNum });
   };
 
-  // The Eagle at the start of a new floor: he grows stronger and keeps his wounds.
-  // Only before the first forge he is repaired a little for free
-  Game.prototype._eagleOnFloor = function (floorNum, free) {
+  // The Eagle at the start of a new floor: he grows stronger and keeps his wounds, as the tank does.
+  // Nothing is repaired for free (specs/round-end)
+  Game.prototype._eagleOnFloor = function (floorNum) {
     var classId = this.player && this.player.classId;
     var cls = IS.TANK_CLASSES.find(function (c) { return c.id === classId; }) || IS.TANK_CLASSES[0];
     var whole = 800 + ((cls.bonuses && cls.bonuses.eagleMaxHp) || 0) + this.getBaseUpgradeLevel('walls') * 150 +
@@ -1759,8 +1760,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (this.activeAscension >= 6) whole = Math.round(whole * 0.80);
     var max = Math.max(this.eagleMaxHp, whole);
     // The wounds grow with him: the same share of his HP is missing
-    var share = Math.max(IS.EAGLE_RULES.least, this.eagleHp / this.eagleMaxHp);
-    return { max: max, hp: Math.min(max, Math.round(max * share) + (free ? 260 : 0)) };
+    return { max: max, hp: Math.max(1, Math.round(max * this.eagleHp / this.eagleMaxHp)) };
   };
 
   Game.prototype._resetEagle = function (cls) {
@@ -1789,7 +1789,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype.enterPortal = function () {
     if (this.circleNext) this.startNewCircle();
     else if (this.getTrophyOffer().length) this.ui.openTrophyModal();
-    else this.ui.openForgeStop();
+    else this.ui.openForge();
   };
 
   // ==================== BOSS TROPHIES ====================
@@ -4756,18 +4756,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     IS.Sound.playSkill('flask');
     this.spawnParticles(p.x, p.y, '#ff4d4d', 16, 100);
     this.addFloatingText(p.x, p.y - 22, '+' + heal + ' HP', '#6eff7a', 15);
-  };
-
-  // The forge stands between the floors. It opens only if there is something useful to pay for
-  Game.prototype.isForgeUseful = function () {
-    if (!IS.Lessons.open(this, 'forge')) return false;
-    var self = this, p = this.player, prices = this.getForgePrices();
-    var room = p.inventory.length < p.maxInventory || this.hasJunk(); // the forge itself frees a place
-    return (this.tankNeedsRepair() && p.gold >= prices.repairTank) ||
-      (this.eagleNeedsRepair() && p.gold >= prices.healEagle) ||
-      (room && p.gold >= prices.gamble) ||
-      (room && this.shopItems.some(function (it) { return self.isStronger(it) && p.gold >= self.getItemPrice(it); })) ||
-      Object.keys(IS.SLOTS).some(function (slot) { var price = self.getRaisePrice(p.equipment[slot]); return price > 0 && p.gold >= price; });
   };
 
   Game.prototype.isStronger = function (item) {
@@ -8614,8 +8602,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!this.eagleNeedsRepair() || this.player.gold < price) return false;
     this.player.gold -= price;
     this._bought();
-    // From what he will have on the next floor, so that a repair always moves the bar by a whole share
-    var share = Math.max(IS.EAGLE_RULES.least, this.eagleHp / this.eagleMaxHp) + IS.EAGLE_RULES.repair;
+    var share = this.eagleHp / this.eagleMaxHp + IS.EAGLE_RULES.repair;
     this.eagleHp = Math.min(this.eagleMaxHp, Math.round(this.eagleMaxHp * share));
     IS.Sound.playLevelUp();
     this.saveRun();

@@ -4260,3 +4260,36 @@ body.pad #build-bar .bp-btn.active { border-color: #ffd85e; background: #4a2f14;
   .trick-card { grid-template-columns: 100px minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; gap: 4px 12px; padding: 8px 12px; }
   .trick-pic { height: 100px; }
 }
+
+/* ==================== THE END OF A ROUND (specs/round-end) ==================== */
+/* One row of up to six tabs. Where there is no room for the words, only the open tab has its own */
+#btn-stop-next { flex: none; width: auto; height: 50px; padding: 0 22px; font-size: 22px; }
+.round-end .close-btn.hidden, #btn-stop-next.hidden { display: none; }
+.round-end .cmd-head > .pad-only { display: none; } /* B goes back to the forge, not on */
+@media (max-width: 1439px) {
+  .round-end .cmd-tab { gap: 7px; padding: 4px 13px 0; }
+  .round-end .cmd-tab img { width: 28px; height: 28px; }
+}
+@media (max-width: 1199px) {
+  .round-end .cmd-tabs .pad-only { display: none; }
+}
+@media (max-width: 1100px) {
+  .round-end .cmd-head { gap: 8px; padding-left: 8px; }
+  .round-end .cmd-tab { flex: none; min-width: 44px; justify-content: center; padding: 4px 8px 0; }
+  .round-end .cmd-tab img { display: block; width: 28px; height: 28px; }
+  .round-end .cmd-tab:not(.active) { gap: 0; font-size: 0; }
+  .round-end .cmd-tabs { justify-content: flex-start; }
+  #btn-stop-next { height: 44px; padding: 0 14px; font-size: 18px; }
+}
+@media (max-width: 560px) {
+  .round-end .cmd-head { gap: 4px; padding: 0 12px 0 8px; }
+  .round-end .cmd-tab { padding: 4px 4px 0; }
+  .round-end .cmd-tab.active img { display: none; }
+  #btn-stop-next { display: none; } /* the tab of the forge has it */
+}
+@media (max-width: 379px) {
+  .round-end .cmd-tab { min-width: 38px; padding: 4px 2px 0; }
+  .round-end .cmd-tab.active { font-size: 0; }
+  .round-end .cmd-tab.active img { display: block; }
+  .round-end .cmd-tab .inline-badge { position: absolute; margin: -18px 0 0 22px; }
+}

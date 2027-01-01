@@ -24,6 +24,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.victoryOpen = false;
     this._lastSlotSkillIds = [null, null, null, null];
     this.forgeOpen = false;
+    this.stopOpen = false; // the end of a round: the forge and the command center are one window
     this.levelUpOpen = false;
     this.levelUpOpenedAt = 0;
     this.riftOpen = false;
@@ -279,6 +280,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     document.getElementById('close-command').addEventListener('click', function () {
       self.closeModals();
     });
+    document.getElementById('btn-stop-next').addEventListener('click', function () { self.leaveForge(); });
 
     document.getElementById('btn-build').addEventListener('click', function () {
       if (!self.isModalOpen()) g.setBuildMode(!g.buildMode);
@@ -345,10 +347,12 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
 
     // Command Center tabs
-    var cTabs = document.querySelectorAll('#cmd-tabs .cmd-tab');
+    var cTabs = document.querySelectorAll('#cmd-tabs .cmd-tab, #forge-tabs .cmd-tab');
     for (var ti = 0; ti < cTabs.length; ti++) {
       cTabs[ti].addEventListener('click', function () {
-        self.switchCommandTab(this.getAttribute('data-tab'));
+        var tab = this.getAttribute('data-forge') || this.getAttribute('data-tab');
+        if (self.stopOpen) self.openStop(tab);
+        else self.switchCommandTab(tab);
       });
     }
 
@@ -382,16 +386,6 @@ window.IronSanctuary = window.IronSanctuary || {};
       self.cubeRecipes = !self.cubeRecipes;
       self.renderCommandCenter();
     });
-
-    // Parts of the forge
-    var subBtns = document.querySelectorAll('#forge-tabs .cmd-tab');
-    for (var sbi = 0; sbi < subBtns.length; sbi++) {
-      subBtns[sbi].addEventListener('click', function () {
-        self.forgeTab = this.getAttribute('data-forge');
-        self.forgePick = null;
-        self.renderForge();
-      });
-    }
 
     document.getElementById('btn-respec-tree').addEventListener('click', function () {
       var now = performance.now();
@@ -1639,8 +1633,12 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     this.closeModals();
     this.game.setBuildMode(false);
+    this._showCommand(reqTab);
+  };
+
+  UIManager.prototype._showCommand = function (tab) {
     this.commandOpen = true;
-    this.commandTab = reqTab;
+    this.commandTab = tab;
     this.gearPick = this.runeAsked = this.tankPick = this.skillPick = this.crewPick = null;
     this._emptyCube();
     IS.Lessons.used(this.game, 'gear');
@@ -1670,27 +1668,50 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.renderCommandCenter();
   };
 
-  // The stop between the floors: after the trophy, before the route
-  UIManager.prototype.openForgeStop = function () {
-    if (this.game.isForgeUseful()) this.openForge();
-    else this.openRiftChoiceModal();
-  };
-
+  // The end of a round: after the trophy, before the route
   UIManager.prototype.openForge = function () {
-    this.closeModals();
     this.game.setBuildMode(false);
-    this.forgeOpen = true;
     this.forgeOpenedAt = performance.now();
-    this.forgeTab = 'shop';
-    this.forgePick = null;
     this.clearBanners(); // a late banner would cover the heading
     IS.Lessons.used(this.game, 'forge');
-    this.els.forgeModal.classList.remove('hidden');
-    this.renderForge();
+    this.openStop('shop');
+  };
+
+  // For the player it is one window with one row of tabs: the forge and everything that makes the tank stronger.
+  // part: 'shop', 'raise' or a tab of the command center
+  UIManager.prototype.openStop = function (part) {
+    var inForge = part === 'shop' || part === 'raise';
+    this.closeModals();
+    this.stopOpen = true;
+    if (inForge) {
+      this.forgeOpen = true;
+      this.forgeTab = part;
+      this.forgePick = null;
+      this.els.forgeModal.classList.remove('hidden');
+      this.renderForge();
+    } else this._showCommand(part);
+  };
+
+  // Which tabs there are, which one is open, and where the advice is
+  UIManager.prototype._renderTabs = function (advice) {
+    var open = this.forgeOpen ? this.forgeTab : (this.commandTab === 'cube' ? 'gear' : this.commandTab), raise = this._raisable().length > 0;
+    var tabs = document.querySelectorAll(this.forgeOpen ? '#forge-tabs .cmd-tab' : '#cmd-tabs .cmd-tab');
+    for (var i = 0; i < tabs.length; i++) {
+      var forge = tabs[i].getAttribute('data-forge'), tab = tabs[i].getAttribute('data-tab'), badge = tabs[i].querySelector('.inline-badge');
+      tabs[i].classList.toggle('hidden', forge ? !this.stopOpen || (forge === 'raise' && !raise) : !this._tabOpen(tab));
+      tabs[i].classList.toggle('active', (forge || tab) === open);
+      if (badge) badge.classList.toggle('hidden', !advice || advice.tab !== tab);
+    }
+  };
+
+  // Worn items of the last circle
+  UIManager.prototype._raisable = function () {
+    var g = this.game;
+    return Object.keys(IS.SLOTS).filter(function (slot) { return g.getRaisePrice(g.player.equipment[slot]) > 0; });
   };
 
   UIManager.prototype.leaveForge = function () {
-    if (!this.forgeOpen) return;
+    if (!this.stopOpen) return;
     this.updateHud(true);
     this.openRiftChoiceModal();
   };
@@ -1778,6 +1799,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   UIManager.prototype.closeModals = function () {
     this.commandOpen = false;
     this.forgeOpen = false;
+    this.stopOpen = false;
     this.levelUpOpen = false;
     this.riftOpen = false;
     this.trophyOpen = false;
@@ -1937,7 +1959,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.trophyOpen = false;
     this.els.trophyModal.classList.add('hidden');
     this.updateHud(true);
-    this.openForgeStop();
+    this.openForge();
   };
 
   // One card of the route: the place, its boss, the task, the reward, the rule (and the mutation in the Abyss).
@@ -2335,16 +2357,12 @@ window.IronSanctuary = window.IronSanctuary || {};
     // Guard against locked active tab
     if (!this._tabOpen(this.commandTab)) this.commandTab = 'gear';
 
-    // A tab that is not open yet is not shown
-    var tabs = document.querySelectorAll('#cmd-tabs .cmd-tab');
-    for (var i = 0; i < tabs.length; i++) {
-      var tId = tabs[i].getAttribute('data-tab');
-      var tUnlocked = this._tabOpen(tId);
-      tabs[i].classList.toggle('active', tId === (this.commandTab === 'cube' ? 'gear' : this.commandTab));
-      tabs[i].classList.toggle('hidden', !tUnlocked);
-    }
+    // At the end of a round the way on stands in the place of the cross
+    this.els.commandModal.classList.toggle('round-end', this.stopOpen);
+    document.getElementById('close-command').classList.toggle('hidden', this.stopOpen);
+    document.getElementById('btn-stop-next').classList.toggle('hidden', !this.stopOpen);
     var panes = ['gear', 'cube', 'tank', 'skills', 'crew'];
-    for (i = 0; i < panes.length; i++) {
+    for (var i = 0; i < panes.length; i++) {
       document.getElementById('cmd-pane-' + panes[i]).classList.toggle('hidden', panes[i] !== this.commandTab);
     }
     document.getElementById('btn-open-cube').classList.toggle('hidden', !this.game.isSystemUnlocked('cube'));
@@ -2360,9 +2378,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // "Советуем" stands at one thing of the whole command center, and only its tab has a badge
   UIManager.prototype._markAdvice = function () {
     var advice = this.game.getUpgradeAdvice();
-    ['gear', 'tank', 'skills', 'crew'].forEach(function (tab) {
-      document.getElementById('tab-badge-' + tab).classList.toggle('hidden', !advice || advice.tab !== tab);
-    });
+    this._renderTabs(advice);
     var old = document.querySelectorAll('#command-modal .advice-tag');
     for (var i = 0; i < old.length; i++) old[i].remove();
     var target = advice && document.querySelector('#command-modal [data-advice="' + advice.key + '"]');
@@ -2786,15 +2802,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     var self = this, g = this.game, p = g.player;
     document.getElementById('forge-gold-val').textContent = p.gold;
 
-    var old = Object.keys(IS.SLOTS).filter(function (slot) { return g.getRaisePrice(p.equipment[slot]) > 0; });
-    var shown = { shop: true, raise: old.length > 0 };
-    if (!shown[this.forgeTab]) { this.forgeTab = 'shop'; this.forgePick = null; }
-    var tabs = document.querySelectorAll('#forge-tabs .cmd-tab');
-    for (var i = 0; i < tabs.length; i++) {
-      var id = tabs[i].getAttribute('data-forge');
-      tabs[i].classList.toggle('hidden', !shown[id]);
-      tabs[i].classList.toggle('active', id === this.forgeTab);
-    }
+    var old = this._raisable();
+    if (this.forgeTab === 'raise' && !old.length) { this.forgeTab = 'shop'; this.forgePick = null; }
+    this._renderTabs(g.getUpgradeAdvice());
 
     // One red button: what is broken most, then a better item, else the way on
     var advice = 'next';

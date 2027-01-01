@@ -1210,7 +1210,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     far: 530,         // the breach is not nearer to him
     self: 0.05,       // auras and sets repair no more of him on one floor
     repair: 0.25,     // one repair in the forge
-    least: 0.25,      // he never starts a floor with less
     whole: 0.1,       // lost no more on a floor: he is whole, and there is a find for it
     cracked: 0.67,    // below these shares his picture changes
     broken: 0.34

@@ -1088,7 +1088,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // Boss Phase-Shift Invulnerability Barrier (prevents burst-deleting bosses past their phases!)
     if (this.tier === 'boss' && (this.phaseInvulnTimer || 0) > 0) {
-      if (!silent) IS.Sound.playSteelHit();
+      if (!silent) IS.Sound.at(this.x, this.y).playImpact('shield');
       if (game && game.addFloatingText && Math.random() < 0.35) {
         game.addFloatingText(this.x, this.y - this.radius - 10, say('Щит'), '#ff9c38', 11);
       }
@@ -1118,7 +1118,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var diff = Math.abs(IS.UTILS.angleDiff(this.hullAngle, hitFromAngle));
       if (diff < 1.05) {
         shieldMult = 0.45;
-        if (!silent) IS.Sound.playSteelHit();
+        if (!silent) IS.Sound.at(this.x, this.y).playSteelHit();
         if (game && game.addFloatingText) {
           game.addFloatingText(this.x, this.y - this.radius - 10, say('Блок'), '#73c2ff', 10);
         }
@@ -1131,6 +1131,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.shieldHp -= abs;
       dmg -= abs;
       if (this.raider || this.duty) this.shieldHit = true; // the shield hides the hit, but a raider still notices it
+      if (abs > 0 && !silent) IS.Sound.at(this.x, this.y).playImpact('shield');
       if (abs > 0) game.addFloatingText(this.x, this.y - this.radius - 6, '-' + abs, '#70a8ff', 11);
     }
 
@@ -1164,7 +1165,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
       this.hp -= dmg;
       this.hitFlash = 0.11;
-      if (!silent) IS.Sound.playHit(isCrit);
+      if (!silent) IS.Sound.at(this.x, this.y).playHit(isCrit, (IS.BOSSES[this.typeId] || IS.ENEMY_TYPES[this.typeId] || {}).body);
       game.addFloatingText(
         this.x + U.rand(-8, 8),
         this.y - this.radius - 4,
@@ -1312,7 +1313,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (game) {
       game.spawnParticles(this.x, this.y, '#ffaa44', 5, 95);
       if (this.hp <= 0) {
-        IS.Sound.playExplosion(false);
+        IS.Sound.at(this.x, this.y).playExplosion(false);
         game.spawnParticles(this.x, this.y, '#ff6e2e', 16, 150);
         if (!this.body) game.addFloatingText(this.x, this.y - 16, this.forge ? say('Горн погас') : say('Турель разбита'), '#ff6b57', 12);
       }

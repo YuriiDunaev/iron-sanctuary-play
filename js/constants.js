@@ -77,6 +77,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.FLOOR_THEMES = [
     {
       id: 'catacombs',
+      wall: 'brick', block: 'steel', // how they sound, see IS.SOUND_KINDS
       name: say('Катакомбы Стали'),
       roman: 'I',
       layout: 'catacombs',
@@ -96,6 +97,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'lava_bridges',
+      wall: 'machine', block: 'steel', // how they sound, see IS.SOUND_KINDS
       name: say('Кузня Багрового Пламени'),
       roman: 'II',
       layout: 'lava_bridges',
@@ -116,6 +118,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'frost_ring',
+      wall: 'ice', block: 'steel', // how they sound, see IS.SOUND_KINDS
       name: say('Ледяной Склеп Забвения'),
       roman: 'III',
       layout: 'frost_ring',
@@ -136,6 +139,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'toxic_ruins',
+      wall: 'brick', block: 'steel', // how they sound, see IS.SOUND_KINDS
       name: say('Чумные Топи Бездны'),
       roman: 'IV',
       layout: 'toxic_ruins',
@@ -156,6 +160,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'obsidian_citadel',
+      wall: 'brick', block: 'steel', // how they sound, see IS.SOUND_KINDS
       name: say('Трон Пепла и Железа'),
       roman: 'V',
       layout: 'obsidian_arena',
@@ -176,6 +181,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'sunken_crypt',
+      wall: 'stone', block: 'steel', // how they sound, see IS.SOUND_KINDS
       name: say('Затонувшая Усыпальница'),
       roman: 'VI',
       layout: 'sunken_crypt',
@@ -196,6 +202,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'ash_desert',
+      wall: 'brick', block: 'steel', // how they sound, see IS.SOUND_KINDS
       name: say('Пепельная Цитадель Дюн'),
       roman: 'VII',
       layout: 'ash_desert',
@@ -216,6 +223,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'storm_spire',
+      wall: 'machine', block: 'steel', // how they sound, see IS.SOUND_KINDS
       name: say('Грозовой Шпиль'),
       roman: 'VIII',
       layout: 'storm_spire',
@@ -236,6 +244,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'blood_cathedral',
+      wall: 'bone', block: 'stone', // how they sound, see IS.SOUND_KINDS
       name: say('Багровый Собор Костей'),
       roman: 'IX',
       layout: 'blood_cathedral',
@@ -256,6 +265,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'clockwork_vault',
+      wall: 'brass', block: 'brass', // how they sound, see IS.SOUND_KINDS
       name: say('Механический Свод Шестерён'),
       roman: 'X',
       layout: 'clockwork_vault',
@@ -281,6 +291,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.LATE_PLACES = [
     {
       id: 'tank_factory',
+      wall: 'machine', block: 'steel', // how they sound, see IS.SOUND_KINDS
       floor: 7,
       name: say('Танковый завод'),
       roman: 'XI',
@@ -303,6 +314,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'dawn_city',
+      wall: 'brick', block: 'stone', // how they sound, see IS.SOUND_KINDS
       floor: 8,
       name: say('Город на рассвете'),
       roman: 'XII',
@@ -551,6 +563,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   IS.ENEMY_TYPES = {
     scout: {
       id: 'scout',
+      body: 'tin',
       role: 'assault',
       name: say('Гончая Бездны'),
       color: '#a34a2f',
@@ -568,6 +581,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     soldier: {
       id: 'soldier',
+      body: 'armour',
       role: 'assault',
       name: say('Железный Легионер'),
       color: '#6b4752',
@@ -585,6 +599,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     sniper: {
       id: 'sniper',
+      body: 'tin',
       role: 'ranged',
       name: say('Егерь Рока'),
       color: '#3f5a75',
@@ -602,6 +617,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     heavy: {
       id: 'heavy',
+      body: 'plate',
       role: 'assault',
       name: say('Джаггернаут'),
       color: '#52433a',
@@ -620,6 +636,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     mortar: {
       id: 'mortar',
+      body: 'armour',
       role: 'ranged',
       name: say('Осадная Мортира'),
       color: '#5c2d3b',
@@ -638,6 +655,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     kamikaze: {
       id: 'kamikaze',
+      body: 'tin',
       role: 'blast',
       name: say('Адский Брандер'),
       color: '#7a2018',
@@ -656,6 +674,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     flamer: {
       id: 'flamer',
+      body: 'armour',
       role: 'element',
       name: say('Инфернальный Огнемётчик'),
       color: '#753318',
@@ -674,6 +693,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     cryo: {
       id: 'cryo',
+      body: 'armour',
       role: 'element',
       name: say('Крио-Страж'),
       color: '#235275',
@@ -692,6 +712,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     medic: {
       id: 'medic',
+      body: 'tin',
       role: 'support',
       name: say('Ремонтник'),
       color: '#23543b',
@@ -710,6 +731,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     tesla: {
       id: 'tesla',
+      body: 'machine',
       role: 'element',
       name: say('Тесла-Танк'),
       color: '#3c2966',
@@ -728,6 +750,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     shieldbearer: {
       id: 'shieldbearer',
+      body: 'plate',
       role: 'support',
       name: say('Фаланга-Щитовик'),
       color: '#3a4654',
@@ -746,6 +769,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     sapper: {
       id: 'sapper',
+      body: 'armour',
       role: 'blast',
       name: say('Сапёр Цитадели'),
       color: '#4f381c',
@@ -832,9 +856,19 @@ window.IronSanctuary = window.IronSanctuary || {};
   // cannot say it, because the seeded choice goes by that order.
   IS.ELITE_MAIN = ['absorb', 'ring', 'harpoon', 'summoner', 'miner', 'vampiric', 'shielded', 'sniper', 'multishot', 'fiery', 'berserker', 'fast'];
 
+  // What kind of a blow a shell gives, by the style of its cannon (specs/rich-sound). Who is not here: by what the shell does, see IS.Sound.kindOf
+  IS.SHELL_KINDS = {
+    standard: 'shell', twin: 'shell', heavy: 'heavy', ball: 'heavy', mortar: 'heavy', shotgun: 'bullet', gatling: 'bullet',
+    lightning: 'spark', plasma: 'spark', orb: 'spark', beam: 'spark', frost: 'frost', shard: 'frost', flame: 'flame', acid: 'acid',
+    disc: 'blade', rail: 'pierce', harpoon: 'pierce', drill: 'pierce', rockets: 'rocket',
+    boss_crusher: 'heavy', boss_moloch: 'flame', boss_leviathan: 'frost', boss_behemoth: 'acid', boss_iron_lord: 'heavy',
+    boss_drowned_admiral: 'heavy', boss_dune_scorpion: 'pierce', boss_archon_tesla: 'spark', boss_crimson_cardinal: 'flame', boss_gear_juggernaut: 'shell'
+  };
+
   IS.BOSSES = {
     crusher: {
       id: 'crusher',
+      body: 'plate',
       name: say('Крушитель-МК1'),
       subtitle: say('Король Кирпичей'),
       color: '#7a1f1b',
@@ -848,6 +882,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     moloch: {
       id: 'moloch',
+      body: 'plate',
       name: say('Багровый Молох'),
       subtitle: say('Владыка Осады'),
       color: '#5e1424',
@@ -861,6 +896,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     leviathan: {
       id: 'leviathan',
+      body: 'ice',
       name: say('Ледяной Левиафан'),
       subtitle: say('Владыка Вечной Мерзлоты'),
       color: '#173e61',
@@ -874,6 +910,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     behemoth: {
       id: 'behemoth',
+      body: 'plate',
       name: say('Чумной Бегемот'),
       subtitle: say('Гниющий Осадный Титан'),
       color: '#254a24',
@@ -887,6 +924,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     iron_lord: {
       id: 'iron_lord',
+      body: 'plate',
       name: say('Железный Владыка'),
       subtitle: say('Повелитель Стали и Ужаса'),
       color: '#3b0c18',
@@ -900,6 +938,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     drowned_admiral: {
       id: 'drowned_admiral',
+      body: 'plate',
       name: say('Адмирал Пучины'),
       subtitle: say('Хозяин Затонувших Дамб'),
       color: '#13474f',
@@ -913,6 +952,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     dune_scorpion: {
       id: 'dune_scorpion',
+      body: 'armour',
       name: say('Пепельный Скорпион'),
       subtitle: say('Снайпер-Тиран Дюн'),
       color: '#6e4816',
@@ -926,6 +966,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     archon_tesla: {
       id: 'archon_tesla',
+      body: 'machine',
       name: say('Архонт Теслы'),
       subtitle: say('Повелитель Грозового Шпиля'),
       color: '#25216b',
@@ -939,6 +980,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     crimson_cardinal: {
       id: 'crimson_cardinal',
+      body: 'bronze',
       name: say('Багровый Кардинал'),
       subtitle: say('Собор на гусеницах'),
       color: '#590d22',
@@ -952,6 +994,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     gear_juggernaut: {
       id: 'gear_juggernaut',
+      body: 'brass',
       name: say('Шестерённый Колосс'),
       subtitle: say('Бронированный Механизм Свода'),
       color: '#4f4328',

@@ -3,6 +3,9 @@ window.IronSanctuary = window.IronSanctuary || {};
 (function (IS) {
   function SoundEngine() {
     this.ctx = null;
+    this.ear = null;   // who listens: the tank of the player
+    this.place = null; // of what the walls of the floor are made: { wall, block }
+    this.shell = null; // the shell that flies now, see playImpact
     // The player's switches outlive the page
     var kept = {};
     try { kept = JSON.parse(localStorage.getItem('iron_sanctuary_sound')) || {}; } catch (e) {}
@@ -49,6 +52,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       data[i] = Math.random() * 2 - 1;
     }
     this.noiseBuf = buf;
+    this._startEffects();
     this._startMusicEngine();
   };
 
@@ -142,7 +146,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     fb.connect(delay);
     echoLp.connect(wet);
     wet.connect(this.musicMaster);
-    this.musicMaster.connect(this.out);
+    var beside = this.ctx.createGain(); // the effects are louder than the music was made for
+    beside.gain.value = 1.7;
+    this.musicMaster.connect(beside);
+    beside.connect(this.out);
 
     // Continuous dark cathedral drone pad (D2 + A2 detuned low saw/triangle)
     this.droneGain = this.ctx.createGain();
@@ -292,98 +299,465 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
   };
 
-  SoundEngine.prototype._tone = function (freqStart, freqEnd, dur, type, vol, delay) {
-    if (this.muted || !this.ctx) return;
-    var t = this.ctx.currentTime + (delay || 0);
-    var osc = this.ctx.createOscillator();
-    var gain = this.ctx.createGain();
-    osc.type = type || 'square';
-    osc.frequency.setValueAtTime(freqStart, t);
-    if (freqEnd && freqEnd !== freqStart) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), t + dur);
+  // ==================== EFFECTS (specs/rich-sound) ====================
+  // An effect is made of layers, and every layer goes through _layer: a click, a body, a deep blow, steel, rubble.
+  // They meet in one bus with a soft ceiling and a short echo. The music has its own way.
+  var BUSY = 40, FULL = 64;   // layers at once: from BUSY on no tails, from FULL on nothing but short ones
+  var MADE = 1.8;             // the plain tones and noises beside the layers
+  var SOFT = {};
+
+  function soft(k) {
+    if (!SOFT[k]) {
+      var c = SOFT[k] = new Float32Array(1024);
+      for (var i = 0; i < 1024; i++) c[i] = Math.tanh(k * (i / 511.5 - 1)) / Math.tanh(k);
     }
-    gain.gain.setValueAtTime(vol || 0.12, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    osc.connect(gain);
-    gain.connect(this.out);
-    osc.start(t);
-    osc.stop(t + dur + 0.01);
+    return SOFT[k];
+  }
+
+  // Its own random numbers: those of the game belong to the run
+  var seed = Date.now() % 2147483646 + 1;
+  function rnd() { return (seed = seed * 16807 % 2147483647) / 2147483647; }
+  function about(v, k) { return v * (1 + (rnd() * 2 - 1) * k); }
+  function one(list) { return list[Math.floor(rnd() * list.length)]; }
+
+  SoundEngine.prototype._startEffects = function () {
+    var ctx = this.ctx, sr = ctx.sampleRate, i;
+    var deep = ctx.createBuffer(1, sr * 2, sr), d = deep.getChannelData(0), v = 0;
+    for (i = 0; i < d.length; i++) {
+      v = (v + 0.02 * (rnd() * 2 - 1)) / 1.02;
+      d[i] = v * 3.5;
+    }
+    this.deepBuf = deep;
+
+    // The echo of the place: two walls, then a dark tail, not the same in both ears
+    var ir = ctx.createBuffer(2, Math.floor(sr * 0.9), sr);
+    for (var c = 0; c < 2; c++) {
+      var e = ir.getChannelData(c), lp = 0;
+      for (i = Math.floor(sr * 0.012); i < e.length; i++) {
+        lp += (0.5 * Math.exp(-3 * i / sr) + 0.04) * (rnd() * 2 - 1 - lp);
+        e[i] = lp * Math.exp(-6 * i / sr);
+      }
+      e[Math.floor((0.031 + c * 0.006) * sr)] += 0.8;
+      e[Math.floor((0.067 - c * 0.009) * sr)] += 0.5;
+    }
+
+    var bus = this.fx = ctx.createGain(), press = ctx.createDynamicsCompressor(), top = ctx.createWaveShaper(), end = ctx.createGain();
+    var thin = ctx.createBiquadFilter(), echo = ctx.createConvolver(), wet = ctx.createGain();
+    press.threshold.value = -16;
+    press.ratio.value = 4;
+    press.knee.value = 10;
+    press.attack.value = 0.004;
+    press.release.value = 0.16;
+    top.curve = soft(1.3);
+    end.gain.value = 0.5;
+    thin.type = 'highpass';
+    thin.frequency.value = 180;
+    echo.buffer = ir;
+    wet.gain.value = 0.3;
+    bus.connect(press);
+    bus.connect(thin);
+    thin.connect(echo);
+    echo.connect(wet);
+    wet.connect(press);
+    press.connect(top);
+    top.connect(end);
+    end.connect(this.out);
+
+    // The recordings. Until they are read, and where they cannot be, the made sounds are heard in their place
+    var self = this, files = IS.SOUND_FILES || {};
+    this.recs = {};
+    Object.keys(files).forEach(function (name, i) {
+      setTimeout(read, 10 * Math.floor(i / 4), name); // a few at a time: the first press must not stop the picture
+    });
+    function read(name) {
+      var raw = atob(files[name]), bytes = new Uint8Array(raw.length);
+      for (var k = 0; k < raw.length; k++) bytes[k] = raw.charCodeAt(k);
+      var none = function () {}, work = ctx.decodeAudioData(bytes.buffer, function (buf) { // the old form of the call: Safari before 14.1 has no other
+        var x = buf.getChannelData(0), most = 0, s = 0, n;
+        for (n = 0; n < x.length; n++) most = Math.max(most, Math.abs(x[n]));
+        while (s < x.length && Math.abs(x[s]) < most * 0.03) s++;
+        self.recs[name] = { buf: buf, from: Math.max(0, s / buf.sampleRate - 0.001) }; // AAC begins with silence
+      }, none);
+      if (work && work.catch) work.catch(none); // the new form tells of a failure a second time
+    }
   };
 
-  SoundEngine.prototype._noise = function (dur, filterFreq, vol, filterType, delay) {
-    if (this.muted || !this.ctx || !this.noiseBuf) return;
-    var t = this.ctx.currentTime + (delay || 0);
-    var src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    var filter = this.ctx.createBiquadFilter();
-    filter.type = filterType || 'lowpass';
-    filter.frequency.setValueAtTime(filterFreq || 800, t);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(80, (filterFreq || 800) * 0.2), t + dur);
+  // Where the next sound comes from: its side and how near it is. Only for that one
+  SoundEngine.prototype.at = function (x, y) {
+    var ear = this.ear;
+    if (!ear) return this;
+    this._pan = Math.max(-0.6, Math.min(0.6, (x - ear.x) / 700));
+    this._near = 0.3 + 0.7 * Math.max(0, 1 - Math.max(0, Math.hypot(x - ear.x, y - ear.y) - 120) / 800);
+    return this;
+  };
 
-    var gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(vol || 0.16, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  // kind: 'tone' (from, to, wave), 'noise' (f, to, type, q, deep), 'rec' (name, rate).
+  // at, dur, g, rise in seconds and levels, drive: how rough. Answers whether it is heard
+  SoundEngine.prototype._layer = function (kind, o) {
+    var ctx = this.ctx;
+    if (this.muted || !ctx || !this.fx) return false;
+    var rec = kind === 'rec' && this.recs[o.name], busy = this._busy || 0;
+    if (kind === 'rec' && !rec) return false;
+    var dur = rec ? Math.min(o.dur || 9, (rec.buf.duration - rec.from) / (o.rate || 1)) : o.dur;
+    if (busy >= FULL && dur > 0.15 || busy >= BUSY && dur > 0.5) return true; // dropped on purpose: nothing has to stand in for it
+    var t = ctx.currentTime + (o.at || 0), g = o.g * (this._near === undefined ? 1 : this._near) * (this._up || 1), src, line, next;
+    var add = function (node) { line.connect(node); line = node; };
+    if (kind === 'tone') {
+      src = ctx.createOscillator();
+      src.type = o.wave || 'sine';
+      src.frequency.setValueAtTime(o.from, t);
+      if (o.to && o.to !== o.from) src.frequency.exponentialRampToValueAtTime(Math.max(20, o.to), t + dur * (o.glide || 1));
+    } else {
+      src = ctx.createBufferSource();
+      src.buffer = rec ? rec.buf : o.deep ? this.deepBuf : this.noiseBuf;
+      if (rec) src.playbackRate.value = o.rate || 1;
+      else src.loop = true;
+    }
+    line = src;
+    if (o.f) {
+      next = ctx.createBiquadFilter();
+      next.type = o.type || 'lowpass';
+      next.Q.value = o.q || 0.7;
+      next.frequency.setValueAtTime(o.f, t);
+      // `to` moves the filter of a tone as well: an engine that is revved gets duller. So it was heard and chosen
+      next.frequency.exponentialRampToValueAtTime(Math.max(60, o.to || o.f), t + dur * 0.7);
+      add(next);
+    }
+    if (o.drive) {
+      next = ctx.createWaveShaper();
+      next.curve = soft(o.drive);
+      add(next);
+    }
+    next = ctx.createGain();
+    var rise = o.rise || 0.001;
+    next.gain.setValueAtTime(0.0001, t);
+    next.gain.linearRampToValueAtTime(g, t + rise);
+    if (rec && !o.dur) next.gain.setValueAtTime(g, t + Math.max(rise, dur - 0.02)); // a recording ends by itself
+    else next.gain.exponentialRampToValueAtTime(Math.max(0.0001, g * 0.006), t + Math.max(rise + 0.01, dur));
+    next.gain.linearRampToValueAtTime(0.00001, t + Math.max(rise + 0.01, dur) + 0.01);
+    add(next);
+    if (this._pan && ctx.createStereoPanner) {
+      next = ctx.createStereoPanner();
+      next.pan.value = this._pan;
+      add(next);
+    }
+    line.connect(this.fx);
+    var self = this;
+    this._busy = busy + 1;
+    src.onended = function () { self._busy--; line.disconnect(); };
+    if (rec) src.start(t, rec.from);
+    else if (kind === 'noise') src.start(t, rnd());
+    else src.start(t);
+    src.stop(t + dur + 0.02);
+    return true;
+  };
 
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.out);
-    src.start(t);
-    src.stop(t + dur + 0.01);
+  SoundEngine.prototype._tone = function (from, to, dur, wave, g, at) {
+    this._layer('tone', { from: from, to: to, dur: dur, wave: wave || 'square', g: (g || 0.12) * MADE, at: at });
+  };
+
+  SoundEngine.prototype._noise = function (dur, f, g, type, at) {
+    this._layer('noise', { f: f || 800, to: (f || 800) * 0.2, dur: dur, type: type, g: (g || 0.16) * MADE, at: at });
+  };
+
+  // ---------- Parts that many sounds are made of ----------
+  SoundEngine.prototype._rec = function (names, g, o) {
+    return this._layer('rec', Object.assign({}, o, { name: typeof names === 'string' ? names : one(names), g: g, rate: about((o && o.rate) || 1, 0.06) }));
+  };
+
+  SoundEngine.prototype._click = function (g, f) { this._layer('noise', { f: f || 2600, type: 'highpass', dur: 0.016, g: g }); };
+
+  SoundEngine.prototype._body = function (g, f, to, dur, drive, at) { this._layer('noise', { f: about(f, 0.08), to: to, dur: dur, g: g, drive: drive, at: at }); };
+
+  // The blow that is felt: a deep tone that falls
+  SoundEngine.prototype._blow = function (g, from, to, dur, at) { this._layer('tone', { from: about(from, 0.05), to: to, glide: 0.6, dur: dur, g: g, drive: 1.8, at: at }); };
+
+  SoundEngine.prototype._rumble = function (g, f, dur, at) { this._layer('noise', { deep: true, f: f, to: f * 0.12, dur: dur, g: g, at: at }); };
+
+  // Metal rings with tones that do not fit each other, the high ones die first
+  var RING = [[1, 1], [1.47, 0.8], [2.09, 0.7], [2.56, 0.55], [3.39, 0.45]];
+  SoundEngine.prototype._ring = function (g, f, dur, at) {
+    f = about(f, 0.04);
+    for (var i = 0; i < RING.length; i++) this._layer('tone', { from: f * RING[i][0], dur: dur / (1 + i * 0.55), g: g * RING[i][1], at: at });
+  };
+
+  // Something loose trembles: short rings, each weaker than the last
+  SoundEngine.prototype._rattle = function (g, f, n, gap, dur) {
+    for (var i = 0; i < n; i++) this._ring(g * Math.pow(0.8, i), f * (1 + (i % 2) * 0.12), dur, about(i * gap, 0.15));
+  };
+
+  // Small pieces fall, each with its own little sound
+  SoundEngine.prototype._crumbs = function (g, f, n, over, at) {
+    for (var i = 0; i < n; i++) {
+      var part = i / n;
+      this._layer('noise', { f: about(f, 0.5), type: 'bandpass', q: 2.2, dur: about(0.045, 0.5), g: about(g * (1 - part * 0.7), 0.4), at: (at || 0) + Math.pow(part, 1.5) * over + rnd() * 0.02 });
+    }
+  };
+
+  // ---------- Shots ----------
+  var SHOTS = {
+    standard: function () {
+      if (!this._rec(['cannon_a', 'cannon_b'], 0.6, { rate: 1.08, dur: 0.6 })) this._body(0.5, 5200, 240, 0.24, 4);
+      if (!this._rec('cannon_low', 0.5, { rate: 1.35, dur: 0.7 })) this._rumble(0.4, 900, 0.7, 0.02);
+      this._click(0.25);
+      this._blow(0.42, 150, 44, 0.26);
+      this._rec('latch', 0.05, { rate: 1.15, at: 0.16, dur: 0.25 });
+    },
+    twin: function () { // two barrels one after another
+      for (var i = 0; i < 2; i++) {
+        if (!this._rec('cannon_a', 0.42, { rate: 1.3, dur: 0.35, at: i * 0.055 })) this._body(0.36, 5600, 380, 0.15, 4, i * 0.055);
+        this._blow(0.3, 170, 58, 0.16, i * 0.055);
+      }
+      this._click(0.25);
+    },
+    heavy: function () {
+      if (!this._rec('cannon_b', 0.75, { rate: 0.74, dur: 1 })) this._body(0.6, 3800, 150, 0.36, 6);
+      if (!this._rec('cannon_low', 0.85, { rate: 0.95, dur: 1.2 })) this._rumble(0.7, 700, 1.1, 0.03);
+      this._blow(0.7, 118, 31, 0.5);
+      this._rec('latch', 0.1, { rate: 0.75, at: 0.26, dur: 0.4 });
+    },
+    ball: function () { // black powder: more air than crack
+      if (!this._rec('cannon_low', 0.95, { rate: 1.05, dur: 1 })) this._rumble(0.7, 800, 0.9);
+      this._body(0.35, 1500, 180, 0.3, 3);
+      this._blow(0.6, 105, 34, 0.42);
+    },
+    mortar: function () { // a hollow pipe
+      this._body(0.3, 1100, 260, 0.14, 3);
+      this._blow(0.65, 150, 56, 0.22);
+      if (!this._rec('cannon_low', 0.35, { rate: 1.5, dur: 0.5 })) this._rumble(0.35, 700, 0.5);
+    },
+    shotgun: function () {
+      if (!this._rec(['shot_b', 'cannon_a'], 0.7, { rate: 0.92, dur: 0.45 })) this._body(0.6, 4600, 300, 0.22, 6);
+      this._click(0.4, 1800);
+      this._blow(0.45, 145, 46, 0.24);
+      this._rec('latch', 0.08, { rate: 1.3, at: 0.2, dur: 0.2 });
+    },
+    gatling: function () {
+      if (!this._rec(['shot_a', 'shot_c'], 0.42, { rate: 1.12, dur: 0.13 })) this._body(0.32, 4200, 420, 0.09, 4);
+      this._blow(0.2, 190, 72, 0.07);
+    },
+    rockets: function () { // it is lit with a pop, roars and flies away
+      if (!this._rec('shot_b', 0.4, { rate: 0.75, dur: 0.22 })) this._body(0.35, 3000, 300, 0.12, 4);
+      if (!this._rec('rocket', 0.85, { dur: 0.95 })) this._layer('noise', { f: 2600, to: 500, type: 'bandpass', dur: 0.8, rise: 0.02, g: 0.5, drive: 3 });
+      this._layer('noise', { deep: true, f: 900, to: 160, dur: 0.8, rise: 0.03, g: 0.55 });
+      this._blow(0.4, 130, 42, 0.22);
+    },
+    flame: function () {
+      this._layer('noise', { f: 700, to: 1500, type: 'bandpass', dur: 0.32, rise: 0.04, g: 0.22, drive: 2 });
+      this._rumble(0.3, 900, 0.34);
+    },
+    rail: function () {
+      this._click(0.4, 3200);
+      this._crackle(0.3, 7, 0.07);
+      this._buzz(0.12, 92, 0.2);
+      if (!this._rec('shot_b', 0.5, { rate: 1.25, dur: 0.3 })) this._body(0.4, 6000, 500, 0.16, 5);
+      this._blow(0.4, 160, 42, 0.24);
+      this._ring(0.02, 1250, 0.4, 0.02);
+    },
+    lightning: function () {
+      this._crackle(0.3, 7, 0.16);
+      this._buzz(0.15, 104, 0.18);
+      this._body(0.25, 7000, 1200, 0.09, 4);
+      this._blow(0.2, 170, 60, 0.16);
+    },
+    plasma: function () {
+      this._body(0.4, 1500, 260, 0.16, 4);
+      this._buzz(0.13, 138, 0.22);
+      this._blow(0.28, 190, 62, 0.16);
+      this._crackle(0.12, 3, 0.1);
+    },
+    beam: function () {
+      this._buzz(0.1, 131, 0.3, 0, 0.03);
+      this._layer('noise', { f: 5200, type: 'bandpass', dur: 0.26, rise: 0.03, g: 0.05 });
+    },
+    orb: function () {
+      this._buzz(0.13, 78, 0.4, 0, 0.1);
+      this._crackle(0.16, 6, 0.3);
+      this._blow(0.3, 140, 60, 0.22);
+    },
+    frost: function () {
+      this._layer('noise', { f: 6500, to: 2600, type: 'bandpass', dur: 0.2, g: 0.2 });
+      this._rec('ice_c', 0.2, { rate: 1.3 });
+      this._ring(0.022, 2100, 0.22);
+      this._blow(0.25, 180, 70, 0.14);
+    },
+    shard: function () {
+      if (!this._rec('ice_c', 0.35, { rate: 0.95 })) this._ring(0.04, 2300, 0.2);
+      this._body(0.3, 4500, 600, 0.12, 3);
+      this._blow(0.28, 165, 62, 0.16);
+    },
+    disc: function () { // the saw leaves the barrel and sings
+      this._ring(0.035, 1480, 0.34);
+      this._layer('noise', { f: 5600, to: 3600, type: 'bandpass', q: 3, dur: 0.3, g: 0.2 });
+      if (!this._rec('tin_c', 0.3)) this._ring(0.04, 1500, 0.2);
+      this._blow(0.22, 180, 70, 0.12);
+    },
+    harpoon: function () {
+      if (!this._rec('latch', 0.4, { rate: 1.25, dur: 0.3 })) this._ring(0.05, 700, 0.2);
+      this._body(0.35, 3000, 500, 0.14, 4);
+      this._blow(0.35, 170, 56, 0.2);
+      this._layer('noise', { f: 2200, to: 1100, type: 'bandpass', q: 1.3, dur: 0.3, at: 0.04, g: 0.1 }); // the cable runs
+    },
+    drill: function () {
+      this._buzz(0.12, 88, 0.3, 0, 0.04);
+      this._teeth(0.14, 2300, 6, 0.24);
+      this._body(0.35, 3600, 420, 0.16, 4);
+      this._blow(0.35, 150, 50, 0.2);
+    },
+    acid: function () {
+      this._layer('noise', { f: 1400, to: 500, type: 'bandpass', q: 2, dur: 0.18, g: 0.3 });
+      this._blow(0.2, 150, 64, 0.12);
+    }
+  };
+
+  // Current in a coil: a rough hum that stays where it is. No tone glides up or down the scale here: that is a toy's sound
+  SoundEngine.prototype._buzz = function (g, f, dur, at, rise) {
+    // One tone and a still filter: two that are almost alike, or a filter that moves, would sing
+    this._layer('tone', { from: about(f, 0.02), dur: dur, rise: rise, wave: 'sawtooth', f: f * 10, g: g * 1.7, drive: 3, at: at });
+  };
+
+  // Teeth of a gear, one after another
+  SoundEngine.prototype._teeth = function (g, f, n, over) {
+    for (var i = 0; i < n; i++) this._layer('noise', { f: about(f, 0.08), type: 'bandpass', q: 4, dur: 0.035, g: g, at: over * i / n });
+  };
+
+  // A low warm chord, without a melody
+  SoundEngine.prototype._chord = function (g, tones, dur, at) {
+    for (var i = 0; i < tones.length; i++) this._layer('tone', { from: tones[i], dur: dur * (1 - i * 0.13), rise: 0.05, wave: 'triangle', g: g * (1 - i * 0.17), at: at });
+  };
+
+  // Sparks: short cracks without order
+  SoundEngine.prototype._crackle = function (g, n, over, at) {
+    for (var i = 0; i < n; i++) this._layer('noise', { f: about(4600, 0.4), type: 'highpass', dur: about(0.014, 0.6), g: about(g, 0.5), at: (at || 0) + rnd() * over });
   };
 
   SoundEngine.prototype.playShot = function (style) {
-    if (style === 'heavy') {
-      this._tone(135, 34, 0.22, 'sawtooth', 0.16);
-      this._noise(0.18, 700, 0.18, 'lowpass');
-    } else if (style === 'lightning' || style === 'plasma') {
-      this._tone(780, 220, 0.12, 'sawtooth', 0.09);
-      this._tone(1120, 320, 0.09, 'square', 0.06);
-    } else if (style === 'frost') {
-      this._tone(1180, 620, 0.11, 'sine', 0.09);
-      this._tone(1680, 920, 0.08, 'triangle', 0.05);
-    } else if (style === 'disc') {
-      this._tone(1400, 620, 0.16, 'sawtooth', 0.06);
-      this._noise(0.12, 2600, 0.08, 'highpass');
-    } else if (style === 'ball' || style === 'mortar') {
-      this._tone(110, 30, 0.26, 'sawtooth', 0.15);
-      this._noise(0.2, 520, 0.16, 'lowpass');
-    } else if (style === 'rockets') {
-      this._noise(0.3, 1500, 0.12, 'bandpass');
-      this._tone(240, 520, 0.2, 'sawtooth', 0.06);
-    } else if (style === 'beam') {
-      this._tone(520, 560, 0.3, 'sine', 0.05);
-      this._tone(1040, 1100, 0.26, 'triangle', 0.02);
-    } else if (style === 'orb') {
-      this._tone(160, 420, 0.3, 'sawtooth', 0.07);
-      this._tone(900, 300, 0.2, 'sine', 0.06);
-    } else if (style === 'shard') {
-      this._tone(1500, 700, 0.12, 'triangle', 0.08);
-      this._noise(0.08, 3000, 0.06, 'highpass');
-    } else if (style === 'harpoon') {
-      this._tone(420, 120, 0.16, 'square', 0.09);
-      this._noise(0.14, 1800, 0.1, 'bandpass');
-    } else if (style === 'drill') {
-      this._tone(320, 90, 0.2, 'sawtooth', 0.1);
-      this._tone(1500, 700, 0.12, 'triangle', 0.05);
-    } else if (style === 'acid') {
-      this._noise(0.14, 900, 0.12, 'bandpass');
-      this._tone(240, 140, 0.12, 'triangle', 0.08);
-    } else if (style === 'shotgun') {
-      this._noise(0.16, 850, 0.20, 'lowpass');
-      this._tone(150, 38, 0.16, 'square', 0.14);
-    } else if (style === 'gatling') {
-      this._tone(250, 90, 0.05, 'square', 0.06);
-      this._noise(0.04, 1500, 0.06, 'highpass');
-    } else if (style === 'flame') {
-      this._noise(0.16, 1200, 0.14, 'bandpass');
-      this._tone(190, 90, 0.12, 'sawtooth', 0.08);
-    } else if (style === 'rail') {
-      this._tone(920, 140, 0.18, 'triangle', 0.12);
-      this._noise(0.1, 2200, 0.1, 'highpass');
-    } else {
-      // Classic punchy 16-bit tank cannon
-      this._tone(190, 48, 0.13, 'square', 0.11);
-      this._noise(0.10, 1100, 0.12, 'lowpass');
+    (SHOTS[style] || SHOTS.standard).call(this);
+  };
+
+  // ---------- A hit: the shell gives the first half, the material the second ----------
+  // soft: how much of the material a shell wakes up. A flame does not make a wall ring
+  var SHELLS = {
+    shell: { wake: 1, play: function () { this._click(0.16); this._body(0.16, 3000, 500, 0.05, 3); this._blow(0.13, 175, 70, 0.06); } },
+    heavy: { wake: 1.2, play: function () { this._body(0.26, 1800, 150, 0.12, 5); this._blow(0.27, 118, 40, 0.13); this._rumble(0.08, 500, 0.3); } },
+    bullet: { wake: 0.6, play: function () { this._click(0.22, 3200); this._blow(0.06, 230, 110, 0.04); } },
+    spark: { wake: 0.6, play: function () { this._crackle(0.3, 8, 0.12); this._buzz(0.12, 110, 0.1); } },
+    frost: { wake: 0.65, play: function () { if (!this._rec('ice_c', 0.22, { rate: 1.3, dur: 0.1 })) this._ring(0.04, 2600, 0.1); this._layer('noise', { f: 7000, to: 3000, type: 'bandpass', dur: 0.14, g: 0.14 }); } },
+    flame: { wake: 0.45, play: function () { this._layer('noise', { f: 1100, to: 380, type: 'bandpass', dur: 0.26, rise: 0.03, g: 0.26, drive: 2 }); this._crackle(0.06, 4, 0.25); } },
+    acid: { wake: 0.45, play: function () { this._layer('noise', { f: 900, to: 380, type: 'bandpass', dur: 0.1, g: 0.3 }); this._layer('noise', { f: 5200, to: 3400, type: 'highpass', dur: 0.4, rise: 0.05, g: 0.07 }); } },
+    blade: { wake: 0.8, play: function () { this._ring(0.05, 1320, 0.14); this._layer('noise', { f: 5400, to: 4000, type: 'bandpass', q: 3, dur: 0.16, g: 0.2 }); } },
+    pierce: { wake: 1, play: function () { this._click(0.3, 3600); this._ring(0.05, 2300, 0.08); this._blow(0.14, 150, 56, 0.07); } },
+    rocket: { wake: 1.5, play: function () { // a charge goes off: crack, fire, a short roll
+      if (!this._rec('boom_b', 0.55, { rate: 1.05, dur: 0.4 })) this._body(0.45, 3600, 200, 0.28, 5);
+      this._rec('boom_low', 0.3, { rate: 1.3, dur: 0.5 });
+      this._click(0.3, 2200);
+      this._blow(0.34, 125, 40, 0.18);
+    } }
+  };
+
+  // The shell is the first moment, the material is louder and stays longer: the ear tells them by what comes after the blow.
+  // k: how hard, broken: it falls apart
+  var MATERIALS = {
+    brick: function (k, broken) { // dry, grains fall
+      if (!this._rec(['rock_b', 'rock_a'], 0.75 * k, { dur: broken ? 0.45 : 0.22 })) this._body(0.5 * k, 2400, 700, 0.1, 3);
+      this._crumbs(0.55 * k, 2300, 9, 0.36, 0.03);
+      if (broken && !this._rec(['rubble_a', 'rubble_b', 'rubble_c'], 0.8, { at: 0.03 })) this._crumbs(0.4, 1700, 12, 0.45);
+    },
+    stone: function (k, broken) { // a dull block, and water on it
+      if (!this._rec(['slab', 'slab_b'], 0.9 * k, { rate: 0.7, dur: broken ? 0.6 : 0.4 })) this._body(0.6 * k, 700, 200, 0.25, 3);
+      this._layer('noise', { f: 420, to: 240, type: 'bandpass', q: 3, dur: 0.24, g: 0.7 * k });
+      if (broken && !this._rec(['rubble_d', 'rubble_a'], 0.8, { rate: 0.66, at: 0.04 })) this._crumbs(0.4, 700, 10, 0.5);
+    },
+    ice: function (k, broken) { // glass: it cracks and tinkles
+      if (!this._rec(broken ? ['ice_a', 'ice_b'] : ['ice_c', 'ice_b'], (broken ? 0.8 : 0.6) * k, { dur: broken ? 0 : 0.22, rate: 1.15 })) this._crackle(0.2 * k, 5, 0.08);
+      for (var i = 0; i < 4; i++) this._layer('tone', { from: about(3100 + i * 620, 0.12), dur: 0.11, g: 0.09 * k, at: 0.03 + i * 0.045 });
+      if (broken && !this._rec('ice_d', 0.5, { at: 0.07, rate: 1.1 })) this._crumbs(0.26, 5200, 10, 0.4);
+    },
+    bone: function (k, broken) { // hollow: it knocks twice
+      if (!this._rec(['bone_a', 'bone_c'], 0.7 * k, { rate: 0.95, dur: 0.2 })) this._body(0.4 * k, 1800, 900, 0.05, 2);
+      for (var i = 0; i < 3; i++) this._layer('tone', { from: about([760, 980, 690][i], 0.05), dur: 0.055, wave: 'triangle', g: (0.34 - i * 0.08) * k, at: i * 0.075 });
+      if (broken && !this._rec('bone_b', 0.8, { at: 0.04 })) this._crumbs(0.3, 2300, 9, 0.35);
+    },
+    machine: function (k, broken) { // sheet iron with something loose behind it
+      if (!this._rec(['sheet_b', 'sheet_c'], 0.8 * k, { dur: 0.45 })) this._ring(0.08 * k, 420, 0.3);
+      this._rattle(0.14 * k, 335, 6, 0.08, 0.06);
+      if (broken && !this._rec('sheet_a', 0.8, { at: 0.04 })) this._ring(0.07, 700, 0.5, 0.05);
+    },
+    brass: function (k, broken) { // warm, it sings
+      if (!this._rec(['brass_a', 'brass_b'], 0.55 * k, { rate: 1.1, dur: 0.5 })) this._body(0.2 * k, 2600, 900, 0.05, 2);
+      this._layer('tone', { from: about(880, 0.02), dur: 0.9, g: 0.2 * k });
+      this._layer('tone', { from: about(1768, 0.02), dur: 0.6, g: 0.1 * k });
+      this._layer('tone', { from: about(2650, 0.02), dur: 0.35, g: 0.05 * k });
+      if (broken && !this._rec('sheet_a', 0.6, { rate: 0.85, at: 0.05 })) this._ring(0.06, 880, 0.5, 0.08);
+    },
+    steel: function (k, broken) { // it throws the shell back and rings, hard and clear
+      if (!this._rec(['steel_a', 'steel_b', 'steel_c'], 0.6 * k, { dur: 0.3 })) this._body(0.25 * k, 5000, 1500, 0.05, 2);
+      if (!this._rec(['ping_a', 'ping_b'], 0.3 * k, { rate: 1.1 })) this._ring(0.05 * k, 1100, 0.3);
+      this._ring(0.1 * k, 1620, 0.6);
+      if (broken) this._rec('scrap', 0.6, { at: 0.05 });
+    },
+    tin: function (k) { // a light tank: thin, high, it rattles
+      if (!this._rec(['tin_a', 'tin_b', 'tin_c'], 0.5 * k, { rate: 1.45, dur: 0.1 })) this._click(0.2 * k, 3600);
+      this._rattle(0.34 * k, 2250, 6, 0.05, 0.09);
+    },
+    armour: function (k) { // a middle tank: one clear clang
+      if (!this._rec(['arm_a', 'arm_b', 'arm_c'], 0.55 * k, { dur: 0.3 })) this._body(0.25 * k, 2200, 700, 0.05, 2);
+      this._ring(0.22 * k, 540, 0.55);
+    },
+    plate: function (k) { // a heavy tank: a deep and long boom of thick iron, nothing high
+      if (!this._rec(['plate_a', 'plate_b', 'plate_c'], 0.6 * k, { rate: 0.62, dur: 0.7 })) this._body(0.4 * k, 600, 160, 0.16, 3);
+      this._ring(0.26 * k, 132, 1);
+      this._blow(0.34 * k, 110, 44, 0.24);
+    },
+    crystal: function (k) { // a chime
+      if (!this._rec('ice_c', 0.25 * k, { rate: 0.8, dur: 0.1 })) this._click(0.2 * k, 4000);
+      this._layer('tone', { from: about(1480, 0.03), dur: 0.9, g: 0.15 * k });
+      this._layer('tone', { from: about(2217, 0.03), dur: 0.75, g: 0.12 * k, at: 0.03 });
+      this._layer('tone', { from: about(2960, 0.03), dur: 0.6, g: 0.09 * k, at: 0.06 });
+    },
+    drum: function (k) { // an empty barrel
+      if (!this._rec(['drum_a', 'drum_b'], 0.9 * k, { dur: 0.5 })) this._body(0.3 * k, 900, 260, 0.1, 2);
+      this._layer('tone', { from: about(248, 0.03), dur: 0.38, wave: 'triangle', g: 0.42 * k });
+    },
+    bronze: function (k) { // the Eagle: everybody must hear that it is hit
+      if (!this._rec('bong', 0.6 * k, { rate: 0.8 })) this._body(0.2 * k, 2000, 500, 0.08, 2);
+      this._ring(0.08 * k, 294, 1.1);
+    },
+    shield: function (k) { // a field under load: the blow sinks in it, it hums and sparks run over it
+      this._buzz(0.2 * k, 104, 0.45);
+      this._crackle(0.42 * k, 14, 0.38);
+    }
+  };
+  IS.SOUND_KINDS = { shots: Object.keys(SHOTS), shells: Object.keys(SHELLS), materials: Object.keys(MATERIALS) }; // and below: foes, warnings, blows, skills
+
+  // What kind of a blow a flying shell gives
+  SoundEngine.prototype.kindOf = function (pr) {
+    if (!pr) return 'shell';
+    if (IS.SHELL_KINDS[pr.style]) return IS.SHELL_KINDS[pr.style];
+    return pr.enemyChill || pr.chill ? 'frost' : pr.burn || (pr.owner && pr.owner.isFlamer) ? 'flame' : pr.acid ? 'acid' :
+      pr.owner && pr.owner.isTesla ? 'spark' : pr.splash > 0 || pr.radius >= 6 ? 'heavy' : 'shell';
+  };
+
+  // material: a name or one of the two blocks of the present floor, 'wall' and 'block'. shell: a name, or nothing for the one that flies now
+  SoundEngine.prototype.playImpact = function (material, o) {
+    o = o || {};
+    var name = (this.place && this.place[material]) || (MATERIALS[material] ? material : material === 'block' ? 'steel' : 'brick');
+    var kind = o.shell || this.kindOf(this.shell);
+    if (this._tooSoon('hit-' + kind + name + !!o.broken, 0.045)) return;
+    SHELLS[kind].play.call(this);
+    MATERIALS[name].call(this, SHELLS[kind].wake * (o.hard || 1), !!o.broken);
+  };
+
+  SoundEngine.prototype.playBrickHit = function (destroyed) { this.playImpact('wall', { broken: destroyed }); };
+
+  SoundEngine.prototype.playSteelHit = function () { this.playImpact('steel'); };
+
+  // Of what an enemy is made. Its shield is heard first
+  SoundEngine.prototype.playHit = function (isCrit, body) {
+    this.playImpact(body || 'armour', { hard: isCrit ? 1.25 : 1 });
+    if (isCrit && !this._tooSoon('crit', 0.06)) {
+      this._ring(0.035, 1900, 0.3);
+      this._blow(0.35, 130, 46, 0.18);
     }
   };
 
@@ -397,287 +771,266 @@ window.IronSanctuary = window.IronSanctuary || {};
     return false;
   };
 
-  // Every role has its own voice. near: 0..1, 1 is next to the player
+  // Every role has its own voice. v: how near
+  var ENEMY_SHOTS = {
+    assault: function (v) {
+      if (!this._rec('cannon_a', 0.34 * v, { rate: 1.4, dur: 0.3 })) this._body(0.28 * v, 3600, 400, 0.14, 3);
+      this._blow(0.1 * v, 150, 58, 0.09);
+    },
+    blast: function (v) { if (!this._rec('cannon_low', 0.35 * v, { rate: 1.5, dur: 0.5 })) this._rumble(0.3 * v, 800, 0.4); this._blow(0.24 * v, 98, 38, 0.16); },
+    ranged: function (v) { if (!this._rec('shot_b', 0.4 * v, { rate: 1.25, dur: 0.3 })) this._body(0.3 * v, 5200, 900, 0.1, 4); this._click(0.2 * v, 3000); },
+    element: function (v) { this._crackle(0.16 * v, 5, 0.12); this._buzz(0.06 * v, 118, 0.12); this._noise(0.12, 1900, 0.07 * v, 'bandpass'); },
+    support: function (v) { this._rec('latch', 0.26 * v, { rate: 1.4, dur: 0.16 }); this._ring(0.07 * v, 392, 0.14); },
+    crusher: function (v) { this._rec('cannon_b', 0.6 * v, { rate: 0.8, dur: 0.8 }); this._blow(0.5 * v, 105, 30, 0.4); this._noise(0.2, 420, 0.15 * v, 'lowpass'); }, // a fat slug
+    archon_tesla: function (v) { this._crackle(0.28 * v, 8, 0.16); this._blow(0.25 * v, 160, 50, 0.2); this._buzz(0.12 * v, 100, 0.16); },
+    gear_juggernaut: function (v) { // two barrels
+      for (var i = 0; i < 2; i++) { this._rec('cannon_a', 0.4 * v, { rate: 1.15, dur: 0.35, at: i * 0.07 }); this._blow(0.24 * v, 150, 48, 0.13, i * 0.07); }
+      this._rec('brass_b', 0.12 * v, { at: 0.05, dur: 0.3 });
+    },
+    moloch: function (v) { this._rumble(0.6 * v, 800, 0.6); this._blow(0.4 * v, 110, 40, 0.3); this._noise(0.22, 800, 0.15 * v, 'lowpass'); }, // a lump of slag is spat out
+    leviathan: function (v) { this._rec('ice_b', 0.35 * v, { rate: 1.1, dur: 0.35 }); this._blow(0.35 * v, 150, 48, 0.25); this._noise(0.1, 4200, 0.09 * v, 'highpass'); },
+    behemoth: function (v) { this._layer('noise', { f: 800, to: 400, type: 'bandpass', q: 0.9, dur: 0.3, g: 0.34 * v }); this._blow(0.4 * v, 130, 44, 0.3); },
+    drowned_admiral: function (v) { this._rec('cannon_low', 0.9 * v, { rate: 0.9, dur: 1.2 }); this._blow(0.5 * v, 95, 29, 0.45); this._noise(0.26, 480, 0.14 * v, 'lowpass'); },
+    dune_scorpion: function (v) { this._rec('shot_c', 0.5 * v, { rate: 1, dur: 0.3 }); this._blow(0.3 * v, 170, 52, 0.18); this._click(0.3 * v, 3200); },
+    crimson_cardinal: function (v) { this._rec('cannon_a', 0.4 * v, { rate: 0.9, dur: 0.4 }); this._ring(0.04 * v, 392, 0.6); this._blow(0.15 * v, 140, 60, 0.14); },
+    iron_lord: function (v) { this._rec('cannon_b', 0.65 * v, { rate: 0.95, dur: 0.8 }); this._blow(0.5 * v, 112, 33, 0.38); this._noise(0.14, 700, 0.1 * v, 'lowpass'); }
+  };
+
+  // near: 0..1, 1 is next to the player
   SoundEngine.prototype.playEnemyShot = function (role, near) {
     if (this._tooSoon('shot-' + role, 0.09)) return;
-    var v = 0.3 + 0.7 * (near === undefined ? 1 : near), f = 0.94 + Math.random() * 0.12;
-    if (role === 'blast') {
-      this._tone(98 * f, 38, 0.16, 'triangle', 0.13 * v);
-      this._noise(0.12, 520, 0.1 * v, 'lowpass');
-    } else if (role === 'ranged') {
-      this._noise(0.05, 2800, 0.1 * v, 'highpass');
-      this._tone(980 * f, 260, 0.1, 'sawtooth', 0.045 * v);
-    } else if (role === 'element') {
-      this._noise(0.12, 1900, 0.07 * v, 'bandpass');
-      this._tone(560 * f, 860, 0.09, 'sine', 0.045 * v);
-    } else if (role === 'support') {
-      this._tone(330 * f, 330 * f, 0.08, 'triangle', 0.07 * v);
-      this._tone(495 * f, 495 * f, 0.09, 'triangle', 0.06 * v, 0.06);
-    } else if (role === 'crusher') { // a fat slug
-      this._tone(74 * f, 26, 0.3, 'square', 0.1 * v);
-      this._noise(0.2, 420, 0.15 * v, 'lowpass');
-    } else if (role === 'archon_tesla') {
-      this._tone(1250 * f, 190, 0.13, 'sawtooth', 0.05 * v);
-      this._noise(0.09, 3600, 0.09 * v, 'highpass');
-    } else if (role === 'gear_juggernaut') { // two barrels
-      this._tone(150 * f, 48, 0.13, 'triangle', 0.14 * v);
-      this._tone(620 * f, 300, 0.06, 'square', 0.03 * v);
-      this._tone(150 * f, 48, 0.13, 'triangle', 0.12 * v, 0.07);
-    } else if (role === 'moloch') { // a lump of slag is spat out
-      this._noise(0.22, 800, 0.15 * v, 'lowpass');
-      this._tone(130 * f, 62, 0.18, 'sawtooth', 0.07 * v);
-    } else if (role === 'leviathan') {
-      this._tone(1500 * f, 620, 0.12, 'triangle', 0.07 * v);
-      this._noise(0.1, 4200, 0.09 * v, 'highpass');
-    } else if (role === 'behemoth') {
-      this._tone(210 * f, 82, 0.16, 'sine', 0.15 * v);
-      this._noise(0.12, 500, 0.09 * v, 'bandpass');
-    } else if (role === 'drowned_admiral') {
-      this._tone(92 * f, 30, 0.32, 'triangle', 0.17 * v);
-      this._noise(0.26, 480, 0.14 * v, 'lowpass');
-    } else if (role === 'dune_scorpion') {
-      this._tone(1700 * f, 420, 0.07, 'sawtooth', 0.05 * v);
-      this._noise(0.05, 3200, 0.09 * v, 'highpass');
-    } else if (role === 'crimson_cardinal') {
-      this._tone(330 * f, 165, 0.1, 'square', 0.05 * v);
-      this._tone(660 * f, 640, 0.14, 'sine', 0.05 * v);
-    } else if (role === 'iron_lord') {
-      this._tone(112 * f, 36, 0.2, 'sawtooth', 0.1 * v);
-      this._noise(0.14, 700, 0.1 * v, 'lowpass');
-    } else {
-      this._tone(150 * f, 58, 0.09, 'square', 0.055 * v);
-    }
+    this._up = 1.6;
+    (ENEMY_SHOTS[role] || ENEMY_SHOTS.assault).call(this, 0.3 + 0.7 * (near === undefined ? 1 : near));
   };
 
   // Danger that is worth looking up for: a shell on its way down, a bomb that runs to the player
+  // Each is a machine that gets ready, and each gets ready in its own way
+  var WARNINGS = {
+    fuse: function () { // it burns and ticks
+      this._layer('noise', { f: 4800, type: 'highpass', dur: 0.25, rise: 0.02, g: 0.06 });
+      this._teeth(0.2, 2600, 2, 0.13);
+      this._blow(0.05, 150, 90, 0.06);
+    },
+    aim: function () { // the turret turns tooth by tooth, then the bolt closes: from here the sniper does not turn any more (IS.STRIKES.sniper)
+      for (var a = 0; a < 5; a++) this._layer('noise', { f: 1900 + a * 130, type: 'bandpass', q: 5, dur: 0.03, g: 0.22 + a * 0.03, at: 0.3 * Math.sqrt(a / 5) });
+      if (!this._rec('bolt', 0.24, { at: 0.34 })) for (var c = 0; c < 2; c++) this._layer('noise', { f: 2400 - c * 900, type: 'bandpass', q: 2, dur: 0.06, g: 0.3, at: 0.36 + c * 0.14 });
+      this._blow(0.1, 190, 90, 0.07, 0.52);
+    },
+    rush: function () { this._layer('tone', { from: 46, to: 110, dur: 0.6, rise: 0.1, wave: 'sawtooth', f: 800, g: 0.2, drive: 3 }); this._layer('noise', { deep: true, f: 500, to: 1400, dur: 0.6, rise: 0.3, g: 0.3 }); }, // the engine is revved
+    gaze: function () { this._buzz(0.07, 92, 0.95, 0, 0.7); this._buzz(0.05, 138, 0.95, 0.1, 0.6); },
+    fence: function () { this._rattle(0.05, 820, 8, 0.09, 0.07); }, // a chain runs
+    slam: function () { this._layer('tone', { from: 50, to: 95, dur: 0.85, rise: 0.2, wave: 'sawtooth', f: 500, g: 0.2, drive: 2 }); this._teeth(0.12, 700, 6, 0.7); },
+    saws: function () { // the saw spins up
+      this._layer('noise', { f: 900, to: 3400, type: 'bandpass', q: 1.2, dur: 0.85, rise: 0.55, g: 0.22 });
+      this._layer('tone', { from: 48, to: 120, dur: 0.85, rise: 0.3, wave: 'sawtooth', f: 900, g: 0.14, drive: 3 });
+    },
+    line: function () { this._buzz(0.1, 100, 0.8, 0, 0.6); for (var i = 0; i < 4; i++) this._crackle(0.08, i + 1, 0.16, i * 0.18); }, // the coils load
+    unfold: function () { // steel slides on steel, then locks
+      this._layer('noise', { f: 1500, to: 2300, type: 'bandpass', q: 1.2, dur: 0.42, rise: 0.1, g: 0.14 });
+      this._rec('latch', 0.2, { at: 0.38 });
+      this._blow(0.2, 110, 52, 0.14, 0.42);
+    },
+    fire: function () { this._noise(0.85, 520, 0.13, 'lowpass'); this._layer('noise', { deep: true, f: 300, to: 1200, dur: 0.85, rise: 0.6, g: 0.5 }); }, // the furnace draws air
+    ice: function () { // it cracks, more and more
+      for (var i = 0; i < 3; i++) if (!this._rec('ice_c', 0.1 + i * 0.05, { rate: 0.8 + i * 0.1, at: i * 0.2 })) this._crackle(0.14, 3, 0.05, i * 0.2);
+      this._noise(0.6, 5200, 0.05, 'highpass', 0.1);
+    },
+    poison: function () { // it boils
+      for (var q = 0; q < 6; q++) this._layer('noise', { f: about(360, 0.3), type: 'bandpass', q: 2.5, dur: 0.09, rise: 0.02, g: 0.4, at: q * 0.12 });
+      this._layer('noise', { f: 4200, type: 'highpass', dur: 0.8, rise: 0.3, g: 0.03 });
+    },
+    balls: function () { for (var i = 0; i < 4; i++) { this._rec('latch', 0.16, { rate: 0.8, dur: 0.25, at: i * 0.14 }); this._blow(0.16, 120, 60, 0.1, i * 0.14); } }, // the ports open one by one
+    blast: function () { this._layer('noise', { f: 3800, type: 'highpass', dur: 0.95, rise: 0.6, g: 0.06 }); for (var i = 0; i < 4; i++) this._blow(0.14 + i * 0.05, 92, 50, 0.13, 0.9 * Math.sqrt(i / 4)); },
+    sting: function () { for (var i = 0; i < 9; i++) this._layer('noise', { f: about(3300, 0.1), type: 'bandpass', q: 3, dur: 0.03, g: 0.08 + i * 0.015, at: 0.8 * Math.sqrt(i / 9) }); }, // the tail rattles
+    claws: function () { this._teeth(0.2, 1500, 4, 0.36); this._rec('sheet_b', 0.1, { rate: 1.2 }); },
+    dig: function () { this._noise(1.5, 260, 0.2, 'lowpass'); this._layer('tone', { from: 46, to: 70, dur: 1.5, wave: 'sawtooth', f: 400, g: 0.1, drive: 2 }); },
+    bell: function () { if (!this._rec('bong', 0.16, { rate: 0.7 })) this._ring(0.05, 196, 0.8); this._tone(196, 196, 0.8, 'sine', 0.05); },
+    cogs: function () { this._teeth(0.16, 1100, 7, 0.7); this._rattle(0.025, 620, 7, 0.1, 0.05); },
+    steam: function () { this._noise(0.85, 2400, 0.09, 'bandpass'); },
+    shell: function () { // the air before it, louder and louder
+      this._layer('noise', { f: 1500, to: 620, type: 'bandpass', q: 1.1, dur: 1.1, rise: 0.9, g: 0.26 });
+      this._layer('noise', { deep: true, f: 500, dur: 1.1, rise: 0.9, g: 0.4 });
+    }
+  };
+  WARNINGS.ram = WARNINGS.saws;
+  WARNINGS.arms = WARNINGS.line;
+  WARNINGS.leap = WARNINGS.claws;
+  WARNINGS.holy = WARNINGS.bell;
+
   SoundEngine.prototype.playWarning = function (kind) {
     if (this._tooSoon('warn-' + kind, kind === 'fuse' ? 0.26 : 0.5)) return;
-    if (kind === 'fuse') this._tone(920, 920, 0.06, 'square', 0.05);
-    else if (kind === 'aim') this._tone(700, 1500, 0.8, 'sine', 0.04);
-    else if (kind === 'rush') this._tone(90, 260, 0.55, 'sawtooth', 0.07);
-    else if (kind === 'gaze') { // two voices that come together
-      this._tone(300, 620, 0.95, 'sawtooth', 0.045);
-      this._tone(940, 640, 0.95, 'sawtooth', 0.035);
-    } else if (kind === 'fence') this._tone(1300, 260, 0.75, 'triangle', 0.07);
-    else if (kind === 'slam') this._tone(60, 130, 0.85, 'square', 0.06);
-    else if (kind === 'ram' || kind === 'saws') { // the saw spins up
-      this._tone(120, 940, 0.8, 'sawtooth', 0.05);
-      this._tone(60, 180, 0.8, 'square', 0.05);
-    } else if (kind === 'line' || kind === 'arms') { // the coils load
-      this._tone(210, 1700, 0.75, 'triangle', 0.06);
-      this._noise(0.7, 4200, 0.03, 'highpass');
-    } else if (kind === 'unfold') { // steel slides on steel, then locks
-      this._noise(0.4, 2600, 0.07, 'bandpass');
-      this._tone(150, 420, 0.42, 'sawtooth', 0.04);
-      this._tone(95, 60, 0.14, 'square', 0.09, 0.42);
-    } else if (kind === 'fire') { // the furnace draws air
-      this._noise(0.85, 520, 0.13, 'lowpass');
-      this._tone(70, 150, 0.85, 'sawtooth', 0.05);
-    } else if (kind === 'ice') {
-      this._tone(1900, 2600, 0.12, 'triangle', 0.05);
-      this._tone(1500, 2300, 0.16, 'triangle', 0.05, 0.25);
-      this._noise(0.6, 5200, 0.05, 'highpass', 0.1);
-    } else if (kind === 'poison') {
-      for (var q = 0; q < 4; q++) this._tone(150 + q * 30, 330 + q * 40, 0.11, 'sine', 0.09, q * 0.18);
-    } else if (kind === 'balls') { // a ship's whistle, then the ports open
-      this._tone(1250, 1650, 0.3, 'sine', 0.05);
-      this._tone(1650, 1250, 0.3, 'sine', 0.05, 0.32);
-    } else if (kind === 'blast') this._tone(1100, 300, 0.95, 'sine', 0.06);
-    else if (kind === 'sting') this._tone(420, 1900, 0.85, 'triangle', 0.06);
-    else if (kind === 'claws' || kind === 'leap') {
-      for (var c = 0; c < 4; c++) this._tone(900, 500, 0.04, 'square', 0.05, c * 0.09);
-    } else if (kind === 'dig') {
-      this._noise(1.5, 260, 0.2, 'lowpass');
-      this._tone(46, 80, 1.5, 'square', 0.04);
-    } else if (kind === 'bell' || kind === 'holy') this._tone(196, 196, 0.8, 'sine', 0.1);
-    else if (kind === 'cogs') { // a ratchet
-      for (var r = 0; r < 7; r++) this._tone(340 + r * 45, 240, 0.045, 'square', 0.05, r * 0.1);
-    } else if (kind === 'steam') this._noise(0.85, 2400, 0.09, 'bandpass');
-    else this._tone(1500, 340, 1.05, 'sine', 0.055);
+    this._up = 2.6; // heard above the fight
+    (WARNINGS[kind] || WARNINGS.shell).call(this);
   };
 
-  // A boss is brought in: a rising hum, then he is there with his whole weight
+  // A boss is brought in: the hum grows, then he is there with his whole weight
   SoundEngine.prototype.playTeleport = function (there) {
     if (there) {
-      this._tone(1200, 90, 0.35, 'sine', 0.12);
-      this._tone(70, 34, 0.45, 'triangle', 0.2);
-      this._noise(0.25, 2600, 0.08, 'highpass');
+      this._crackle(0.35, 14, 0.25);
+      this._blow(0.7, 90, 28, 0.6);
+      this._body(0.4, 3200, 200, 0.3, 4);
+      this._rec('boom_low', 0.5, { rate: 0.9 });
       return;
     }
-    this._tone(90, 760, 1.05, 'sine', 0.09);
-    this._tone(135, 1140, 1.05, 'triangle', 0.04, 0.03);
-    this._noise(1, 1800, 0.035, 'bandpass', 0.1);
+    this._buzz(0.13, 62, 1.1, 0, 0.9);
+    this._layer('noise', { f: 500, to: 1800, type: 'bandpass', dur: 1.1, rise: 0.9, g: 0.14 });
+    for (var i = 0; i < 4; i++) this._crackle(0.1, i * 2 + 1, 0.25, i * 0.25);
+  };
+
+  // What the blow of a boss is made of, under its own voice
+  var BLOW_BODY = {
+    ram: function () { this._rumble(0.6, 900, 0.7); this._rec('scrap', 0.24, { rate: 0.8 }); this._layer('tone', { from: 60, to: 130, dur: 0.6, wave: 'sawtooth', f: 900, g: 0.2, drive: 3 }); },
+    gaze: function () { this._buzz(0.14, 92, 1.1); this._buzz(0.07, 184, 1.1); this._layer('noise', { f: 2600, type: 'bandpass', dur: 1.1, rise: 0.03, g: 0.1 }); },
+    pike: function () { MATERIALS.steel.call(this, 0.9); this._rec('slab', 0.5, { rate: 0.9 }); this._blow(0.4, 130, 40, 0.24); },
+    fence: function () { MATERIALS.steel.call(this, 0.9); this._crackle(0.2, 6, 0.3); this._rattle(0.05, 760, 4, 0.06, 0.1); },
+    saws: function () { SHELLS.blade.play.call(this); this._rec('sheet_a', 0.3); this._layer('noise', { f: 3600, to: 2400, type: 'bandpass', dur: 0.7, g: 0.24 }); },
+    steam: function () { this._rumble(0.5, 900, 0.8); this._blow(0.4, 100, 40, 0.3); this._noise(0.6, 1700, 0.2, 'bandpass'); },
+    fire: function () { this._rumble(0.8, 900, 1.1); this._body(0.35, 1800, 300, 0.7, 4); this._crackle(0.08, 9, 0.8); },
+    ice: function () { MATERIALS.ice.call(this, 1.2, true); this._blow(0.4, 120, 40, 0.3); },
+    poison: function () { SHELLS.acid.play.call(this); this._layer('noise', { f: 800, to: 260, type: 'bandpass', q: 2, dur: 0.5, g: 0.4 }); },
+    balls: function () { for (var i = 0; i < 4; i++) if (!this._rec('cannon_low', 0.5, { rate: 1 + i * 0.07, dur: 0.8, at: i * 0.05 })) { this._blow(0.4, 105, 34, 0.24, i * 0.05); this._rumble(0.3, 800, 0.6, i * 0.05); } },
+    blast: function () { this._rec('boom_c', 0.7, { rate: 0.9 }); this._blow(0.6, 110, 32, 0.45); },
+    sting: function () { if (!this._rec('shot_c', 0.6)) this._body(0.4, 5000, 700, 0.12, 4); MATERIALS.steel.call(this, 0.6); },
+    claws: function () { MATERIALS.steel.call(this, 0.9); this._layer('noise', { f: 4200, to: 2200, type: 'bandpass', q: 1.2, dur: 0.22, g: 0.2 }); },
+    leap: function () { this._rec('rubble_d', 0.5, { rate: 0.75 }); this._rec('slab', 0.7, { rate: 0.7 }); this._blow(0.7, 90, 27, 0.5); },
+    dig: function () { this._rec('rubble_d', 0.7, { rate: 0.7 }); this._rumble(0.7, 500, 0.9); },
+    bell: function () { // the tones of a real bell
+      this._rec('bong', 0.5, { rate: 0.6 });
+      [[196, 1.5, 0.13], [233, 1.1, 0.07], [392, 0.9, 0.07], [590, 0.5, 0.04]].forEach(function (n) { this._tone(n[0], n[0], n[1], 'sine', n[2]); }, this);
+    },
+    holy: function () { BLOW_BODY.bell.call(this); },
+    cogs: function () { MATERIALS.brass.call(this, 1, true); },
+    other: function () { this._crackle(0.3, 9, 0.24); this._blow(0.4, 140, 42, 0.26); }
   };
 
   // The warning of a boss is over: the blow itself
   SoundEngine.prototype.playBossBlow = function (kind) {
     if (this._tooSoon('blow-' + kind, 0.2)) return;
-    if (kind === 'ram') {
-      this._tone(150, 420, 0.6, 'sawtooth', 0.09);
-      this._noise(0.6, 900, 0.12, 'bandpass');
-    } else if (kind === 'gaze') {
-      this._tone(640, 610, 1.1, 'sawtooth', 0.07);
-      this._tone(320, 306, 1.1, 'square', 0.04);
-    } else if (kind === 'pike' || kind === 'fence') { // iron in stone
-      this._tone(1500, 900, 0.12, 'triangle', 0.09);
-      this._noise(0.1, 1200, 0.12, 'bandpass');
-    } else if (kind === 'saws') {
-      this._tone(880, 520, 0.7, 'sawtooth', 0.05);
-      this._noise(0.3, 3000, 0.08, 'highpass');
-    } else if (kind === 'steam') {
-      this._noise(0.6, 1700, 0.2, 'bandpass');
-      this._tone(90, 40, 0.25, 'triangle', 0.14);
-    } else if (kind === 'fire') {
-      this._noise(0.8, 950, 0.2, 'lowpass');
-      this._tone(110, 60, 0.5, 'sawtooth', 0.07);
-    } else if (kind === 'ice') {
-      this._noise(0.35, 4200, 0.16, 'highpass');
-      this._tone(2300, 700, 0.18, 'triangle', 0.08);
-    } else if (kind === 'poison') {
-      this._noise(0.4, 800, 0.14, 'bandpass');
-      this._tone(260, 70, 0.25, 'sine', 0.14);
-    } else if (kind === 'balls' || kind === 'blast') {
-      for (var b = 0; b < (kind === 'balls' ? 4 : 1); b++) {
-        this._tone(105, 34, 0.24, 'triangle', 0.16, b * 0.05);
-        this._noise(0.2, 600, 0.12, 'lowpass', b * 0.05);
-      }
-    } else if (kind === 'sting' || kind === 'claws') {
-      this._tone(2100, 260, 0.14, 'sawtooth', 0.08);
-      this._noise(0.12, 3400, 0.14, 'highpass');
-    } else if (kind === 'leap' || kind === 'dig') {
-      this._noise(0.4, 700, 0.16, 'bandpass');
-    } else if (kind === 'bell' || kind === 'holy') { // the tones of a real bell
-      [[196, 1.5, 0.13], [233, 1.1, 0.07], [392, 0.9, 0.07], [590, 0.5, 0.04]].forEach(function (n) { this._tone(n[0], n[0], n[1], 'sine', n[2]); }, this);
-    } else if (kind === 'cogs') {
-      this._tone(190, 70, 0.22, 'square', 0.09);
-      this._tone(1400, 900, 0.12, 'triangle', 0.06, 0.03);
-    } else {
-      this._noise(0.28, 2600, 0.18, 'highpass');
-      this._tone(1700, 90, 0.22, 'sawtooth', 0.09);
-    }
+    (BLOW_BODY[kind] || BLOW_BODY.other).call(this);
   };
 
   // The tank is hit. share: damage of the whole strength
   SoundEngine.prototype.playPlayerHit = function (share) {
     if (this._tooSoon('hurt', 0.1)) return;
-    this._tone(170, 52, 0.13, 'sawtooth', 0.12);
-    this._noise(0.1, 1300, 0.13, 'bandpass');
-    if (share > 0.12) this._tone(74, 28, 0.3, 'sine', 0.26);
+    if (this.shell) SHELLS[this.kindOf(this.shell)].play.call(this);
+    if (!this._rec(['slab_b', 'plate_a'], 0.6, { rate: 0.85, dur: 0.4 })) this._ring(0.07, 210, 0.4);
+    this._blow(0.4, 150, 48, 0.2);
+    if (share > 0.12) {
+      this._blow(0.6, 84, 27, 0.45);
+      this._rec('plate_b', 0.5, { rate: 0.7 });
+    }
   };
 
   SoundEngine.prototype.playLowHp = function () {
     if (this._tooSoon('low', 5)) return;
-    this._tone(660, 660, 0.12, 'triangle', 0.13);
-    this._tone(495, 495, 0.2, 'triangle', 0.13, 0.15);
+    // The heart of the machine knocks
+    for (var i = 0; i < 2; i++) { this._blow(0.6, 82, 44, 0.16, i * 0.22); this._ring(0.05, 220, 0.3, i * 0.22); }
   };
 
-  SoundEngine.prototype.playBrickHit = function (destroyed) {
-    this._noise(destroyed ? 0.18 : 0.09, destroyed ? 650 : 950, destroyed ? 0.16 : 0.1, 'bandpass');
-    this._tone(destroyed ? 95 : 130, 40, 0.09, 'triangle', 0.09);
-  };
-
-  SoundEngine.prototype.playSteelHit = function () {
-    this._tone(1150, 760, 0.08, 'triangle', 0.09);
-    this._tone(1620, 920, 0.06, 'square', 0.04);
-  };
-
-  SoundEngine.prototype.playExplosion = function (big) {
-    var dur = big ? 0.55 : 0.28;
-    this._tone(big ? 95 : 120, 24, dur * 0.85, 'sawtooth', big ? 0.22 : 0.15);
-    this._noise(dur, big ? 580 : 850, big ? 0.26 : 0.18, 'lowpass');
-  };
-
-  SoundEngine.prototype.playHit = function (isCrit) {
-    if (isCrit) {
-      this._tone(520, 880, 0.08, 'square', 0.09);
+  // kind: what was in it, 'cryo' or 'acid'
+  SoundEngine.prototype.playExplosion = function (big, kind) {
+    if (this._tooSoon('boom' + !!big, 0.05)) return;
+    if (big) {
+      if (!this._rec('big_a', 0.85, { rate: 1.05 })) this._body(0.6, 3000, 90, 0.8, 8);
+      if (!this._rec('big_b', 0.5, { rate: 0.9 })) this._crumbs(0.16, 1900, 14, 1, 0.2);
+      this._blow(0.75, 95, 26, 0.75);
+      this._rumble(0.6, 800, 1.5);
+      this._rec('scrap', 0.14, { rate: 0.85, at: 0.3 });
+      this._rec('rubble_d', 0.24, { rate: 0.8, at: 0.28 });
     } else {
-      this._tone(210, 95, 0.06, 'triangle', 0.07);
+      if (!this._rec(['boom_a', 'boom_b', 'boom_c'], 0.6, { rate: 0.97 })) this._body(0.5, 3200, 130, 0.45, 5);
+      if (!this._rec('boom_low', 0.4, { rate: 1.3, dur: 0.7 })) this._rumble(0.5, 900, 0.8);
+      this._blow(0.5, 112, 35, 0.36);
+      this._rec(['rubble_c', 'scrap'], 0.13, { at: 0.14, dur: 0.6 });
+    }
+    if (kind === 'cryo') MATERIALS.ice.call(this, 1.3, true);
+    else if (kind === 'acid') {
+      SHELLS.acid.play.call(this);
+      this._layer('noise', { f: 4200, to: 2600, type: 'highpass', dur: 0.9, rise: 0.08, g: 0.12 });
     }
   };
 
   SoundEngine.prototype.playLootDrop = function (rarity) {
     if (rarity === 'mythic') {
-      // Grand resonant mythic fanfare chime
-      this._tone(523.25, 523.25, 0.5, 'triangle', 0.18, 0);
-      this._tone(659.25, 659.25, 0.5, 'sine', 0.16, 0.06);
-      this._tone(783.99, 783.99, 0.55, 'triangle', 0.16, 0.12);
-      this._tone(1046.5, 1046.5, 0.75, 'sine', 0.15, 0.18);
+      this._rec('gong', 0.4, { rate: 0.8 });
+      this._blow(0.5, 96, 38, 0.4);
+      this._chord(0.17, [220, 330, 440, 660], 1.7, 0.05);
     } else if (rarity === 'unique') {
-      // Iconic resonant unique chime
-      this._tone(587, 587, 0.45, 'triangle', 0.18, 0);
-      this._tone(880, 880, 0.55, 'sine', 0.16, 0.07);
-      this._tone(1174, 1174, 0.7, 'triangle', 0.14, 0.15);
+      this._rec('bong', 0.3, { rate: 1.2 });
+      this._chord(0.16, [293.66, 440, 587.33], 1.2, 0.03);
     } else if (rarity === 'rare') {
-      this._tone(660, 660, 0.18, 'triangle', 0.12, 0);
-      this._tone(990, 990, 0.26, 'triangle', 0.11, 0.08);
-    } else if (rarity === 'magic') {
-      this._tone(740, 880, 0.16, 'sine', 0.09, 0);
-    } else {
-      this._tone(420, 360, 0.08, 'triangle', 0.06, 0);
-    }
+      this._ring(0.05, 587, 0.4);
+      this._ring(0.04, 880, 0.4, 0.07);
+    } else if (rarity === 'magic') this._ring(0.08, 740, 0.3);
+    else if (!this._rec('latch', 0.24, { rate: 1.5, dur: 0.15 })) this._click(0.1, 1800);
   };
 
-  SoundEngine.prototype.playEquip = function () {
-    this._tone(320, 540, 0.09, 'triangle', 0.11, 0);
-    this._tone(540, 760, 0.11, 'sine', 0.09, 0.05);
+  SoundEngine.prototype.playEquip = function () { // the new part is put in and locks
+    if (!this._rec('latch', 0.4, { rate: 1.1 })) this._ring(0.04, 620, 0.2);
+    this._rec('load', 0.35, { rate: 1.2, dur: 0.6 });
   };
 
   SoundEngine.prototype.playGold = function () {
-    this._tone(1320, 1760, 0.06, 'sine', 0.06, 0);
+    if (this._tooSoon('gold', 0.05)) return;
+    this._rec('coins', 0.34, { rate: 1.25, dur: 0.25 });
+    this._ring(0.045, 2350, 0.22);
   };
 
   SoundEngine.prototype.playLevelUp = function () {
-    var notes = [293.66, 369.99, 440, 587.33];
-    for (var i = 0; i < notes.length; i++) {
-      this._tone(notes[i], notes[i], 0.35, 'sawtooth', 0.09, i * 0.08);
-      this._tone(notes[i] * 2, notes[i] * 2, 0.35, 'triangle', 0.06, i * 0.08);
+    // A new part locks in its place, and the iron answers with a low warm chord
+    if (!this._rec('breech', 0.4)) this._click(0.25, 1800);
+    this._rec('plate_a', 0.3, { rate: 0.7, dur: 0.5, at: 0.2 });
+    this._blow(0.45, 120, 46, 0.24, 0.2);
+    this._chord(0.13, [146.83, 220, 293.66, 440], 1.5, 0.22);
+  };
+
+  var SKILLS = {
+    dash: function () { this._rumble(0.7, 1400, 0.6); this._body(0.3, 900, 2200, 0.35, 2); this._layer('tone', { from: 58, to: 125, dur: 0.45, wave: 'sawtooth', f: 800, g: 0.24, drive: 3 }); },
+    mortar: function () { SHOTS.mortar.call(this); },
+    fan: function () { SHOTS.shotgun.call(this); },
+    nova: function () { this._blow(0.6, 130, 36, 0.45); this._layer('noise', { f: 5200, to: 900, type: 'bandpass', dur: 0.6, g: 0.25 }); this._crackle(0.24, 14, 0.35); },
+    turret: function () { if (!this._rec('load', 0.5, { rate: 1.1 })) this._teeth(0.2, 1500, 4, 0.3); this._rec('latch', 0.3, { at: 0.35 }); this._blow(0.3, 120, 50, 0.14, 0.36); },
+    overcharge: function () { this._crackle(0.24, 14, 0.45); this._buzz(0.17, 98, 0.55, 0, 0.3); this._blow(0.4, 110, 44, 0.24, 0.4); },
+    flask: function () { // a valve opens, the metal warms up
+      this._rec('latch', 0.24, { rate: 1.2, dur: 0.2 });
+      this._layer('noise', { f: 3600, to: 1600, type: 'bandpass', dur: 0.5, rise: 0.05, g: 0.2, at: 0.06 });
+      this._chord(0.1, [196, 293.66], 0.8, 0.1);
+    },
+    shield: function () { // the coils take the load, the field closes round the tank and hums
+      this._rec('breech', 0.22, { rate: 0.9 });
+      this._buzz(0.17, 78, 0.95, 0, 0.3);
+      this._blow(0.34, 120, 52, 0.2, 0.3);
+      this._crackle(0.12, 8, 0.4);
     }
   };
 
   SoundEngine.prototype.playSkill = function (skillId) {
-    if (skillId === 'shield') {
-      this._tone(280, 620, 0.28, 'sine', 0.13);
-      this._tone(420, 840, 0.24, 'triangle', 0.09, 0.04);
-    } else if (skillId === 'dash') {
-      this._noise(0.22, 1600, 0.16, 'bandpass');
-      this._tone(160, 420, 0.18, 'sawtooth', 0.12);
-    } else if (skillId === 'mortar') {
-      this._tone(540, 120, 0.45, 'sine', 0.12);
-    } else if (skillId === 'fan') {
-      this._tone(240, 75, 0.18, 'sawtooth', 0.14);
-      this._noise(0.16, 1300, 0.15, 'lowpass');
-    } else if (skillId === 'nova') {
-      this._tone(1280, 240, 0.34, 'sine', 0.14);
-      this._noise(0.24, 2400, 0.12, 'highpass');
-    } else if (skillId === 'turret') {
-      this._tone(320, 480, 0.12, 'square', 0.09, 0);
-      this._tone(480, 660, 0.15, 'triangle', 0.10, 0.09);
-    } else if (skillId === 'overcharge') {
-      this._tone(220, 880, 0.36, 'sawtooth', 0.14);
-      this._tone(440, 1320, 0.32, 'triangle', 0.10, 0.06);
-    } else if (skillId === 'flask') {
-      this._tone(340, 520, 0.15, 'sine', 0.10, 0);
-      this._tone(520, 740, 0.18, 'sine', 0.10, 0.09);
-    }
+    if (SKILLS[skillId]) SKILLS[skillId].call(this);
   };
 
   // The sniper's shot is charged: a thin clear ring
   SoundEngine.prototype.playCharged = function () {
-    this._tone(1180, 1760, 0.16, 'sine', 0.07);
+    this._rec('bolt', 0.16, { rate: 1.3 });
+    this._ring(0.03, 1760, 0.3, 0.1);
   };
 
   // An elite falls: a low blow under the explosion
   SoundEngine.prototype.playEliteDeath = function () {
-    this._tone(88, 30, 0.55, 'sine', 0.34);
-    this._tone(176, 44, 0.3, 'triangle', 0.14);
+    this._blow(0.8, 90, 28, 0.7);
+    this._rec('boom_c', 0.5, { rate: 0.75 });
+    this._rec('scrap', 0.35, { at: 0.2, rate: 0.9 });
+    this._ring(0.03, 180, 0.9, 0.05);
   };
 
-  // A boss falls: the blow, then a chord that goes down
+  // A boss falls: the blow under a dark chord
   SoundEngine.prototype.playBossDeath = function () {
-    this._tone(72, 22, 1.3, 'sine', 0.4);
-    this._noise(1.1, 420, 0.24, 'lowpass');
-    this._tone(293.66, 146.83, 1.1, 'sawtooth', 0.09, 0.12);
-    this._tone(440, 220, 1.1, 'triangle', 0.11, 0.12);
+    if (!this._rec('wreck', 0.9)) this._rumble(0.9, 500, 1.9);
+    this._blow(0.9, 72, 22, 1.3);
+    this._blow(0.8, 80, 24, 0.9, 0.55);
+    this._rec('big_b', 0.6, { at: 0.55, rate: 0.8 });
+    this._rec('big_a', 0.7, { at: 1.05, rate: 0.9 });
+    this._rec('gong', 0.35, { at: 1.1, rate: 0.5 });
+    this._chord(0.16, [73.42, 110, 146.83], 1.8, 0.12);
   };
 
   // Kills in a row climb a scale; several at once are heard one after another
@@ -688,19 +1041,32 @@ window.IronSanctuary = window.IronSanctuary || {};
     var now = this.ctx.currentTime, at = Math.max(now, (this._rowAt || 0) + 0.07);
     if (at - now > 0.4) return;
     this._rowAt = at;
-    this._tone(f, f, 0.16, 'triangle', 0.1, at - now);
-    this._tone(f * 2, f * 2, 0.1, 'sine', 0.04, at - now);
+    this._ring(0.07, f, 0.26, at - now); // a hammer on iron
   };
 
   SoundEngine.prototype.playAlarm = function () {
-    this._tone(480, 360, 0.16, 'sawtooth', 0.12, 0);
-    this._tone(480, 360, 0.16, 'sawtooth', 0.12, 0.2);
+    this._up = 1.8;
+    // A klaxon: two short blasts
+    for (var i = 0; i < 4; i++) this._layer('tone', { from: i % 2 ? 311 : 233, dur: 0.22, rise: 0.015, wave: 'sawtooth', f: 1500, g: 0.13, drive: 2, at: i < 2 ? 0 : 0.27 });
   };
 
   SoundEngine.prototype.playBossHorn = function () {
     this._tone(110, 92, 0.9, 'sawtooth', 0.18, 0);
     this._tone(165, 138, 0.9, 'square', 0.10, 0.05);
   };
+
+  Object.assign(IS.SOUND_KINDS, { foes: Object.keys(ENEMY_SHOTS), warnings: Object.keys(WARNINGS), blows: Object.keys(BLOW_BODY), skills: Object.keys(SKILLS) });
+
+  // The side and the distance belong to one sound: whatever it was, the next one starts without them
+  Object.keys(SoundEngine.prototype).filter(function (n) { return /^play/.test(n); }).forEach(function (n) {
+    var play = SoundEngine.prototype[n];
+    SoundEngine.prototype[n] = function () {
+      this._deep = (this._deep || 0) + 1; // one sound may call another
+      try { return play.apply(this, arguments); } finally {
+        if (!--this._deep) this._pan = this._near = this._up = undefined;
+      }
+    };
+  });
 
   IS.Sound = new SoundEngine();
 })(window.IronSanctuary);

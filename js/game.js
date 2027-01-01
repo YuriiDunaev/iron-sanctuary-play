@@ -1559,6 +1559,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (this.runSeed) IS.RNG.setSeed(this.runSeed + '-F' + floorNum);
     this.map = new IS.DungeonMap(floorNum, forcedThemeId);
     if (IS.LATE_PLACES.indexOf(this.map.theme) !== -1) this.map.theme = this.placeOf(this.map.theme.id);
+    IS.Sound.place = this.map.theme;
+    IS.Sound.ear = this.player;
     if (this.placesSeen.indexOf(this.map.theme.id) === -1) {
       this.placesSeen.push(this.map.theme.id);
       if (this.map.theme.home) this.placesSeen.push(this.map.theme.home);
@@ -5420,7 +5422,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var dmg = Math.round((p ? p.stats.finalDmg : 30) * 3.0);
     var rad = 112;
     var col = b.element === 'cryo' ? '#7ef5ff' : (b.element === 'acid' ? '#8cff47' : '#ff7326');
-    IS.Sound.playExplosion(true);
+    IS.Sound.at(b.x, b.y).playExplosion(true, b.element);
     this.spawnParticles(b.x, b.y, col, 26, 200);
     this.spawnShockRing(b.x, b.y, rad, col);
     this.spawnBlast(b.x, b.y, rad, b.element === 'cryo' || b.element === 'acid' ? b.element : 'fire');
@@ -5878,7 +5880,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     this.breaches.push({ side: door.side, x: door.x, y: door.y });
     this.spawnParticles(door.x, door.y, '#8a7a68', 26, 190);
-    IS.Sound.playExplosion(true);
+    IS.Sound.at(door.x, door.y).playExplosion(true);
     this.eagleFlowTimer = 0;
   };
 
@@ -6299,7 +6301,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             if (e.isMortar) {
               this.map.damageTile(aheadC, aheadR, 2, false);
               e.fireTimer = 1.2;
-              IS.Sound.playBrickHit(false);
+              IS.Sound.at(e.x, e.y).playImpact('wall');
             } else {
               this._fireEnemyWeapon(e, targetX, targetY);
             }
@@ -6501,7 +6503,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       e.strikeTimer = 0;
     } else if (U.dist(x, y, e.x, e.y) < step * 0.35) {
       // Into a wall: it is stunned, the player has a moment
-      IS.Sound.playSteelHit();
+      IS.Sound.at(e.x, e.y).playImpact('block', { shell: 'heavy' });
       this._endStrike(e);
       e.stunTimer = Math.max(e.stunTimer, 0.8);
     }
@@ -6556,7 +6558,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (Math.abs(front) < p.radius + 8 && side > -e.wing[0] - p.radius && side < e.wing[1] + p.radius) {
         this._endStrike(e);
         e.stunTimer = Math.max(e.stunTimer, rule.stun);
-        IS.Sound.playSteelHit();
+        IS.Sound.at(e.x, e.y).playSteelHit();
         this.spawnParticles(p.x, p.y, '#c9d4e0', 14, 170);
         return;
       }
@@ -6616,7 +6618,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // A shell meets the wall as it meets steel. True: the shell is gone
   Game.prototype._hitWall = function (pr, wall) {
-    IS.Sound.playSteelHit();
+    IS.Sound.at(pr.x, pr.y).playImpact('steel');
     this.spawnParticles(pr.x, pr.y, '#c8d8f0', 6, 110);
     wall.aggro = true;
     if (pr.way && pr.style === 'disc') {
@@ -6644,7 +6646,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype._slam = function (e, rule) {
     var p = this.player;
-    IS.Sound.playExplosion(true);
+    IS.Sound.at(e.x, e.y).playExplosion(true);
     this.spawnShockRing(e.x, e.y, rule.radius, '#ff8878');
     this.spawnParticles(e.x, e.y, '#c9a68a', 22, 190);
     this.decals.push({ kind: 'scorch', x: e.x, y: e.y, radius: 42, life: 14, maxLife: 14, alpha: 0.4 });
@@ -6728,7 +6730,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype._ringBlast = function (e, rule) {
     var p = this.player, d = U.dist(e.ringX, e.ringY, p.x, p.y);
-    IS.Sound.playExplosion(true);
+    IS.Sound.at(e.ringX, e.ringY).playExplosion(true);
     for (var i = 0; i < 14; i++) {
       var a = i * Math.PI / 7, r = rule.inner + (rule.outer - rule.inner) * (i % 2 ? 0.72 : 0.3);
       this.spawnBlast(e.ringX + Math.cos(a) * r, e.ringY + Math.sin(a) * r, 62, 'fire');
@@ -6755,7 +6757,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var idx = this.enemies.indexOf(e);
     if (idx !== -1) this.enemies.splice(idx, 1);
     e.hp = 0;
-    IS.Sound.playExplosion(true);
+    IS.Sound.at(e.x, e.y).playExplosion(true);
     this.spawnParticles(e.x, e.y, '#ff5c26', 28, 210);
     this.decals.push({ kind: 'scorch', x: e.x, y: e.y, radius: 42, life: 20, maxLife: 20, alpha: 0.45 });
 
@@ -6850,7 +6852,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype._enemyShotSound = function (e) {
     var def = IS.ENEMY_TYPES[e.typeId];
-    IS.Sound.playEnemyShot(e.tier === 'boss' ? e.typeId : def && def.role, U.clamp(1 - U.dist(e.x, e.y, this.player.x, this.player.y) / 800, 0, 1));
+    IS.Sound.at(e.x, e.y).playEnemyShot(e.tier === 'boss' ? e.typeId : def && def.role);
   };
 
   Game.prototype._castBossSpecial = function (boss, tx, ty) {
@@ -7086,7 +7088,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       for (var col = c0; col <= c1; col++) {
         if (this.map.isSolidForTank(col, row)) {
           if (cutsSteel && this.map.getTile(col, row) === T.STEEL && this.map.damageTile(col, row, 999, true).destroyed) {
-            IS.Sound.playSteelHit();
+            IS.Sound.at(x, y).playImpact('block', { shell: 'blade', broken: true });
             this.spawnParticles(col * TS + TS / 2, row * TS + TS / 2, '#c9d4e0', 12, 140);
             continue;
           }
@@ -7094,7 +7096,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           if ((smashBricks || isWeakBrick) && this.map.getTile(col, row) === T.BRICK) {
             var res = this.map.damageTile(col, row, 4, false);
             if (res.destroyed) {
-              IS.Sound.playBrickHit(true);
+              IS.Sound.at(x, y).playImpact('wall', { shell: 'heavy', broken: true });
               this.spawnParticles(col * TS + TS / 2, row * TS + TS / 2, '#9e4733', 10, 110);
               continue;
             }
@@ -7116,7 +7118,9 @@ window.IronSanctuary = window.IronSanctuary || {};
         d.left--;
         en.slowTimer = Math.max(en.slowTimer, 1.2);
         this.spawnParticles(en.x - Math.cos(d.angle) * en.radius, en.y - Math.sin(d.angle) * en.radius, '#c4fbff', 5, 120);
+        IS.Sound.shell = { style: 'drill' };
         en.takeDamage(d.damage, false, this, false, d.angle + Math.PI);
+        IS.Sound.shell = null;
       }
       if (en.hp <= 0 || d.left <= 0) this.drills.splice(i, 1);
     }
@@ -7354,7 +7358,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.props.forEach(function (o) { // the pot flies over a pylon, so it is switched on by the blast
       if (o.kind === 'tesla_pylon' && U.dist(pr.x, pr.y, o.x, o.y) <= pr.splash + o.radius) this._triggerTeslaPylon(o);
     }, this);
-    IS.Sound.playExplosion(false);
+    IS.Sound.at(pr.x, pr.y).playExplosion(false);
     this.fires.push({ x: pr.x, y: pr.y, radius: pr.splash * 0.85, life: pr.way.fire, maxLife: pr.way.fire, dps: Math.max(1, Math.round(pr.damage * pr.way.burn)) });
     if (this.fires.length > 14) this.fires.shift();
   };
@@ -7383,6 +7387,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     for (var i = this.projectiles.length - 1; i >= 0; i--) {
       var pr = this.projectiles[i];
       this.hand = pr.turret ? 'turret' : pr.charged ? 'charged' : null;
+      IS.Sound.shell = pr; // whatever it hits now is heard as hit by it
       pr.life -= dt;
       pr.age = (pr.age || 0) + dt;
       if (pr.drag > 0) {
@@ -7423,6 +7428,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
       // Wall hit (ghost projectiles from Abyss 4/4 phase right through walls!)
       if (!pr.ghost && !pr.returning && this.map.isSolidForBullet(col, row)) {
+        var wallIs = this.map.getTile(col, row) === T.STEEL ? 'block' : 'wall';
         var tileRes = pr.charged ? { steel: true } : this.map.damageTile(col, row, pr.brickPower, pr.canBreakSteel, pr.volley);
         // A cogwheel of a boss rolls on from any wall
         if (pr.rolls) {
@@ -7435,13 +7441,13 @@ window.IronSanctuary = window.IronSanctuary || {};
           if (across || !along) pr.vx = -pr.vx;
           if (along || !across) pr.vy = -pr.vy;
           pr.angle = Math.atan2(pr.vy, pr.vx);
-          IS.Sound.playSteelHit();
+          IS.Sound.at(nx, ny).playImpact(wallIs, { broken: tileRes.destroyed });
           this.spawnParticles(nx, ny, '#ffd28a', 7, 120);
           continue;
         }
         // A disc turns back at a wall, a ball bounces off any wall and grows stronger
         if (pr.way && (pr.style === 'disc' || (pr.style === 'ball' && (pr.bounced = (pr.bounced || 0) + 1) <= pr.way.bounces))) {
-          if (tileRes.steel) IS.Sound.playSteelHit(); else IS.Sound.playBrickHit(tileRes.destroyed);
+          IS.Sound.at(nx, ny).playImpact(wallIs, { broken: tileRes.destroyed });
           this.spawnParticles(nx, ny, tileRes.steel ? '#c8d8f0' : '#b85037', 8, 120);
           if (pr.style === 'disc') this._turnDisc(pr);
           else {
@@ -7461,8 +7467,8 @@ window.IronSanctuary = window.IronSanctuary || {};
           }
           continue;
         }
+        IS.Sound.at(nx, ny).playImpact(wallIs, { broken: tileRes.destroyed });
         if (tileRes.steel) {
-          IS.Sound.playSteelHit();
           this.spawnParticles(pr.x, pr.y, '#c8d8f0', 6, 110);
           if (pr.ricochetLeft > 0) {
             pr.ricochetLeft--;
@@ -7477,7 +7483,6 @@ window.IronSanctuary = window.IronSanctuary || {};
             continue;
           }
         } else {
-          IS.Sound.playBrickHit(tileRes.destroyed);
           this.spawnParticles(nx, ny, '#b85037', tileRes.destroyed ? 12 : 5, 110);
         }
         if (pr.fromPlayer && p.talents.pyro_ground) this._scorch(pr.x, pr.y);
@@ -7510,10 +7515,12 @@ window.IronSanctuary = window.IronSanctuary || {};
           if (prp.kind === 'barrel') {
             prp.hp -= pr.damage;
             prp.hitFlash = 0.1;
+            IS.Sound.at(prp.x, prp.y).playImpact('drum');
             if (prp.hp <= 0) this._detonateBarrel(pi);
             propHit = true;
             break;
           } else if (prp.kind === 'tesla_pylon' && pr.fromPlayer) {
+            IS.Sound.at(prp.x, prp.y).playImpact('machine');
             this._triggerTeslaPylon(prp);
             propHit = true;
             break;
@@ -7537,7 +7544,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             var altarDmg = Math.max(1, Math.round(pr.damage * (p.stats.bossAltarDmgMult || 1) * shieldAltarMult));
             al.hp -= altarDmg;
             al.hitFlash = 0.1;
-            IS.Sound.playHit(pr.isCrit);
+            IS.Sound.at(al.x, al.y).playHit(pr.isCrit, 'crystal');
             this.addFloatingText(al.x, al.y - 20, shieldAltarMult < 1 ? say('{n} (щит)', { n: altarDmg }) : String(altarDmg), shieldAltarMult < 1 ? '#73c2ff' : '#ff85a2', 13);
             this.spawnParticles(pr.x, pr.y, al.roleMeta ? al.roleMeta.color : '#ff3870', 6, 90);
             if (al.hp <= 0) {
@@ -7614,7 +7621,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             pr.hitIds = {};
             p.shieldHp = Math.max(0, p.shieldHp - Math.round(pr.damage * 0.25));
             if (p.shieldHp <= 0) p.shieldTimer = 0; // Claude fix: drop visual shield when depleted!
-            IS.Sound.playSteelHit();
+            IS.Sound.playImpact('shield');
             this.addFloatingText(p.x, p.y - 20, say('Отражено'), '#73c2ff', 12);
             continue;
           }
@@ -7638,6 +7645,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         for (var tti = this.turrets.length - 1; tti >= 0; tti--) {
           var tur = this.turrets[tti];
           if (tur && tur.hp > 0 && U.dist(pr.x, pr.y, tur.x, tur.y) < tur.radius + pr.radius) {
+            IS.Sound.at(tur.x, tur.y).playImpact('tin');
             tur.takeDamage(pr.damage * (pr.owner && pr.owner.isSapper ? 1.8 : 1.0), this);
             hitTurret = true;
             break;
@@ -7651,6 +7659,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         // Enemy projectile hits Sacred Eagle!
         if (U.dist(pr.x, pr.y, eaglePos.x, eaglePos.y) < 22 + pr.radius) {
           if (p.cover && p.cover.near && !pr.sparesEagle && this._mirror(pr, eaglePos.x, eaglePos.y, 'eagleHp')) continue;
+          IS.Sound.at(eaglePos.x, eaglePos.y).playImpact('bronze');
           if (!pr.sparesEagle) this._damageEagle(pr.damage, pr.owner);
           this.spawnParticles(pr.x, pr.y, '#ffd54f', 10, 120);
           this.projectiles.splice(i, 1);
@@ -7659,6 +7668,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
     }
     this.hand = null;
+    IS.Sound.shell = null;
   };
 
   // ==================== ELEMENTAL REACTIONS ====================
@@ -7785,7 +7795,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (m.delay > 0) continue;
 
       // Impact!
-      IS.Sound.playExplosion(true);
+      IS.Sound.at(m.x, m.y).playExplosion(true);
       this.spawnParticles(m.x, m.y, '#ff8c24', 28, 220);
       this.spawnShockRing(m.x, m.y, m.radius, '#ff9c38');
       this.spawnBlast(m.x, m.y, m.radius, 'fire');
@@ -7860,13 +7870,13 @@ window.IronSanctuary = window.IronSanctuary || {};
           }
         }
         if (triggered) {
-          IS.Sound.playExplosion(false);
+          IS.Sound.at(m.x, m.y).playExplosion(false);
           this._doSplash(m.x, m.y, 68, m.damage, true);
           this.mines.splice(i, 1);
         }
       } else {
         if (U.dist(m.x, m.y, p.x, p.y) < p.radius + 15) {
-          IS.Sound.playExplosion(false);
+          IS.Sound.at(m.x, m.y).playExplosion(false);
           p.takeDamage(m.damage, null, this);
           this.spawnParticles(m.x, m.y, '#ff5233', 16, 150);
           this.mines.splice(i, 1);
@@ -7948,7 +7958,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype._onAltarDestroyed = function (idx) {
     var al = this.altars[idx];
     this.altars.splice(idx, 1);
-    IS.Sound.playExplosion(true);
+    IS.Sound.at(al.x, al.y).playExplosion(true, 'cryo');
     this.shakeScreen(0.6);
     this.spawnParticles(al.x, al.y, '#ff3870', 30, 190);
     if (al.role === 'hq') return this._onHqFallen(al);
@@ -7993,7 +8003,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (en.isRival || en.isConvoy) IS.Contracts.note(this, 'guest', { rival: en.isRival, convoy: en.isConvoy });
     }
     var isBig = en.tier === 'boss' || en.tier === 'unique';
-    IS.Sound.playExplosion(isBig);
+    IS.Sound.at(en.x, en.y).playExplosion(isBig);
     this._feelKill(en);
     this.spawnParticles(en.x, en.y, en.trim || '#ff8a33', isBig ? 36 : 16, isBig ? 220 : 140);
     this.spawnShockRing(en.x, en.y, isBig ? 95 : 42, en.trim || '#ff9c38');

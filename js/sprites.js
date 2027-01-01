@@ -613,6 +613,16 @@ window.IronSanctuary = window.IronSanctuary || {};
       });
     },
 
+    // Shadows and white shapes of the enemies: another floor has others, and they are rehearsed there (js/rehearse.js)
+    dropFoes: function () {
+      Object.keys(cache).forEach(function (name) {
+        if (!/^(foe|boss|elite)_/.test(name)) return;
+        var e = cache[name];
+        Object.keys(e.tints).forEach(function (k) { e.tints[k].width = e.tints[k].height = 0; });
+        e.tints = {};
+      });
+    },
+
     // Coloured outlines are made again when they are needed: a biome has its own colours
     dropGlows: function () {
       Object.keys(cache).forEach(function (name) {

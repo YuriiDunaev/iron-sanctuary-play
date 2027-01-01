@@ -2681,7 +2681,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     return null;
   };
 
-  Game.prototype._pickEnemyType = function (floor) {
+  // Who comes on a floor, and how often: [type, weight]
+  Game.prototype.enemyTable = function (floor) {
     var layout = this.map && this.map.theme ? this.map.theme.layout : 'catacombs';
     var table;
     // Keep distinct biome enemy identity across ALL 10 floors (only the Obsidian Arena & late Catacombs use generic Hell Legion!)
@@ -2711,8 +2712,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       table = [['scout', 26], ['soldier', 28], ['kamikaze', 14], ['flamer', 12], ['shieldbearer', 10], ['sniper', 10], ['heavy', 6]];
       if (this.activeAscension >= 4) table.push(['sapper', 14]);
     }
-    table = IS.Lessons.enemyTable(this, table, floor);
-    var sum = 0;
+    return IS.Lessons.enemyTable(this, table, floor);
+  };
+
+  Game.prototype._pickEnemyType = function (floor) {
+    var table = this.enemyTable(floor), sum = 0;
     for (var i = 0; i < table.length; i++) sum += table[i][1];
     var roll = IS.RNG.next() * sum;
     for (i = 0; i < table.length; i++) {
@@ -2918,12 +2922,20 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.endGoalView();
       return false;
     }
-    var k = v.t < V.wait + V.go + V.stay ? U.clamp((v.t - V.wait) / V.go, 0, 1) : 1 - (v.t - V.wait - V.go - V.stay) / V.back;
-    k = k * k * (3 - 2 * k);
     this._cameraHome();
-    this.camX += (v.x1 - this.camX) * k;
-    this.camY += (v.y1 - this.camY) * k;
+    var at = this.viewAfter(0);
+    this.camX = at.x;
+    this.camY = at.y;
     return true;
+  };
+
+  // Where the camera of this view will be in so many seconds: the ground there is painted before it comes
+  Game.prototype.viewAfter = function (sec) {
+    var v = this.goalView, V = v.boss ? IS.BOSS_VIEW : IS.GOAL_VIEW, t = v.t + sec;
+    var home = this._clampCamera(this.player.x - this.viewW / 2, this.player.y - this.viewH / 2);
+    var k = t < V.wait + V.go + V.stay ? U.clamp((t - V.wait) / V.go, 0, 1) : U.clamp(1 - (t - V.wait - V.go - V.stay) / V.back, 0, 1);
+    k = k * k * (3 - 2 * k);
+    return { x: home.x + (v.x1 - home.x) * k, y: home.y + (v.y1 - home.y) * k };
   };
 
   // The boss comes in while the fight stands. Only a view: he is in his place already. By the

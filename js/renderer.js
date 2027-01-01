@@ -66,7 +66,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   var RES = 2;
   // Sizes in tex_wall_brick (scripts/art/bricks.mjs): height of the front, depth of the edge course
   var WALL_FRONT = 22, WALL_EDGE = 13;
-  var SHEET_SIZE = 2048, SHEET_H = 1616, SHEET_TILE_H = TS + WALL_FRONT - 4; // the tallest tile is a wall with its front
+  var SHEET_SIZE = 2048, SHEET_H = 608, SHEET_TILE_H = TS + WALL_FRONT - 4; // the tallest tile is a wall with its front
+  var PAGE = 4, PAGES = 48; // blocks on a page; pages
   var VOID = '#060407'; // nothing, outside the map
   var ROCK_DEEP = 6; // so many tiles of rock lie outside the map before it is dark
   // Which bush of tile_bush.png grows in a biome: leaves, thorns, frost, seaweed, mushrooms, torn cable
@@ -193,6 +194,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (t.base) { letGo(t.base); letGo(t.glow); }
     });
     IS.Sprites.dropGlows();
+    IS.Sprites.dropFoes();
   };
 
   Renderer.prototype._hotTile = function (i, j, banks) {
@@ -306,7 +308,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     });
   };
 
-  // Floor, ice, bush, steel and brick tiles lie on one common sheet: the graphics card draws them
+  // Floor, bush, steel and rock tiles lie on one common sheet, painted once for a floor: the graphics card draws them
   // in one go. With a picture of its own for every tile it changes the picture hundreds of times
   // in a frame, and that was measured as slower.
   Renderer.prototype._sheetTile = function (h, drawFn) {
@@ -333,20 +335,42 @@ window.IronSanctuary = window.IronSanctuary || {};
     return t;
   };
 
-  Renderer.prototype._sheetFull = function () {
-    return this.sheetUsed >= Math.floor(SHEET_SIZE / (TS * RES)) * Math.floor((SHEET_H - DECOR_H) / (SHEET_TILE_H * RES));
+  // Blocks of walls and ice are painted in the middle of a fight, whenever a wall is hit. Safari copies a whole picture
+  // that is changed after it was used, so they lie on small pages and not on the common sheet: a frame with a new broken
+  // brick took 10 to 50 ms
+  Renderer.prototype._pageTile = function (h, drawFn) {
+    var w = TS * RES, slotH = SHEET_TILE_H * RES, pages = this.pages = this.pages || [], page = pages[pages.length - 1];
+    if (!page || page.used === PAGE) {
+      if (pages.length === PAGES) this._dropPages(); // only after very many kinds of blocks
+      page = { cv: document.createElement('canvas'), used: 0 };
+      page.cv.width = w * PAGE;
+      page.cv.height = slotH;
+      this.pages.push(page);
+    }
+    var t = { cv: page.cv, x: page.used++ * w, y: 0, w: w, h: h * RES }, c = page.cv.getContext('2d');
+    c.save();
+    c.beginPath();
+    c.rect(t.x, 0, w, slotH);
+    c.clip();
+    c.translate(t.x, 0);
+    c.scale(RES, RES);
+    c.imageSmoothingQuality = 'high';
+    drawFn(c);
+    c.restore();
+    return t;
   };
 
-  // Only after very many kinds of blocks: the sheet starts again
-  Renderer.prototype._roomOnSheet = function () {
-    if (!this._sheetFull()) return;
-    this.tileSprites = {};
-    this._buildPaintedTiles(this.sheetTheme, WALL_FRONT - 4);
+  Renderer.prototype._dropPages = function () {
+    (this.pages || []).forEach(function (p) { letGo(p.cv); });
+    this.pages = [];
+    if (this.wallArt) this.wallArt.tiles.length = 0; // the same lists: a block may be on its way into one
+    if (this.iceArt) this.iceArt.tiles.length = 0;
   };
 
   Renderer.prototype._buildPaintedTiles = function (theme, depth) {
     var self = this;
     this.sheetUsed = 0;
+    this._dropPages();
     this.sheetTheme = theme;
     var S = IS.Sprites;
     // Part (i, j) of a texture, drawn into the rectangle and coloured
@@ -520,9 +544,8 @@ window.IronSanctuary = window.IronSanctuary || {};
   Renderer.prototype._iceTile = function (banks, i, j) {
     var key = (banks * TEX_TILES + i) * TEX_TILES + j;
     if (this.iceArt.tiles[key]) return this.iceArt.tiles[key];
-    this._roomOnSheet();
     var img = this.iceArt.img, look = this.iceArt.look, q = img.width / TEX_TILES, seed = i + j * TEX_TILES;
-    this.iceArt.tiles[key] = this._sheetTile(TS, function (c) {
+    this.iceArt.tiles[key] = this._pageTile(TS, function (c) {
       var pts = iceEdge(banks, seed);
       var body = function (dy) {
         c.beginPath();
@@ -800,9 +823,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       else c.drawImage(art.brick, (i * TS + from) * k, (WALL_FRONT * 4 + j * E) * k, len * k, E * k, x, y, w, hh);
       tinted(c, x, y, w, hh, art.edgeTint);
     };
-    this._roomOnSheet();
     art = this.wallArt;
-    art.tiles[key] = this._sheetTile(full, function (c) {
+    art.tiles[key] = this._pageTile(full, function (c) {
       var E = WALL_EDGE;
       c.drawImage(art.core, i * q, j * q, q, q * h / TS, 0, 0, TS, h);
       tinted(c, 0, 0, TS, h, art.coreTint);
@@ -1481,10 +1503,20 @@ window.IronSanctuary = window.IronSanctuary || {};
     var soon = size / 3;
     if (dx > 0 ? (i1 + 1) * size - camX - W < soon : dx < 0 && camX - i0 * size < soon) for (j = j0; j <= j1; j++) ahead.push([dx > 0 ? i1 + 1 : i0 - 1, j]);
     if (dy > 0 ? (j1 + 1) * size - camY - H < soon : dy < 0 && camY - j0 * size < soon) for (i = i0; i <= i1; i++) ahead.push([i, dy > 0 ? j1 + 1 : j0 - 1]);
-    for (i = 0; i < ahead.length; i++) {
-      if (g.pieces.has(ahead[i][0] * 1000 + ahead[i][1])) continue;
+    // The camera flies to the boss or to the goal: its way is known, and it is fast, so two pieces at a time
+    var fast = game.goalView && !this.onStage, at;
+    for (var t = 1; fast && t <= 8 && ahead.length < SPARE_PIECES; t++) {
+      at = game.viewAfter(t / 30);
+      for (j = Math.floor(at.y / size); j <= Math.floor((at.y + H) / size); j++) for (i = Math.floor(at.x / size); i <= Math.floor((at.x + W) / size); i++) {
+        if ((i < i0 || i > i1 || j < j0 || j > j1) && !ahead.some(function (a) { return a[0] === i && a[1] === j; })) ahead.push([i, j]);
+      }
+    }
+    var left = fast ? 2 : 1;
+    for (i = 0; i < ahead.length && i < SPARE_PIECES && left; i++) {
+      p = g.pieces.get(ahead[i][0] * 1000 + ahead[i][1]);
+      if (p) { p.seen = g.frame; continue; }
       this._piece(game, ahead[i][0], ahead[i][1]);
-      break;
+      left--;
     }
     while (g.free.length && g.free.length + g.pieces.size > g.most) letGo(g.free.pop());
     while (g.pieces.size > g.most) letGo(this._oldPiece(g)); // the screen has become smaller
@@ -1666,7 +1698,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             if (!(shore & 6) && !isIce(id[c + 1])) shore |= 64;
             if (!(shore & 12) && !isIce(id[c - 1])) shore |= 128;
             var iceTile = this._iceTile(shore, c % TEX_TILES, r % TEX_TILES);
-            this._drawTile(ctx, this.sheet, iceTile.x, iceTile.y, iceTile.w, iceTile.h, tx, ty, TS);
+            this._drawTile(ctx, iceTile.cv, iceTile.x, iceTile.y, iceTile.w, iceTile.h, tx, ty, TS);
           }
         } else if (mine && tile === T.BUSH) {
           p.bushes.push({ x: tx, y: ty, shape: shapeOf(c, r) });
@@ -1712,7 +1744,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           if (!(open & 6) && !isWall(down[wc + 1])) open |= 64;
           if (!(open & 12) && !isWall(down[wc - 1])) open |= 128;
           var wallArt = this._wallTile(open, brickStage(map, w.c, w.r), wc % 4, w.r % 4);
-          this._drawTile(ctx, this.sheet, wallArt.x, wallArt.y, wallArt.w, wallArt.h, w.x, w.y, wallArt.h / RES);
+          this._drawTile(ctx, wallArt.cv, wallArt.x, wallArt.y, wallArt.w, wallArt.h, w.x, w.y, wallArt.h / RES);
         }
       } else {
         this._putTile(ctx, 'psteel_' + shapeOf(w.c, w.r), w.x, w.y);

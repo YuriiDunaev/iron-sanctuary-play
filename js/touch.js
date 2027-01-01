@@ -190,16 +190,19 @@ window.IronSanctuary = window.IronSanctuary || {};
       return best;
     },
 
-    // A window of choice opens under a thumb that was pressing the fight, on the glass or on a gamepad: that is no choice
+    // A window of choice opens under a thumb or a mouse that was pressing the fight: that is no choice.
+    // Shots that go on move the moment when the window begins to answer, up to a second and a half
     _guardChoice: function (win) {
-      var self = this, openedAt = 0, was = false;
+      var self = this, openedAt = 0, lastAt = 0, was = false;
       new window.MutationObserver(function () {
         var open = !win.classList.contains('hidden');
-        if (open && !was) openedAt = performance.now();
+        if (open && !was) openedAt = lastAt = performance.now();
         was = open;
       }).observe(win, { attributes: true, attributeFilter: ['class'] });
       win.addEventListener('click', function (ev) {
-        if (!(self.on || IS.Gamepad.on) || performance.now() - openedAt >= 450) return;
+        var now = ev.timeStamp; // of the press itself: the window may take long to draw
+        if (!(self.on || IS.Gamepad.on || ev.detail) || now - lastAt >= 450 || now - openedAt >= 1500) return;
+        if (ev.detail) lastAt = now;
         ev.stopPropagation();
         ev.preventDefault();
       }, true);

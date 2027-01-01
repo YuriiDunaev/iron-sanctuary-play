@@ -893,6 +893,12 @@ window.IronSanctuary = window.IronSanctuary || {};
   var FUSION_SPEED_BOOST = 1.15; // speed grows less than the rest
   var FUSION_MAIN = { cannon: 'dmg', hull: 'hp', tracks: 'speed', relic: 'energy' };
 
+  // The one that stays. Equally strong: the older one, whichever was put in first
+  function strongerOf(itemA, itemB) {
+    var ahead = getItemScore(itemA) - getItemScore(itemB) || itemB.uid - itemA.uid;
+    return ahead >= 0 ? itemA : itemB;
+  }
+
   // Rarity and stat growth of a plain fusion (no evolution recipe), or null. The cube
   // window shows the same numbers.
   function getFusionOutcome(itemA, itemB, forgeLvl) {
@@ -902,14 +908,16 @@ window.IronSanctuary = window.IronSanctuary || {};
     var rB = Math.max(0, order.indexOf(itemB.rarity));
     // Only two items of one rarity give the next one; otherwise the higher rarity stays
     var rarity = order[rA === rB ? rA + 1 : Math.max(rA, rB)];
-    var boost = (rarity === 'mythic' ? 1.32 : 1.24) * (1 + (forgeLvl || 0) * 0.05);
+    // The strength grows together with the rarity only: with any pair it would grow without end, on trash
+    var promoted = rA === rB, base = strongerOf(itemA, itemB);
+    var boost = promoted ? (rarity === 'mythic' ? 1.32 : 1.24) * (1 + (forgeLvl || 0) * 0.05) : 1;
     return {
       rarity: rarity,
-      promoted: rA === rB,
-      level: Math.max(itemA.level || 1, itemB.level || 1),
+      promoted: promoted,
+      level: promoted ? Math.max(itemA.level || 1, itemB.level || 1) : base.level || 1,
       boost: boost,
       main: FUSION_MAIN[itemA.slot], // the stat named in the window
-      mainBoost: itemA.slot === 'tracks' ? FUSION_SPEED_BOOST : boost
+      mainBoost: promoted && itemA.slot === 'tracks' ? FUSION_SPEED_BOOST : boost
     };
   }
 
@@ -994,24 +1002,22 @@ window.IronSanctuary = window.IronSanctuary || {};
     var nextRar = outcome.rarity;
 
     // If fusing into Mythic armor/tracks/relic or Mythic cannon, supercharge the stronger base item!
-    // Equally strong: the older one, whichever was put in first
-    var ahead = getItemScore(itemA) - getItemScore(itemB) || itemB.uid - itemA.uid;
-    var baseItem = ahead >= 0 ? itemA : itemB;
+    var baseItem = strongerOf(itemA, itemB);
     var otherItem = baseItem === itemA ? itemB : itemA;
     var out = JSON.parse(JSON.stringify(baseItem));
     delete out.full; // melted at the strength it has here
     out.uid = nextItemUid++;
     out.rarity = nextRar;
-    out.level = lvl;
+    out.level = lvl = outcome.level;
     out.fused = true;
 
     var boost = outcome.boost;
     if (out.stats.dmg) out.stats.dmg = Math.round(out.stats.dmg * boost);
     if (out.stats.hp) out.stats.hp = Math.round(out.stats.hp * boost);
-    if (out.stats.armor) out.stats.armor = Math.round(out.stats.armor * (1.20 * fBonus));
-    if (out.stats.speed) out.stats.speed = Math.round(out.stats.speed * FUSION_SPEED_BOOST);
+    if (out.stats.armor && outcome.promoted) out.stats.armor = Math.round(out.stats.armor * (1.20 * fBonus));
+    if (out.stats.speed && outcome.promoted) out.stats.speed = Math.round(out.stats.speed * FUSION_SPEED_BOOST);
     if (out.stats.energy) out.stats.energy = Math.round(out.stats.energy * boost);
-    if (out.stats.energyRegen) out.stats.energyRegen = +(out.stats.energyRegen * 1.20).toFixed(1);
+    if (out.stats.energyRegen && outcome.promoted) out.stats.energyRegen = +(out.stats.energyRegen * 1.20).toFixed(1);
     if (out.slot === 'cannon') {
       out.temper = Math.max(itemA.temper || 0, itemB.temper || 0);
       out.rune = itemA.rune || itemB.rune || null;
@@ -1024,7 +1030,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var oa = otherAff[oi];
       var existing = merged.find(function (m) { return m.key === oa.key; });
       if (existing) {
-        existing.value = Math.round(existing.value + Math.max(1, oa.value * 0.45));
+        existing.value = outcome.promoted ? Math.round(existing.value + Math.max(1, oa.value * 0.45)) : Math.max(existing.value, oa.value);
       } else {
         merged.push(Object.assign({}, oa));
       }
@@ -1076,6 +1082,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       return item;
     },
     getFusionOutcome: getFusionOutcome,
+    // Is the melted item better than both?
+    meltGains: function (itemA, itemB) {
+      var out = this.previewFusion(itemA, itemB, 0);
+      return !!out && (out.rarity !== strongerOf(itemA, itemB).rarity || getItemScore(out) > Math.max(getItemScore(itemA), getItemScore(itemB)));
+    },
     syncUidCounter: syncUidCounter
   };
 })(window.IronSanctuary);

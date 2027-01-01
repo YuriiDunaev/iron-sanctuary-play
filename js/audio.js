@@ -33,7 +33,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   SoundEngine.prototype.init = function () {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      if (this.ctx.state !== 'running') this.ctx.resume(); // also 'interrupted', after a call on an iPhone
       if (!this.musicRunning) this._startMusicEngine();
       return;
     }
@@ -54,6 +54,18 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.noiseBuf = buf;
     this._startEffects();
     this._startMusicEngine();
+  };
+
+  // A key of the fight: the game may go on without a single click, after its own update too
+  SoundEngine.prototype.wake = function () {
+    if (!this.ctx || this.ctx.state !== 'running') this.init();
+  };
+
+  // The page is away: no music from a pocket
+  SoundEngine.prototype.pageHidden = function (away) {
+    if (!this.ctx) return;
+    var change = away ? this.ctx.suspend() : this.ctx.resume();
+    if (change && change.catch) change.catch(function () {}); // refused: the next touch wakes it
   };
 
   SoundEngine.prototype._saveSwitches = function () {
@@ -176,7 +188,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var self = this;
     function tick() {
       if (!self.musicRunning) return;
-      self._musicStepTick();
+      if (self.ctx.state === 'running') self._musicStepTick(); // notes of a stopped clock would all sound at once
       var bpm = self.musicMood === 'boss' ? 124 : (self.musicMood === 'combat' ? 110 : 92);
       var stepMs = Math.round((60000 / bpm) / 4); // 16th-note pulse
       self.musicTimer = setTimeout(tick, stepMs);

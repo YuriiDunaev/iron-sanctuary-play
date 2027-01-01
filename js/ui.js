@@ -140,6 +140,26 @@ window.IronSanctuary = window.IronSanctuary || {};
     var self = this;
     var g = this.game;
 
+    // After a click the same place may hold another button. The second half of a double click must not press it
+    var last = { at: -1000 };
+    document.addEventListener('click', function (ev) {
+      var btn = ev.target.closest && ev.target.closest('button'), now = ev.timeStamp; // of the press itself: a new window may take long to draw
+      if (!ev.detail) return; // pressed by a key
+      var again = now - last.at < 450 && Math.abs(ev.clientX - last.x) + Math.abs(ev.clientY - last.y) < 30;
+      var stray = again && btn && btn !== last.btn && btn.matches('.once, #btn-tank-next, #btn-to-battle');
+      last = { at: now, x: ev.clientX, y: ev.clientY, btn: stray ? last.btn : btn };
+      if (!stray) return;
+      ev.stopPropagation();
+      ev.preventDefault();
+    }, true);
+    // A button of the fight keeps no focus: Space is the ram, and would press it again
+    ['bottom-hud', 'top-hud', 'build-bar'].forEach(function (id) {
+      document.getElementById(id).addEventListener('click', function (ev) {
+        var btn = ev.target.closest('button');
+        if (btn) btn.blur();
+      });
+    });
+
     // The very first run starts at once; later the tank and the difficulty are chosen
     document.getElementById('btn-start-game').addEventListener('click', function () {
       IS.Sound.init();
@@ -276,6 +296,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     });
 
     document.getElementById('btn-resume-game').addEventListener('click', function () {
+      IS.Sound.init();
       self.togglePause();
     });
 
@@ -1605,7 +1626,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   UIManager.prototype.openCommandCenter = function (tab) {
-    if (!this.game.running || this.levelUpOpen || this.riftOpen || this.trophyOpen || this.victoryOpen) return;
+    if (!this.game.running || this.levelUpOpen || this.riftOpen || this.trophyOpen || this.forgeOpen || this.victoryOpen) return;
     var reqTab = tab || 'gear';
     if (!this._tabOpen(reqTab)) {
       this._notifyLockedSystem(reqTab);
@@ -1740,7 +1761,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   UIManager.prototype.togglePause = function () {
-    if (!this.game.running || this.levelUpOpen || this.riftOpen || this.trophyOpen) return;
+    if (!this.game.running || this.levelUpOpen || this.riftOpen || this.trophyOpen || this.forgeOpen || this.victoryOpen) return;
     if (this.paused) {
       this.paused = false;
       this.els.pauseModal.classList.add('hidden');
@@ -2628,6 +2649,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     return box.querySelector('.gp-actions');
   };
 
+  // 'once' among the classes: what it spends cannot be taken back, a double click counts as one
   function gearButton(cls, html, onclick) {
     var btn = document.createElement('button');
     btn.className = 'menu-big ' + cls;
@@ -2640,8 +2662,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     var self = this, g = this.game, p = g.player, item = entry.item;
     var sellGold = Math.max(4, Math.round(item.value * 0.38));
     var actions = this._gearPanel(item, this._changeWords(item), p.equipment[item.slot]);
-    actions.appendChild(gearButton('bag-wear-btn' + (entry.better ? ' primary-btn' : ''), say('Надеть'), function () { self._wearFromBag(item); }));
-    actions.appendChild(gearButton('bag-sell-btn', priced(say('Продать'), sellGold), function () {
+    actions.appendChild(gearButton('once bag-wear-btn' + (entry.better ? ' primary-btn' : ''), say('Надеть'), function () { self._wearFromBag(item); }));
+    actions.appendChild(gearButton('once bag-sell-btn', priced(say('Продать'), sellGold), function () {
       p.gold += sellGold;
       p.inventory.splice(p.inventory.indexOf(item), 1);
       IS.Sound.playGold();
@@ -2655,7 +2677,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var self = this, g = this.game;
     if (!IS.Lessons.open(g, 'base') || g.isDailyRun || g.isShortRun || item.isStarter) return;
     var full = g.meta.vault.length >= g.getVaultCapacity();
-    var btn = gearButton('bag-vault-btn', full ? say('Сейф полон') : say('В сейф'), function () {
+    var btn = gearButton('once bag-vault-btn', full ? say('Сейф полон') : say('В сейф'), function () {
       if (!g.stashItemToVault(source, key).ok) return;
       IS.Lessons.used(g, 'base');
       self._gearChanged();
@@ -2863,7 +2885,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         (room ? '<em>' + say('Случайная вещь') + '</em>' : full) + '</div><div class="gp-actions"></div></div>';
       actions = panel.querySelector('.gp-actions');
       if (!room && g.hasJunk()) { actions.appendChild(sellWeak()); return false; }
-      var openBtn = gearButton('forge-buy', priced(say('Открыть'), prices.gamble), function () {
+      var openBtn = gearButton('once forge-buy', priced(say('Открыть'), prices.gamble), function () {
         self.forgePick = g.forgeGamble() || 'chest';
         self.renderForge();
       });
@@ -2875,7 +2897,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     actions = this._gearPanel(item, room || found ? this._changeWords(item) : full, worn, '', 'forge-pick');
     if (found) {
       red = mayAdvise && better;
-      actions.appendChild(gearButton('forge-buy' + (red ? ' primary-btn' : ''), say('Надеть'), function () {
+      actions.appendChild(gearButton('once forge-buy' + (red ? ' primary-btn' : ''), say('Надеть'), function () {
         p.equipItem(p.inventory.indexOf(item));
         IS.Sound.playLootDrop(item.rarity);
         g.saveRun();
@@ -2888,7 +2910,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!room && g.hasJunk()) { actions.appendChild(sellWeak()); return false; }
     var price = g.getItemPrice(item), can = room && p.gold >= price;
     red = mayAdvise && can && better;
-    var buy = gearButton('forge-buy' + (red ? ' primary-btn' : ''), priced(say('Купить'), price), function () {
+    var buy = gearButton('once forge-buy' + (red ? ' primary-btn' : ''), priced(say('Купить'), price), function () {
       g.buyShopItem(g.shopItems.indexOf(item));
       self.forgePick = null;
       self.hideTooltip();
@@ -2915,7 +2937,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var pick = this.forgePick, item = p.equipment[pick], price = g.getRaisePrice(item), can = p.gold >= price;
     var after = IS.Loot.scaleItem(JSON.parse(JSON.stringify(item)), item, g.getPowerLevel());
     var actions = this._gearPanel(after, '<em class="better">▲ ' + say('Станет сильнее') + '</em><span>' + itemWords(item) + '</span>', item, '', 'forge-pick');
-    var btn = gearButton('forge-buy' + (mayAdvise && can ? ' primary-btn' : ''), priced(say('Усилить'), price), function () {
+    var btn = gearButton('once forge-buy' + (mayAdvise && can ? ' primary-btn' : ''), priced(say('Усилить'), price), function () {
       g.forgeRaiseItem(pick);
       self.hideTooltip();
       self.renderForge();
@@ -3064,8 +3086,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.cubeRecipes = false;
   };
 
+  // Two that would give nothing new are no pair: the second one would be lost for nothing
   function canMelt(a, b) {
-    return a !== b && a.slot === b.slot && !!(IS.Loot.findFusionRecipe(a, b) || IS.Loot.getFusionOutcome(a, b, 0));
+    return a !== b && a.slot === b.slot && !!(IS.Loot.findFusionRecipe(a, b) || IS.Loot.meltGains(a, b));
   }
 
   // Worn items and the bag by kind; the kind that lies in the cube goes first
@@ -3176,14 +3199,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       var note = recipe ? '<span>' + recipe.branches[this.cubeBranch].word + '</span>'
         : (IS.Loot.getItemScore(out) > best ? '<em class="better">▲ ' + say('Сильнее обеих') + '</em>' : '') + '<span>' + itemWords(out) + '</span>';
       this._gearPanel(out, note, null, '', 'cube-pick', recipe && recipe.name)
-        .appendChild(gearButton('primary-btn', say('Переплавить'), function () { self._meltCube(); })).id = 'btn-cube-fuse';
+        .appendChild(gearButton('once primary-btn', say('Переплавить'), function () { self._meltCube(); })).id = 'btn-cube-fuse';
     } else if (first) {
       this._gearPanel(first, '<em>' + (pair ? say('Выберите вторую вещь') : say('Пары для неё пока нет')) + '</em>', null, '', 'cube-pick');
     } else if (this.cubeMade) {
       var made = this.cubeMade, worn = p.equipment[made.slot], isWorn = worn === made;
       var better = this.game.isStronger(made);
       var actions = this._gearPanel(made, isWorn ? '<em>' + say('Надето') + '</em>' : (better ? '<em class="better">▲ ' + say('Лучше надетой') + '</em>' : '<em>' + say('Лежит в рюкзаке') + '</em>'), isWorn ? null : worn, '', 'cube-pick');
-      if (!isWorn) actions.appendChild(gearButton(better ? 'primary-btn' : '', say('Надеть'), function () { self._wearFromBag(made); }));
+      if (!isWorn) actions.appendChild(gearButton('once' + (better ? ' primary-btn' : ''), say('Надеть'), function () { self._wearFromBag(made); }));
     } else {
       var box = document.getElementById('cube-pick');
       box.className = 'gear-pick';

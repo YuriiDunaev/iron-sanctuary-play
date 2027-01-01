@@ -60,6 +60,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.evoMeteorTimer = 2.4;
     this.bossBonusUniques = 0;
     this.smugglerBuys = 0; // chests bought in the forge on this floor
+    this.shopTurns = 0; // times the goods were changed there
     this.siegeWave = 0;
     this.siegePrepTimer = 0;
     this.rewardWait = 0;
@@ -190,9 +191,15 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     window.addEventListener('keydown', function (ev) {
       var code = ev.code;
+      // A Mac says nothing when a letter is let go under Cmd: it would stay pressed
+      if (ev.metaKey) {
+        self.keys = {};
+        return;
+      }
       self.keys[code] = true;
 
       if (!self.running) return;
+      IS.Sound.wake();
 
       // Hotkeys 1/2/3 inside Level-Up 3-Card choice modal (with 0.45s anti-misclick guard!)
       if (self.ui.levelUpOpen) {
@@ -367,6 +374,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     window.addEventListener('pagehide', function () {
       if (self.running) self.saveRun();
     });
+    window.addEventListener('storage', function () { self.syncMeta(); });
+    document.addEventListener('visibilitychange', function () {
+      IS.Sound.pageHidden(document.hidden);
+      if (!document.hidden) self.syncMeta(); // a sleeping tab may have missed the news
+    });
 
     this.canvas.addEventListener('mousemove', function (ev) {
       var rect = self.canvas.getBoundingClientRect();
@@ -431,7 +443,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     };
     var raw = null;
     try {
-      raw = JSON.parse(localStorage.getItem('iron_sanctuary_meta') || 'null');
+      this.metaText = localStorage.getItem('iron_sanctuary_meta');
+      raw = JSON.parse(this.metaText || 'null');
       if (raw) {
         def.glory = raw.glory || 0;
         def.unlockedClasses = Array.isArray(raw.unlockedClasses) && raw.unlockedClasses.length ? raw.unlockedClasses : ['paladin'];
@@ -925,8 +938,19 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype.saveMeta = function () {
     try {
-      localStorage.setItem('iron_sanctuary_meta', JSON.stringify(this.meta));
+      var text = JSON.stringify(this.meta);
+      localStorage.setItem('iron_sanctuary_meta', text);
+      this.metaText = text;
     } catch (e) {}
+  };
+
+  // Another tab has written the profile: this one goes on from there, or its next save would take the progress back
+  Game.prototype.syncMeta = function () {
+    var text = null;
+    try { text = localStorage.getItem('iron_sanctuary_meta'); } catch (e) {}
+    if (!text || text === this.metaText) return;
+    this.meta = this.loadMeta();
+    if (this.ui && !this.running && !this.ui.els.titleScreen.classList.contains('hidden')) this.ui.renderTitleScreen();
   };
 
   Game.prototype.selectOrUnlockClass = function (classId) {
@@ -978,7 +1002,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     'siegeTriggered', 'bossBonusUniques', 'siegeWave', 'siegePrepTimer', 'escortProgress', 'escortAmbushStep',
     'huntTargetsTotal', 'huntTargetsKilled', 'huntEnrageTimer', 'eventSpawnTimer', 'cataclysmTimer', 'patrolTimer',
     'freezeTimer', 'bossEclipseTimer', 'crewOrderCd', 'driverSurgeTimer', 'entitySeq',
-    'fireSeq', 'suiteTimer', 'mateTimer', 'waveCd', 'rewardWait', 'findDebt', 'promises', 'emptyTimer', 'emptyGroups', 'altarsTotal', 'smugglerBuys',
+    'fireSeq', 'suiteTimer', 'mateTimer', 'waveCd', 'rewardWait', 'findDebt', 'promises', 'emptyTimer', 'emptyGroups', 'altarsTotal', 'smugglerBuys', 'shopTurns',
     'raid', 'raidWarning', 'raidNo', 'breaches', 'eagleLost', 'eagleMended', 'siegeDoor', 'barricades', 'huntNext', 'prisoner', 'cage', 'hq', 'lava', 'came'
   ];
   var FLOOR_LISTS = ['altars', 'chests', 'props', 'forgeZones', 'mines', 'lootDrops', 'hotWarnings', 'hotTiles', 'shopItems'];
@@ -1573,7 +1597,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     var rm = (this.activeRift && this.activeRift.mods) || {};
     // Rule-Bending Rift: BREAKOUT starts you at the northern Portal surrounded by elites!
     var behind = rm.breakout && this.floorMode !== 'run';
-    var spawn = behind ? { x: this.map.getPortalWorldPos().x, y: this.map.getPortalWorldPos().y + TS * 2.5 } : this.map.getPlayerSpawn();
+    // Two tiles below the portal: farther the map may hold a pool or a wall
+    var spawn = behind ? { x: this.map.getPortalWorldPos().x, y: this.map.getPortalWorldPos().y + TS * 2 } : this.map.getPlayerSpawn();
     this.player.x = spawn.x;
     this.player.y = spawn.y;
     this.player.hullAngle = behind ? Math.PI / 2 : -Math.PI / 2;
@@ -1650,6 +1675,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.evoMeteorTimer = 2.4;
     this.bossBonusUniques = 0;
     this.smugglerBuys = 0; // chests bought in the forge on this floor
+    this.shopTurns = 0; // times the goods were changed there
     this.siegeWave = 0;
     this.siegePrepTimer = 0;
     this.rewardWait = 0;
@@ -2171,6 +2197,13 @@ window.IronSanctuary = window.IronSanctuary || {};
       return { c: c, r: r, x: c * TS + TS / 2, y: r * TS + TS / 2 };
     });
     m.minimapDirty = true;
+    // The crowd of the rooms is already here: nobody stays inside the bricks
+    this.enemies.forEach(function (e) {
+      if (!this._collidesMap(e.x, e.y, 16, false, false)) return;
+      var at = this._findFreeSpotNear(e.x, e.y);
+      e.x = at.x;
+      e.y = at.y;
+    }, this);
   };
 
   // The barricade right before the convoy
@@ -3870,6 +3903,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       });
     }
 
+    // A flame goes through four by itself; what skills, runes and gifts add comes on top
+    var ownPierce = ((p.equipment.cannon && p.equipment.cannon.stats) || {}).pierce || 0;
+    var flamePierce = Math.max(ownPierce, 4) + Math.max(0, s.pierce - ownPierce);
     var fireCount = style === 'flame' ? Math.max(count, 2) : count;
     var fireSpread = style === 'flame' ? Math.max(spread, 0.14) : spread;
     var perpX = -Math.sin(p.turretAngle);
@@ -3944,7 +3980,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         volley: volley,
         canBreakSteel: !!(isCrit && s.critBreaksSteel),
         splash: s.splash,
-        pierce: style === 'disc' || style === 'ball' ? 99 : style === 'flame' ? Math.max(s.pierce, 4) : s.pierce,
+        pierce: style === 'disc' || style === 'ball' ? 99 : style === 'flame' ? flamePierce : s.pierce,
         ricochet: (s.ricochet || 0) + extraRico,
         burn: s.burn,
         chill: s.chill,
@@ -5196,6 +5232,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype._updateFloorMode = function (dt) {
     this._updateBarricades(); // the boss may be called before the road is free
+    if (this.siegeTriggered && this.floorMode === 'rescue' && this.cage && !this.cage.open) this._updateCage(dt); // and before the cage is open
     if (this.siegeTriggered || this.map.portalOpen) return;
     var p = this.player;
     var rm = (this.activeRift && this.activeRift.mods) || {};
@@ -6380,14 +6417,14 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // Three phases and changes of the arena, at the health gates of 66% and 33%
   Game.prototype._bossPhases = function (e) {
-    if (e.hp <= e.maxHp * 0.66 && e.bossPhase === 1) {
+    if (e.hp <= Math.ceil(e.maxHp * 0.66) && e.bossPhase === 1) {
       e.bossPhase = 2;
       e.speed *= 1.18;
       e.fireRate *= 0.82;
       this.spawnParticles(e.x, e.y, '#ff5233', 30, 200);
       this.shakeScreen(0.7);
       this._triggerBossArenaShift(e, 2);
-    } else if (e.hp <= e.maxHp * 0.33 && e.bossPhase === 2) {
+    } else if (e.hp <= Math.ceil(e.maxHp * 0.33) && e.bossPhase === 2) {
       e.bossPhase = 3;
       e.speed *= 1.18;
       e.fireRate *= 0.78;
@@ -7833,7 +7870,8 @@ window.IronSanctuary = window.IronSanctuary || {};
         for (var a = this.altars.length - 1; a >= 0; a--) {
           var al = this.altars[a];
           if (U.dist(m.x, m.y, al.x, al.y) <= m.radius + al.radius) {
-            al.hp -= Math.round(m.damage * bMult);
+            al.hp -= Math.round(m.damage * bMult * (al.role !== 'shield' && this._hasAltarRole('shield') ? 0.45 : 1));
+            al.hitFlash = 0.1;
             if (al.hp <= 0) this._onAltarDestroyed(a);
           }
         }
@@ -8400,7 +8438,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       mult: mult,
       repairTank: Math.max(10, Math.round((20 + fl * 10) * mult)),
       healEagle: Math.max(20, Math.round((70 * fl + 12 * fl * fl) * mult)), // about a sixth of what a floor brings
-      gamble: Math.max(25, Math.round((85 + fl * 30) * mult)),
+      // Without the discounts: a find from the chest is sold for more than the cheapest chest would cost
+      gamble: Math.max(25, Math.round((85 + fl * 30) * mult / disc)),
       refresh: Math.round(40 * mult)
     };
   };
@@ -8471,7 +8510,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (this.player.gold < price) return false;
     this.player.gold -= price;
     this._bought();
-    this.refreshShopItems();
+    // Every turn has goods of its own: after a reload the common sequence would bring the last ones again
+    IS.RNG.withSeed(this.runSeed + '-F' + this.map.floor + '-SHOP' + (++this.shopTurns), this.refreshShopItems.bind(this));
     IS.Sound.playGold();
     this.saveRun();
     return true;

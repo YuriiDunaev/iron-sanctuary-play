@@ -875,6 +875,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.acidTimer = 0;
     this.acidDps = 0;
     this.abyssCurseTimer = 0;
+    this.blastCd = 0; // until a crit can blow up its fire again, see IS.GUN_PERKS
+    this.meltTimer = 0; // its armour is soft from a flame
     this.aiTimer = U.rand(0.2, 1.0);
     this.patrolAngle = U.rand(0, Math.PI * 2);
     this.aggro = false;
@@ -1105,6 +1107,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     if (this.steamVulnerableTimer > 0) effArmor *= 0.25;
     if (this.acidTimer > 0) effArmor *= 0.5;
+    if (this.meltTimer > 0) effArmor *= IS.GUN_PERKS.flame.ap_shells.armor;
     if (isCrit) effArmor *= 0.5;
     var armorMult = 1 - effArmor;
     var acidMult = this.acidTimer > 0 ? 1.22 : 1.0;

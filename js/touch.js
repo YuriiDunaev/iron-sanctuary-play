@@ -46,6 +46,16 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
       document.getElementById('btn-map').addEventListener('click', function () { document.body.classList.toggle('map-open'); });
 
+      // Two quick taps zoom the page on an iPhone. The second one is cancelled where there is nothing to press;
+      // buttons keep it, a tap on them is a press (touch-action in styles.css forbids them the zoom)
+      var tap = { at: -1000, x: 0, y: 0 };
+      document.addEventListener('touchend', function (ev) {
+        var t = ev.changedTouches[0], twice = ev.timeStamp - tap.at < 400 && Math.abs(t.clientX - tap.x) + Math.abs(t.clientY - tap.y) < 60;
+        tap = { at: ev.timeStamp, x: t.clientX, y: t.clientY };
+        var el = ev.target.closest ? ev.target : ev.target.parentNode; // Safari may name the text itself
+        if (twice && ev.cancelable && !el.closest('button, a, input, select, label, .skill-slot')) ev.preventDefault();
+      }, { passive: false });
+
       // A call or another tab: a phone may never come back to this page
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden || !self.on || !game.running) return;

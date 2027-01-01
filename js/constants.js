@@ -1427,12 +1427,18 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // What a skill of the gunner is on a cannon where the usual one would do nothing. The id in the save stays,
   // so the skill follows the cannon and nothing is chosen anew
+  // Адские криты where the cannon burns by itself: a blast on an enemy that is on fire, not oftener than once in gap seconds
+  var burst = { name: say('Адские криты'), desc: say('Крит по горящему врагу вызывает взрыв'), radius: 62, share: 0.5, gap: 0.8 };
   IS.GUN_PERKS = {
     mortar: {
       ricochet_shot: { art: 'bomb_hop', name: say('Отскок'), desc: say('Бомба подпрыгивает и взрывается ещё раз'), far: 74, time: 0.34, share: 0.45, splash: 0.85 },
       ap_shells: { art: 'down_hatch', name: say('Точно в люк'), desc: say('Прямое попадание бьёт сильнее'), gun: 1.8 },
-      inferno_crits: { name: say('Адские криты'), desc: say('После крита огонь горит дольше'), fire: 2 }
+      inferno_crits: burst
     },
+    flame: { inferno_crits: burst, ap_shells: { name: say('Бронебойные'), desc: say('Огонь плавит броню врагов'), armor: 0.5, time: 1.5 } },
+    rockets: { inferno_crits: burst },
+    drill: { ap_shells: { name: say('Бронебойные'), desc: say('Бур проходит насквозь и летит дальше'), share: 0.6, life: 0.7 } },
+    shard: { ap_shells: { name: say('Бронебойные'), desc: say('Осколки летят сквозь врагов'), pierce: 2 } },
     disc: {
       ap_shells: { art: 'disc_fury', name: say('Раскрутка'), desc: say('С каждым врагом диск бьёт сильнее'), grow: 0.2, most: 2, size: 0.35 },
       ricochet_shot: { art: 'disc_orbit', name: say('Последний круг'), desc: say('Вернувшись, диск облетает танк'), far: 68, time: 0.6, share: 0.6 }
@@ -1695,7 +1701,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     shard:   { color: '#a8f4ff', radius: 6, life: 1.6, hits: 1.4, trait: say('Осколки'), bits: 5, fan: 0.55, share: 0.45 },
     harpoon: { color: '#8fe9ff', radius: 5.5, life: 1.4, hits: 1.3, trait: say('Пригвождает'), speed: 430, carry: 0.42, wall: 0.7, hold: 1.4 }
   };
-  IS.DRILL = { bite: 0.5, gap: 0.22 }; // a bite of a stuck drill as a share of its hit, seconds between bites
+  IS.DRILL = { bite: 0.5, gap: 0.22, speed: 400 }; // a bite of a stuck drill as a share of its hit, seconds between bites, how fast it comes out
   IS.WEAPON_STYLE_LABELS = {
     standard: say('Штурмовая'), twin: say('Спаренная'), shotgun: say('Картечь'), flame: say('Огнемёт'), heavy: say('Гаубица'), acid: say('Кислотомёт'),
     plasma: say('Плазма'), lightning: say('Катушка'), gatling: say('Гатлинг'), frost: say('Крио-копьё'), rail: say('Рельсотрон'), drill: say('Ледяной бур'),

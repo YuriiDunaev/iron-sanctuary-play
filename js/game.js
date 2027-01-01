@@ -6133,6 +6133,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (e.panicTimer > 0) e.panicTimer = Math.max(0, e.panicTimer - dt);
       if (e.calmTimer > 0) e.calmTimer = Math.max(0, e.calmTimer - dt);
       if (e.slowTimer > 0) e.slowTimer = Math.max(0, e.slowTimer - dt);
+      if (e.blastCd > 0) e.blastCd -= dt;
+      if (e.meltTimer > 0) e.meltTimer -= dt;
       if (e.abyssCurseTimer > 0) e.abyssCurseTimer = Math.max(0, e.abyssCurseTimer - dt);
 
       // Shielded elite regen (skip for one-time Boss Shield Altar barriers!)
@@ -7174,8 +7176,24 @@ window.IronSanctuary = window.IronSanctuary || {};
         en.takeDamage(d.damage, false, this, false, d.angle + Math.PI);
         IS.Sound.shell = null;
       }
-      if (en.hp <= 0 || d.left <= 0) this.drills.splice(i, 1);
+      if (en.hp <= 0 || d.left <= 0) {
+        this.drills.splice(i, 1);
+        this._boreThrough(d);
+      }
     }
+  };
+
+  // Бронебойные of a drill: it comes out behind the enemy and sticks in the next one, once
+  Game.prototype._boreThrough = function (d) {
+    var was = d.shell, en = d.en, rule = IS.GUN_PERKS.drill.ap_shells;
+    if (!was || was.through || was.stray || !this.player.hasPerk('gunner', 'ap_shells')) return;
+    var hitIds = {}, out = en.radius + was.radius;
+    hitIds[en.uid] = true;
+    this.projectiles.push(Object.assign(Object.create(IS.Projectile.prototype), was, {
+      x: en.x + Math.cos(d.angle) * out, y: en.y + Math.sin(d.angle) * out, vx: Math.cos(d.angle) * IS.DRILL.speed, vy: Math.sin(d.angle) * IS.DRILL.speed, angle: d.angle,
+      through: true, charged: false, hitIds: hitIds, damage: was.damage * rule.share, life: rule.life, maxLife: rule.life, age: 0
+    }));
+    this.spawnParticles(en.x + Math.cos(d.angle) * out, en.y + Math.sin(d.angle) * out, '#c4fbff', 9, 160);
   };
 
   // Everything a shell of the player does to the enemy it hits. Returns the damage
@@ -7205,8 +7223,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.spawnParticles(en.x, en.y, '#ffe6a3', 9, 210);
       IS.Sound.at(en.x, en.y).playSteelHit();
     }
+    if (pr.style === 'flame' && !pr.stray && p.hasPerk('gunner', 'ap_shells')) {
+      en.meltTimer = IS.GUN_PERKS.flame.ap_shells.time;
+      this.spawnParticles(pr.x, pr.y, '#ffd27a', 3, 70);
+    }
     en.stung = true;
+    var lit = en.burnTimer > 0;
     en.takeDamage(hitDmg, pr.isCrit, this, false, hitFromAng);
+    if (lit && pr.isCrit && p.stats.critBurn && !pr.stray) this._blowFire(pr, en);
     if (en.hp <= 0) {
       pr.kills = (pr.kills || 0) + 1;
       if (pr.charged && p.talents.ice_ready) {
@@ -7287,6 +7311,16 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._doChainLightning(en, pr.damage * 0.65 * elecMult, pr.chainLightning + extraJumps);
     }
     return hitDmg;
+  };
+
+  // Адские криты of a cannon that burns by itself. It is no shell, so it sets off no other blast
+  Game.prototype._blowFire = function (pr, en) {
+    var rule = (IS.GUN_PERKS[pr.style] || {}).inferno_crits;
+    if (!rule || en.blastCd > 0) return;
+    en.blastCd = rule.gap;
+    this.spawnBlast(en.x, en.y, rule.radius, 'fire');
+    IS.Sound.at(en.x, en.y).playExplosion(false);
+    this._doSplash(en.x, en.y, rule.radius, pr.damage * rule.share, true, null);
   };
 
   // ==================== CANNONS WITH THEIR OWN WAY (IS.GUN_WAYS) ====================
@@ -7416,12 +7450,13 @@ window.IronSanctuary = window.IronSanctuary || {};
   // Pieces fly on in a fan behind the enemy that was hit
   Game.prototype._burstShard = function (pr, en, how) {
     var w = how || pr.way, x = en ? en.x : pr.x, y = en ? en.y : pr.y;
+    var pierce = !how && !pr.stray && this.player.hasPerk('gunner', 'ap_shells') ? IS.GUN_PERKS.shard.ap_shells.pierce : 0;
     for (var i = 0; i < w.bits; i++) {
       var a = pr.angle + (i / (w.bits - 1) * 2 - 1) * w.fan, speed = Math.hypot(pr.vx, pr.vy);
       var bit = new IS.Projectile({
         x: x, y: y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, radius: pr.radius * 0.62, fromPlayer: true, owner: pr.owner,
         damage: pr.damage * w.share, isCrit: pr.isCrit, brickPower: pr.brickPower, volley: pr.volley, chill: pr.chill, burn: pr.burn, acid: pr.acid,
-        critFreeze: pr.critFreeze, procCoeff: pr.procCoeff * 0.4, style: 'shard', way: w, bit: true, isMythic: pr.isMythic, life: 0.42, color: pr.color, stray: pr.stray
+        critFreeze: pr.critFreeze, procCoeff: pr.procCoeff * 0.4, style: 'shard', way: w, bit: true, pierce: pierce, isMythic: pr.isMythic, life: 0.42, color: pr.color, stray: pr.stray
       });
       if (en) bit.hitIds[en.uid] = true;
       this.projectiles.push(bit);
@@ -7477,8 +7512,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     IS.Sound.at(pr.x, pr.y).playExplosion(false);
     if (pr.hop) return;
     var p = this.player, perks = IS.GUN_PERKS.mortar;
-    var time = pr.way.fire * (pr.isCrit && p.hasPerk('gunner', 'inferno_crits') ? perks.inferno_crits.fire : 1);
-    this.fires.push({ x: pr.x, y: pr.y, radius: pr.splash * 0.85, life: time, maxLife: time, dps: Math.max(1, Math.round(pr.damage * pr.way.burn)) });
+    this.fires.push({ x: pr.x, y: pr.y, radius: pr.splash * 0.85, life: pr.way.fire, maxLife: pr.way.fire, dps: Math.max(1, Math.round(pr.damage * pr.way.burn)) });
     if (this.fires.length > 14) { // the one that would go out first makes room
       var weak = this.fires.reduce(function (a, b) { return b.life < a.life ? b : a; });
       this.fires.splice(this.fires.indexOf(weak), 1);
@@ -7724,7 +7758,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             if (pr.way && pr.style === 'disc' && p.hasPerk('gunner', 'ap_shells')) this._spinDisc(pr);
             if (pr.way && pr.style === 'harpoon' && en.hp > 0 && en.tier !== 'boss' && !en.fixed) this._pin(pr, en, hitDmg);
             if (pr.drill && en.hp > 0) {
-              this.drills.push({ en: en, damage: hitDmg * IS.DRILL.bite, left: pr.drill, timer: IS.DRILL.gap, angle: pr.angle, size: pr.radius });
+              this.drills.push({ en: en, damage: hitDmg * IS.DRILL.bite, left: pr.drill, timer: IS.DRILL.gap, angle: pr.angle, size: pr.radius, shell: pr });
               consumed = true;
               break;
             }

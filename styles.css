@@ -4228,6 +4228,6 @@ body.pad #build-bar .bp-btn.active { border-color: #ffd85e; background: #4a2f14;
   html:not([lang="ru"]) .pick-card:not(.trophy-card) .pick-pic { height: 64px; }
 }
 @media (max-width: 560px) and (max-height: 620px) and (min-height: 521px) {
-  html:not([lang="ru"]) .trick-card { grid-template-columns: 100px minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; gap: 4px 12px; padding: 8px 12px; }
-  html:not([lang="ru"]) .trick-pic { height: 100px; }
+  .trick-card { grid-template-columns: 100px minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; gap: 4px 12px; padding: 8px 12px; }
+  .trick-pic { height: 100px; }
 }

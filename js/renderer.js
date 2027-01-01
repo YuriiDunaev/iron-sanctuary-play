@@ -2536,16 +2536,26 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.restore();
     }
 
+    // У знамени: golden light under the tank beside the Eagle
+    if (p.nearEagleBuff && p.hasPerk('commander', 'banner')) this._drawSoft(ctx, 'glow', '#ffcf4a', 46, 0.6);
+
     // 1. Hull, Treads, Turret, Cannon & Relic visual evolution (driven by Equipment + Upgrades + Level + Talents!)
     this.drawPlayerChassis(ctx, p, now, false);
 
     // 3. Arcane Shield Dome / Helmet Invulnerability
-    if (p.cover) this._drawSoft(ctx, 'bubble', '#ffd84a', 33 + Math.sin(now * 4), Math.min(0.95, p.cover.left * 2.5));
-    else if (p.invulnTimer > 0) {
+    if (p.cover) {
+      this._drawSoft(ctx, 'bubble', '#ffd84a', 33 + Math.sin(now * 4), Math.min(0.95, p.cover.left * 2.5));
+      // Из-за щита: a second bright rim while the gun fires faster
+      if (p.hasPerk('commander', 'behind_shield')) this._drawSoft(ctx, 'ring', '#fff0b0', 26 + 1.5 * Math.sin(now * 6), Math.min(0.9, p.cover.left * 2.5));
+    }
+    if (!p.cover && p.invulnTimer > 0) {
       this._drawSoft(ctx, 'bubble', '#ffd84a', 31 + Math.sin(now * 4), 0.9);
-    } else if (p.shieldTimer > 0) {
+    } else if (!p.cover && p.shieldTimer > 0) {
       this._drawSoft(ctx, 'bubble', '#5fb4ff', 30 + 0.7 * Math.sin(now * 4), 0.9);
     }
+
+    // Задержать дыхание: a ring of cold air closes around the tank until the charge is full
+    if (p.holds && p.charge > 0 && p.charge < 1) this._drawSoft(ctx, 'ring', '#bff4ff', 68 - 40 * p.charge, 0.25 + 0.55 * p.charge);
 
     // 4. Orbiting Combat Drones!
     if (p.stats.droneCount > 0) {
@@ -2622,12 +2632,12 @@ window.IronSanctuary = window.IronSanctuary || {};
     var shX = 2.5 * Math.cos(hullA) + 3.5 * Math.sin(hullA), shY = 3.5 * Math.cos(hullA) - 2.5 * Math.sin(hullA);
     S.shadow(ctx, armId, shX, shY);
     // Exhaust flame grows with the driver's level and the dash
-    if (!isPreview && (p.dashTimer > 0 || (p.isMoving && x.drvLvl >= 2))) {
+    if (!isPreview && (p.dashTimer > 0 || (p.isMoving && (x.drvLvl >= 2 || p.hotRun)))) {
       for (var e = -1; e <= 1; e += 2) {
         ctx.save();
         ctx.translate(-18, e * 6);
         ctx.rotate(-Math.PI / 2);
-        this._drawFlame(ctx, '#ff8a2e', now * 1.6 + e * 0.3, p.dashTimer > 0 ? 1.1 : 0.5);
+        this._drawFlame(ctx, '#ff8a2e', now * 1.6 + e * 0.3, p.dashTimer > 0 ? 1.1 : 0.5 + 0.18 * (p.hotRun || 0)); // Жаркий ход: the more burn, the longer
         ctx.restore();
       }
     }
@@ -2778,6 +2788,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.rotate(t.hull);
     if (t.dug > 0) IS.Sprites.draw(ctx, 'suite_legs', { scale: 0.55 + 0.45 * t.dug });
     IS.Sprites.draw(ctx, 'suite_base');
+    if (IS.game.player.currentTimer > 0) this._drawSoft(ctx, 'ring', '#b48cff', 17 + 1.5 * Math.sin(this.now * 6), 0.95); // Двойной ток
     ctx.rotate(t.angle - t.hull);
     if (t.muzzleFlash > 0) ctx.translate(-1.5, 0);
     IS.Sprites.draw(ctx, 'suite_gun');
@@ -2856,7 +2867,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     var gear = {
       gunLvl: gunLvl, ldrLvl: ldrLvl, cmdLvl: cmdLvl,
       laserCol: hasInfernoCrits ? '#ff6a2b' : (hasApShells ? '#7cf6ff' : (hasRicochetPerk ? '#ffd85e' : '#ff4258')),
-      hasRapidCycle: hasRapidCycle, hasTwinMortar: hasTwinMortar, hasAutoAegis: hasAutoAegis, hasEagleBless: hasEagleBless
+      hasRapidCycle: hasRapidCycle, hasTwinMortar: hasTwinMortar, hasAutoAegis: hasAutoAegis, hasEagleBless: hasEagleBless,
+      banner: !isPreview && p.nearEagleBuff && hasP('commander', 'banner') // his pennant shines beside the Eagle
     };
 
     var scale = this._chassisScale(p);
@@ -2956,7 +2968,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.translate(-8.6, -6.4);
       ctx.rotate(Math.sin(now * 7.5) * 0.12);
       ctx.scale(1, 1 + 0.12 * Math.cos(now * 6.2));
-      IS.Sprites.draw(ctx, 'kit_pennant', { large: isPreview === 'window' || isPreview === 'stage', scale: cmdLvl >= 4 ? 1 : 0.75 });
+      IS.Sprites.draw(ctx, 'kit_pennant', { large: isPreview === 'window' || isPreview === 'stage', scale: (cmdLvl >= 4 ? 1 : 0.75) * (gear.banner ? 1.35 : 1), glow: gear.banner ? '#ffd250' : null });
       ctx.restore();
     }
   };

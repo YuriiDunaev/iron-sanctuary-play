@@ -463,7 +463,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           def.unlockedCrew = raw.unlockedCrew.slice();
         } else if (IS.CREW_ROSTER) {
           for (var ci = 0; ci < IS.CREW_ROSTER.length; ci++) {
-            if (def.bestFloor >= (IS.CREW_ROSTER[ci].unlockFloor || 2)) {
+            if (def.bestFloor >= IS.CREW_PLACES[ci].floor) {
               def.unlockedCrew.push(IS.CREW_ROSTER[ci].id);
             }
           }
@@ -666,24 +666,28 @@ window.IronSanctuary = window.IronSanctuary || {};
     return this.runCrew.indexOf(crewId) !== -1;
   };
 
-  // The first time the crew joins one by one, a floor each; later on the usual floors
-  Game.prototype.isCrewLessonOpen = function (crewId) {
-    return IS.Lessons.open(this, crewId === 'commander' ? 'crew' : crewId);
+  // The four people of this tank in the order they join
+  Game.prototype.crewList = function () {
+    return IS.crewOf(this.player.classId);
+  };
+
+  // Who still has to join by this floor. By the number and not by the person: a run saved with another order goes on without
+  // a crowd at once. The first time one joins on a floor, later on the usual floors (IS.CREW_PLACES)
+  // ahead: the floor is not reached yet
+  Game.prototype.crewDue = function (floor, ahead) {
+    var self = this;
+    var due = IS.CREW_PLACES.filter(function (p) {
+      return floor >= p.floor && (ahead ? IS.Lessons.openOn(self, p.lesson, floor) : IS.Lessons.open(self, p.lesson));
+    }).length;
+    var left = this.crewList().filter(function (man) { return !self.isCrewUnlocked(man.id); });
+    return left.slice(0, Math.max(0, due - this.runCrew.length));
   };
 
   Game.prototype._checkCrewUnlocks = function (silent) {
-    if (!IS.CREW_ROSTER) return;
-    var fl = this.map ? this.map.floor : 1;
-    var newlyRecruited = [];
-    for (var i = 0; i < IS.CREW_ROSTER.length; i++) {
-      var def = IS.CREW_ROSTER[i];
-      if (this.isCrewUnlocked(def.id) || def.id === this.prisoner) continue;
-      if (fl >= (def.unlockFloor || 2) && this.isCrewLessonOpen(def.id)) {
-        this.runCrew.push(def.id);
-        newlyRecruited.push(def);
-      }
-    }
+    var self = this;
+    var newlyRecruited = this.crewDue(this.map ? this.map.floor : 1).filter(function (man) { return man.id !== self.prisoner; });
     if (newlyRecruited.length > 0) {
+      newlyRecruited.forEach(function (man) { self.runCrew.push(man.id); });
       if (this.player) this.player.recomputeStats(false);
       if (!silent) {
         IS.Sound.playLevelUp();
@@ -704,11 +708,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // Who joins on this floor; of several the last one
   Game.prototype.joinsOn = function (floor) {
-    var self = this;
-    var list = IS.CREW_ROSTER.filter(function (def) {
-      return !self.isCrewUnlocked(def.id) && floor >= def.unlockFloor && IS.Lessons.openOn(self, def.id === 'commander' ? 'crew' : def.id, floor);
-    });
-    return list.length ? list[list.length - 1] : null;
+    return this.crewDue(floor, true).pop() || null;
   };
 
   // The places the three paths lead to: none that was seen in this run. By the seed and the places seen, so a reload
@@ -984,7 +984,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   var FLOOR_LISTS = ['altars', 'chests', 'props', 'forgeZones', 'mines', 'lootDrops', 'hotWarnings', 'hotTiles', 'shopItems'];
   var FLOOR_PLAYER_KEYS = [
     'x', 'y', 'hullAngle', 'turretAngle', 'hp', 'energy', 'flaskKills', 'cooldowns', 'shieldTimer', 'shieldHp',
-    'overchargeTimer', 'slowTimer', 'autoAegisCd', 'citadelBarrierCd', 'autoMortarTimer', 'flywheel', 'clockTimer', 'surge', 'notches'
+    'overchargeTimer', 'slowTimer', 'autoAegisCd', 'citadelBarrierCd', 'autoMortarTimer', 'flywheel', 'clockTimer', 'currentTimer', 'surge', 'notches'
   ];
   // References to other entities (re-linked by uid or recomputed every frame) + absolute-time stamps
   var ENEMY_SKIP_KEYS = { linkedPylon: true, healBeamTarget: true, _shatterIcd: true };
@@ -1341,7 +1341,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   Game.prototype._startShort = function () {
     var S = IS.SHORT, self = this;
     // Those who join before are in the tank already, so nobody is a prisoner on the first floor
-    this.runCrew = IS.CREW_ROSTER.filter(function (def) { return def.unlockFloor <= S.first && self.isCrewLessonOpen(def.id); }).map(function (def) { return def.id; });
+    this.runCrew = this.crewDue(S.first).map(function (man) { return man.id; });
     var row = this.routeRow(S.first), path = row[Math.floor(IS.RNG.at(this.runSeed + '|first') * row.length)];
     this.loadFloor(S.first, IS.RIFT_MODIFIERS[0], path.modeId, null, path.biomeId);
     IS.RNG.withSeed(this.runSeed + '-TANK', function () { self._readyTank(); });
@@ -3070,6 +3070,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (p.overchargeTimer > 0) p.overchargeTimer = Math.max(0, p.overchargeTimer - dt);
     if (p.slowTimer > 0) p.slowTimer = Math.max(0, p.slowTimer - dt);
     if (p.clockTimer > 0) p.clockTimer = Math.max(0, p.clockTimer - dt);
+    if (p.currentTimer > 0) p.currentTimer = Math.max(0, p.currentTimer - dt);
     if (p.gold >= 1000) IS.Contracts.note(this, 'gold', { gold: p.gold });
     if (s.fullest >= 4 || s.uniques >= 3) IS.Contracts.note(this, 'worn', { set: s.fullest, uniques: s.uniques });
     if (p.smoke && (p.smoke.left -= dt) <= 0) p.smoke = null;
@@ -3109,6 +3110,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       mx = p.dashDirX * dashSpd;
       my = p.dashDirY * dashSpd;
       this._moveTank(p, mx * dt, my * dt, true);
+      if (p.hasPerk('driver', 'fire_trail')) this._trailFire();
 
       // Smash through enemies during dash!
       for (i = 0; i < this.enemies.length; i++) {
@@ -3170,7 +3172,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         var onIce = this.map.getTile(Math.floor(p.x / TS), Math.floor(p.y / TS)) === T.ICE;
         var chillMult = (p.slowTimer > 0 && !p.treeNodes.b_key) ? 0.68 : 1.0;
         var surgeMult = (this.driverSurgeTimer > 0) ? 1.35 : 1.0;
-        var spdMult = (onIce ? 1.32 : 1.0) * (p.overchargeTimer > 0 ? 1.35 : 1.0) * surgeMult * chillMult;
+        var spdMult = (onIce ? 1.32 : 1.0) * (p.overchargeTimer > 0 ? 1.35 : 1.0) * surgeMult * chillMult * (1 + p.hotRun * IS.CREW_PERKS.hot_run.step);
         var targetAngle = Math.atan2(iy, ix);
         p.hullAngle = U.lerpAngle(p.hullAngle, targetAngle, Math.min(1, dt * (onIce ? 6 : 13)));
         this._moveTank(p, ix * s.moveSpeed * spdMult * dt, iy * s.moveSpeed * spdMult * dt, false);
@@ -3330,6 +3332,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
     }
 
+    // How many burning enemies drive the tank on (Жаркий ход)
+    p.hotRun = p.hasPerk('driver', 'hot_run') ? Math.min(IS.CREW_PERKS.hot_run.most, this.enemies.filter(function (e) { return e.hp > 0 && e.burnTimer > 0; }).length) : 0;
+
     p.stillTime = p.isMoving ? 0 : p.stillTime + dt;
     this._updateWay(dt);
 
@@ -3423,6 +3428,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (p.cover.left <= 0 || p.cover.hp <= 0) p.cover = null;
     }
     if (p.classId === 'techno') {
+      p.circuitCd = Math.max(0, (p.circuitCd || 0) - dt);
       this._updateSuite(dt, 0);
       if (p.talents.eng_pair) this._updateSuite(dt, 1);
       this._updateWires(dt);
@@ -3433,7 +3439,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     var was = p.charge || 0;
     p.chargeGap = Math.max(0, (p.chargeGap || 0) - dt);
     p.driveTime = p.isMoving ? (p.driveTime || 0) + dt : Math.max(0, (p.driveTime || 0) - dt);
-    if (!p.isMoving) p.charge = Math.min(1, was + dt / rule.time);
+    var held = IS.CREW_PERKS.hold_breath;
+    p.holds = !p.isMoving && p.hasPerk('gunner', 'hold_breath') && !this._findNearestEnemy(p.x, p.y, held.far);
+    if (!p.isMoving) p.charge = Math.min(1, was + dt / rule.time * (p.holds ? held.rate : 1));
     else if (p.driveTime > p.card('ice_head', 'time')) p.charge = 0;
     if (!p.charge) p.chargePower = 1;
     if (p.charge > 0.4 && this._findNearestEnemy(p.x, p.y, 600)) this.wayWorked = true;
@@ -3448,6 +3456,15 @@ window.IronSanctuary = window.IronSanctuary || {};
       near: !!p.talents.pal_far || U.dist(p.x, p.y, ep.x, ep.y) < rule.reach
     };
     this.wayWorked = true;
+  };
+
+  // Огненный след: places of one and the same fire on the way of the ram
+  Game.prototype._trailFire = function () {
+    var p = this.player, rule = IS.CREW_PERKS.fire_trail, last = p.trail;
+    if (last && U.dist(last.x, last.y, p.x, p.y) < rule.gap) return;
+    var id = last ? last.id : (this.fireSeq = (this.fireSeq || 0) + 1);
+    p.trail = { x: p.x, y: p.y, id: id };
+    this._burnGround(p.x, p.y, rule.radius, rule.time, rule.share, id);
   };
 
   // Широкий отвал: those beside the way of the ram are pushed off it
@@ -3609,7 +3626,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var foe = self._findNearestEnemy(t.x, t.y, t.range, true);
       if (!foe) return;
       var aim = Math.atan2(foe.y - t.y, foe.x - t.x), far = U.dist(t.x, t.y, foe.x, foe.y);
-      var share = p.card('eng_salvo', 'share') * (t.nth ? p.card('eng_pair', 'share') : 1) * (t.dug >= 1 ? 1 : 0.6);
+      var share = (p.currentTimer > 0 ? IS.CREW_PERKS.double_current.rate : 1) * p.card('eng_salvo', 'share') * (t.nth ? p.card('eng_pair', 'share') : 1) * (t.dug >= 1 ? 1 : 0.6);
       t.angle = aim;
       t.muzzleFlash = 0.06;
       if (p.stats.cannonStyle === 'beam') {
@@ -3617,7 +3634,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         self.beamFlashes.push({ x1: t.x, y1: t.y, x2: x, y2: y, life: 0.12, maxLife: 0.12, color: way.color, width: 3.5 });
       }
       shells.forEach(function (pr) {
-        var copy = Object.assign(Object.create(IS.Projectile.prototype), pr, { hitIds: {}, missed: false, stray: true, turret: true, charged: false, damage: pr.damage * share, procCoeff: pr.procCoeff * 0.4, vampiric: false });
+        var copy = Object.assign(Object.create(IS.Projectile.prototype), pr, { hitIds: {}, missed: false, stray: true, turret: true, by: t, charged: false, damage: pr.damage * share, procCoeff: pr.procCoeff * 0.4, vampiric: false });
         copy.x = ray ? x : t.x + Math.cos(aim) * 14;
         copy.y = ray ? y : t.y + Math.sin(aim) * 14;
         self._aimShell(copy, aim + U.angleDiff(p.turretAngle, pr.angle));
@@ -3765,6 +3782,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var s = p.stats;
     var rofBoost = p.overchargeTimer > 0 ? 1.65 : 1.0;
     if (p.clockTimer > 0) rofBoost *= 1.35;
+    if (p.cover && p.hasPerk('commander', 'behind_shield')) rofBoost *= IS.CREW_PERKS.behind_shield.rate;
     if (p.hasTrophy('flywheel')) rofBoost *= 1 + Math.min(0.3, p.flywheel * 0.02);
     var shotInterval = 1 / Math.max(0.5, s.finalRof * rofBoost);
     p.fireTimer = Math.max(0.016, p.fireTimer + shotInterval);
@@ -3808,6 +3826,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
     }
 
+    if (p.nearEagleBuff && p.hasPerk('commander', 'banner')) pDmgMult *= IS.CREW_PERKS.banner.gun;
     // Trophies that change the strength of a shot
     if (p.hasTrophy('anchor')) {
       if (p.stillTime >= 1) pDmgMult *= 1.3;
@@ -4052,6 +4071,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var p = this.player;
     if (!this.canPaySkill(skillId)) return false;
     var clock = p.hasTrophy('clock') && skillId !== 'dash';
+    if (skillId !== 'dash' && p.hasPerk('loader', 'double_current')) p.currentTimer = IS.CREW_PERKS.double_current.time;
     if (p.stats.bloodMagic) {
       var hpCost = this._getSkillHpCost();
       p.hp -= hpCost;
@@ -4164,6 +4184,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     p.dashHitSet = {};
     p.plowed = {};
+    p.trail = null;
     p.dashMineTimer = 0;
 
     // Dash toward movement input, or toward turret aim if standing still
@@ -4346,9 +4367,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     var idx = list.indexOf(cur);
     this.selectedCrewOrderId = list[(idx + 1) % list.length];
     var ord = IS.CREW_ORDERS && IS.CREW_ORDERS[this.selectedCrewOrderId];
-    var def = IS.CREW_ROSTER.find(function (c) { return c.id === this.selectedCrewOrderId; }.bind(this));
-    if (this.ui && ord && def) {
-      this.ui.addLog(say('🎖️ Приказ [V]: {name}', { name: ord.name }));
+    if (this.ui && ord) {
+      this.ui.addLog(say('Приказ [V]: {name}', { name: ord.name }));
       this.ui.updateHud(true);
     }
   };
@@ -4358,7 +4378,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (!p || p.dead || this.fightStands()) return false;
     var cid = this.getActiveCrewOrderId();
     if (!cid) {
-      if (this.ui && this.isCrewLessonOpen('commander')) this.ui.addLog(say('Приказы откроются на этаже 2'));
+      if (this.ui && IS.Lessons.open(this, 'crew')) this.ui.addLog(say('Приказы откроются на этаже 2'));
       return false;
     }
     if ((this.crewOrderCd || 0) > 0) return false;
@@ -4422,7 +4442,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     p.gainCrewXp(18, this, cid);
     if (this.ui && this.ui.showCrewCallout) {
-      this.ui.showCrewCallout(cid, ord.callout);
+      this.ui.showCrewCallout(this.crewList().find(function (man) { return man.id === cid; }));
       this.ui.updateHud(true);
     }
     return true;
@@ -4538,7 +4558,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (target) {
         var ang = Math.atan2(target.y - t.y, target.x - t.x);
         t.angle = U.lerpAngle(t.angle, ang, Math.min(1, dt * 12));
-        t.fireTimer -= dt * ((this.player && this.player.stats.turretRofMult) || 1);
+        t.fireTimer -= dt * ((this.player && this.player.stats.turretRofMult) || 1) * (t.suite && this.player.currentTimer > 0 ? IS.CREW_PERKS.double_current.rate : 1);
         // In a common salvo its own gun is silent
         if (t.fireTimer <= 0 && !(Math.abs(this.time - t.salvoAt) < 0.6)) {
           t.fireTimer = t.suite ? IS.WAYS.techno[t.dug >= 1 ? 'dug' : 'moving'] : t.body ? 0.5 : 0.34;
@@ -4552,6 +4572,7 @@ window.IronSanctuary = window.IronSanctuary || {};
             fromPlayer: true,
             stray: true,
             turret: !t.isBaseTower && !t.forge && !t.body,
+            by: t.suite ? t : null,
             owner: this.player,
             damage: t.damage * (iceShells ? 0.8 : 1),
             chill: iceShells,
@@ -7108,7 +7129,19 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (en.waits) this._startBossSiege(); // a shell of the player wakes the boss from any distance; a stray one flies past, see _sleepsOn
     var hitDmg = en.tier === 'boss' ? pr.damage * (p.stats.bossAltarDmgMult || 1) : pr.damage;
     var hitFromAng = pr.lob ? undefined : Math.atan2(pr.y - en.y, pr.x - en.x); // a pot falls from above, over a shield
-    if (p.hasTrophy('sting') && !en.stung && en.hp >= en.maxHp) hitDmg *= 2;
+    var whole = !en.stung && en.hp >= en.maxHp;
+    if (p.hasTrophy('sting') && whole) hitDmg *= 2;
+    if (whole && !pr.stray && p.hasPerk('gunner', 'first_shot')) {
+      hitDmg *= IS.CREW_PERKS.first_shot.gun;
+      this.spawnShockRing(en.x, en.y, en.radius + 14, '#c9f7ff');
+      this.spawnParticles(pr.x, pr.y, '#e6fcff', 6, 170);
+    }
+    // Общая цепь: a hit of the turret that follows sends energy to the tank
+    if (pr.by && !(p.circuitCd > 0) && p.energy < p.stats.maxEnergy && p.hasPerk('loader', 'common_circuit')) {
+      p.circuitCd = IS.CREW_PERKS.common_circuit.gap;
+      p.energy = Math.min(p.stats.maxEnergy, p.energy + p.stats.maxEnergy * IS.CREW_PERKS.common_circuit.energy);
+      this.lightningArcs.push({ x1: pr.by.x, y1: pr.by.y, x2: p.x, y2: p.y, life: 0.16, maxLife: 0.16, color: '#b69cff' });
+    }
     en.stung = true;
     en.takeDamage(hitDmg, pr.isCrit, this, false, hitFromAng);
     if (en.hp <= 0) {

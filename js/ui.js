@@ -4,10 +4,13 @@ window.IronSanctuary = window.IronSanctuary || {};
   var say = IS.say;
   // A picture of a window that did not come: a phone loses a request now and then. It is asked for three times more
   document.addEventListener('error', function (ev) {
-    var im = ev.target, tries = im && im.tagName === 'IMG' ? (Number(im.dataset.tries) || 0) + 1 : 9;
+    var im = ev.target;
+    if (!im || im.tagName !== 'IMG') return;
+    var url = im.src, tries = im.dataset.lost === url ? Number(im.dataset.tries) + 1 : 1; // one place may show many pictures
     if (tries > 3) return;
+    im.dataset.lost = url;
     im.dataset.tries = tries;
-    setTimeout(function () { if (im.isConnected && !im.naturalWidth) im.src = im.src; }, tries * 1500);
+    setTimeout(function () { if (im.isConnected && im.src === url && !im.naturalWidth) im.src = url; }, tries * 1500);
   }, true);
 
   function UIManager(game) {
@@ -30,7 +33,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this._windowWasOpen = false;
     this._crewRecruitTimer = null;
     this._crewCalloutTimer = null;
-    this._lastCrewOrderId = null;
+    this._orderMan = null; // whose face is on the button of the order
     this.paused = false;
     this.levelUpChoices = [];
     this.gearPick = null; // the chosen item: its uid, or the slot of a worn one; null is the best choice
@@ -304,7 +307,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       crewOrderBtn.addEventListener('mouseenter', function (ev) {
         var cid = g.getActiveCrewOrderId();
         var ord = cid && IS.CREW_ORDERS && IS.CREW_ORDERS[cid];
-        var def = cid && IS.CREW_ROSTER.find(function (c) { return c.id === cid; });
+        var def = cid && g.crewList().find(function (c) { return c.id === cid; });
         if (!ord || !def) return;
         self.els.tooltip.className = '';
         self.els.tooltip.innerHTML =
@@ -1485,9 +1488,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var nameEl = document.getElementById('crb-name');
     var roleEl = document.getElementById('crb-role');
     var bonusEl = document.getElementById('crb-bonus');
-    if (portrait && IS.Icons && IS.Icons.crewSrc) {
-      portrait.src = IS.Icons.crewSrc(def.id);
-    }
+    if (portrait) portrait.src = IS.Icons.crewSrc(def);
     if (nameEl) nameEl.textContent = def.name;
     if (roleEl) roleEl.textContent = def.role;
     if (bonusEl) bonusEl.textContent = def.passiveDesc;
@@ -1514,15 +1515,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     }, 240);
   };
 
-  UIManager.prototype.showCrewCallout = function (crewId, text) {
+  UIManager.prototype.showCrewCallout = function (man) {
     var el = document.getElementById('crew-callout-toast');
-    if (!el || !text) return;
-    var def = IS.CREW_ROSTER.find(function (c) { return c.id === crewId; });
+    if (!el || !man) return;
     var img = document.getElementById('cct-portrait');
     var txtEl = document.getElementById('cct-text');
-    if (img && IS.Icons && IS.Icons.crewSrc) img.src = IS.Icons.crewSrc(crewId);
-    if (txtEl) txtEl.innerHTML = '«' + IS.PadSigns.keys(IS.Icons.rich(IS.Touch.text(text))) + '»';
-    el.style.borderColor = (def && def.accentColor) || '#ffd85e';
+    if (img) img.src = IS.Icons.crewSrc(man);
+    if (txtEl) txtEl.innerHTML = say('«{line}»', { line: IS.PadSigns.keys(IS.Icons.rich(IS.Touch.text(man.call))) });
+    el.style.borderColor = man.accentColor;
     el.classList.remove('hidden');
     if (this._crewCalloutTimer) clearTimeout(this._crewCalloutTimer);
     this._crewCalloutTimer = setTimeout(function () {
@@ -2150,10 +2150,10 @@ window.IronSanctuary = window.IronSanctuary || {};
       orderSlot.classList.toggle('hidden', !activeCid);
       if (activeCid) {
         var ord = IS.CREW_ORDERS && IS.CREW_ORDERS[activeCid];
-        if (this._lastCrewOrderId !== activeCid) {
-          this._lastCrewOrderId = activeCid;
-          var oImg = document.getElementById('crew-order-img');
-          if (oImg && IS.Icons && IS.Icons.crewSrc) oImg.src = IS.Icons.crewSrc(activeCid);
+        var man = g.crewList().find(function (c) { return c.id === activeCid; });
+        if (this._orderMan !== man) {
+          this._orderMan = man;
+          document.getElementById('crew-order-img').src = IS.Icons.crewSrc(man);
           orderSlot.style.borderColor = (ord && ord.color) || '#ffd85e';
         }
         var cdOrd = document.getElementById('cd-crew-order');
@@ -3441,7 +3441,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     function manCard(def, marks, button) {
       var card = document.createElement('div');
       card.className = 'crew-man';
-      card.innerHTML = '<div class="crew-face">' + IS.Icons.crew(def.id, 'crew-photo') + '<div class="crew-tricks"></div></div>' +
+      card.innerHTML = '<div class="crew-face">' + '<img class="art-icon crew-photo" src="' + IS.Icons.crewSrc(def) + '" alt="" draggable="false">' + '<div class="crew-tricks"></div></div>' +
         '<div class="crew-words"><b title="' + def.role + '">' + def.name + '</b><span>' + def.passiveDesc + '</span></div>' + marks;
       card.appendChild(button);
       return card;
@@ -3452,7 +3452,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
 
     if (asked) {
-      var man = IS.CREW_ROSTER.find(function (d) { return d.id === asked.id; });
+      var man = g.crewList().find(function (d) { return d.id === asked.id; });
       var back = function () { self.crewPick = null; self.renderCommandCenter(); };
       grid.appendChild(manCard(man, '', gearButton('', say('Назад'), back)));
       man.perks[asked.tier].options.forEach(function (opt) {
@@ -3465,7 +3465,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       return;
     }
 
-    var crew = IS.CREW_ROSTER.filter(function (def) { return g.isCrewUnlocked(def.id); });
+    var crew = g.crewList().filter(function (def) { return g.isCrewUnlocked(def.id); });
     crew.forEach(function (def) {
       var m = p.crew[def.id], ranks = IS.CREW_RANKS, button, marks = '';
       var free = ['tier1', 'tier2'].find(function (t) { return m.level >= def.perks[t].reqLevel && !m[t]; });
@@ -3488,7 +3488,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
       var card = manCard(def, '<div class="upg-pips" title="' + ranks[Math.min(ranks.length, m.level) - 1] + '">' + marks + '</div>', button);
       ['tier1', 'tier2'].forEach(function (t) {
-        var opt = def.perks[t].options.find(function (o) { return o.id === m[t]; });
+        var opt = IS.crewPerk(def.id, t, m[t]);
         if (!opt) return;
         var btn = document.createElement('button');
         btn.className = 'tank-card trophy-btn';

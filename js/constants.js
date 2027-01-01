@@ -972,32 +972,28 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: say('Огненная Метка'),
       cooldown: 16,
       color: '#ffd85e',
-      desc: say('Босс или сильнейший враг ненадолго становится уязвимее.'),
-      callout: say('Цель помечена — сосредоточить огонь!')
+      desc: say('Босс или сильнейший враг ненадолго становится уязвимее.')
     },
     driver: {
       id: 'driver',
       name: say('Полевой Форсаж'),
       cooldown: 16,
       color: '#ff8a3d',
-      desc: say('Чинит танк и ненадолго ускоряет его.'),
-      callout: say('Броня залатана — даю полный газ!')
+      desc: say('Чинит танк и ненадолго ускоряет его.')
     },
     gunner: {
       id: 'gunner',
       name: say('Снайперский Пробой'),
       cooldown: 16,
       color: '#ff5268',
-      desc: say('Очень сильный выстрел сквозь врагов и сталь.'),
-      callout: say('Сквозной выстрел — чисто в цель!')
+      desc: say('Очень сильный выстрел сквозь врагов и сталь.')
     },
     loader: {
       id: 'loader',
       name: say('Перегрузка Реактора'),
       cooldown: 16,
       color: '#6ec6ff',
-      desc: say('Возвращает больше половины энергии, умения готовы раньше.'),
-      callout: say('Реактор на максимум — все системы готовы!')
+      desc: say('Возвращает больше половины энергии, умения готовы раньше.')
     }
   };
 
@@ -1223,17 +1219,13 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   IS.CREW_RANKS = [say('Новобранец'), say('Ефрейтор'), say('Сержант'), say('Ветеран'), say('Гвардеец'), say('Офицер'), say('Легенда')];
 
+  // What each role of the crew does; it is the same in every tank
   IS.CREW_ROSTER = [
     {
       id: 'commander',
       role: say('Командир'),
       skilled: say('Опытный командир'), // from a cage
-      name: say('Майор Вальтер'),
-      icon: '🎖️',
-      unlockFloor: 2,
-      unlockText: say('Этаж 2'),
       accentColor: '#ffd85e',
-      quote: say('«Железный Орёл не падёт, пока над башней реет наш штандарт!»'),
       passiveDesc: say('Больше опыта и золота'),
       perks: {
         tier1: {
@@ -1256,12 +1248,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       id: 'driver',
       role: say('Механик-водитель'),
       skilled: say('Опытный механик-водитель'),
-      name: say('Железный Брут'),
-      icon: '🛞',
-      unlockFloor: 3,
-      unlockText: say('Этаж 3'),
       accentColor: '#ff8a3d',
-      quote: say('«Выжмем из этих траков всё! Пусть их стены трещат под нашей бронёй.»'),
       passiveDesc: say('Танк быстрее и крепче'),
       perks: {
         tier1: {
@@ -1284,12 +1271,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       id: 'gunner',
       role: say('Наводчик'),
       skilled: say('Опытный наводчик'),
-      name: say('Снайпер Кассия'),
-      icon: '🎯',
-      unlockFloor: 5,
-      unlockText: say('Этаж 5'),
       accentColor: '#ff5268',
-      quote: say('«Лазер наведён. Назови цель — и от неё останется лишь пепел.»'),
       passiveDesc: say('Пушка бьёт сильнее, особенно критом'),
       perks: {
         tier1: {
@@ -1312,12 +1294,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       id: 'loader',
       role: say('Инженер-заряжающий'),
       skilled: say('Опытный инженер-заряжающий'),
-      name: say('Электрик Грим'),
-      icon: '🔧',
-      unlockFloor: 7,
-      unlockText: say('Этаж 7'),
       accentColor: '#6ec6ff',
-      quote: say('«Катушки на полной мощности. Энергия потечёт рекой!»'),
       passiveDesc: say('Пушка стреляет чаще, умения сильнее'),
       perks: {
         tier1: {
@@ -1337,6 +1314,98 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
     }
   ];
+
+  // The crew of each tank (specs/tank-crews/). main: who joins first; call: what they say when their order is given
+  IS.CREWS = {
+    paladin: {
+      main: 'commander',
+      // own skills, each in place of a common one
+      own: {
+        eagle_eye: { id: 'banner', name: say('У знамени'), desc: say('Рядом с Орлом пушка бьёт сильнее') },
+        treasure_hunter: { id: 'behind_shield', name: say('Из-за щита'), desc: say('Пока цел щит, пушка стреляет чаще') }
+      },
+      commander: { name: say('Майор Вальтер'), call: say('Цель помечена — сосредоточить огонь!') },
+      driver: { name: say('Сержант Марта'), call: say('Подлатала. Держитесь крепче!') },
+      gunner: { name: say('Тихий Олаф'), call: say('Тише… Вот теперь насквозь.') },
+      loader: { name: say('Дед Матвей'), call: say('Всё готово, родные. Палите!') }
+    },
+    pyro: {
+      main: 'driver',
+      // own skills, each in place of a common one
+      own: {
+        evasion_drift: { id: 'fire_trail', name: say('Огненный след'), desc: say('Таран оставляет за танком полосу огня') },
+        iron_momentum: { id: 'hot_run', name: say('Жаркий ход'), desc: say('Чем больше врагов горит, тем быстрее танк') }
+      },
+      commander: { name: say('Капитан Агата'), call: say('Вот этого сожгите первым!') },
+      driver: { name: say('Железный Брут'), call: say('Броня залатана — даю полный газ!') },
+      gunner: { name: say('Поджигатель Юн'), call: say('Смотрите, как прожжёт!') },
+      loader: { name: say('Кочегар Бо'), call: say('Топка полная. Работаем дальше.') }
+    },
+    techno: {
+      main: 'loader',
+      // own skills, each in place of a common one
+      own: {
+        soul_siphon: { id: 'common_circuit', name: say('Общая цепь'), desc: say('Попадания турели дают энергию') },
+        twin_mortar: { id: 'double_current', name: say('Двойной ток'), desc: say('После умения турель стреляет чаще') }
+      },
+      commander: { name: say('Профессор Ирма'), call: say('Слабое место найдено. Бейте туда!') },
+      driver: { name: say('Монтёр Лука'), call: say('Починил! Стало даже лучше, чем было!') },
+      gunner: { name: say('Радистка Зоя'), call: say('Слышу их. Бью сквозь сталь!') },
+      loader: { name: say('Электрик Грим'), call: say('Реактор на максимум — все системы готовы!') }
+    },
+    cryo_sniper: {
+      main: 'gunner',
+      // own skills, each in place of a common one
+      own: {
+        ricochet_shot: { id: 'first_shot', name: say('Первый выстрел'), desc: say('Целого врага пушка бьёт сильнее') },
+        cluster_rounds: { id: 'hold_breath', name: say('Задержать дыхание'), desc: say('Заряд копится быстрее, если враг далеко') }
+      },
+      commander: { name: say('Шкипер Норд'), call: say('Вижу крупного зверя. Бейте его!') },
+      driver: { name: say('Каюр Айна'), call: say('Залатала на ходу. Понеслись!') },
+      gunner: { name: say('Снайпер Кассия'), call: say('Сквозной выстрел — чисто в цель!') },
+      loader: { name: say('Медведь Густав'), call: say('Всё прогрел. Можно работать.') }
+    }
+  };
+
+  // When each of the four joins: the floor, and the lesson that opens it for a new player
+  IS.CREW_PLACES = [{ floor: 2, lesson: 'crew' }, { floor: 3, lesson: 'driver' }, { floor: 5, lesson: 'gunner' }, { floor: 7, lesson: 'loader' }];
+
+  // How strong the own skills of the main ones are. Shares, so they grow with the tank
+  IS.CREW_PERKS = {
+    banner: { gun: 1.2 },
+    behind_shield: { rate: 1.35 },
+    fire_trail: { gap: 28, radius: 24, time: 2.4, share: 0.7 }, // share: of the burning that a shell gives
+    hot_run: { step: 0.04, most: 5 }, // speed for each burning enemy, and how many count
+    common_circuit: { energy: 0.012, gap: 0.3 }, // a part of all energy, not more often than that
+    double_current: { time: 4, rate: 1.8 },
+    first_shot: { gun: 1.5 },
+    hold_breath: { far: 300, rate: 1.6 }
+  };
+
+  // A skill by its id, also one from a saved run that the main one no longer offers
+  IS.crewPerk = function (roleId, tier, id) {
+    var lists = IS.TANK_CLASSES.map(function (c) { return IS.crewOf(c.id); }).concat([IS.CREW_ROSTER]);
+    for (var i = 0; i < lists.length; i++) {
+      var man = lists[i].find(function (m) { return m.id === roleId; });
+      var perk = man.perks[tier].options.find(function (o) { return o.id === id; });
+      if (perk) return perk;
+    }
+    return null;
+  };
+
+  // The four people of a tank in the order they join: the main one, then the rest as in the roster
+  var crews = {};
+  IS.crewOf = function (classId) {
+    var own = IS.CREWS[classId];
+    return crews[classId] || (crews[classId] = IS.CREW_ROSTER.map(function (role) {
+      var man = Object.assign({ classId: classId }, role, own[role.id]);
+      if (role.id === own.main) man.perks = ['tier1', 'tier2'].reduce(function (all, tier) {
+        all[tier] = { reqLevel: role.perks[tier].reqLevel, options: role.perks[tier].options.map(function (o) { return own.own[o.id] || o; }) };
+        return all;
+      }, {});
+      return man;
+    }).sort(function (a, b) { return (b.id === own.main) - (a.id === own.main); }));
+  };
 
   IS.LEVEL_TALENTS = [
     {
@@ -2154,13 +2223,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     tal_chain: 'tal_chain', tal_explosive: 'tal_explosive', tal_fire_aura: 'tal_fire_aura', tal_overdrive: 'tal_overdrive', tal_mortar: 'skill_mortar',
     ui_repair: 'tab_repair', ui_rift: 'tile_rift', ui_glory: 'ui_glory', ui_chest: 'item_chest', ui_skull: 'tile_bestiary', base_walls: 'tile_home', base_towers: 'skill_turret'
   };
-  var CREW_ART = {
-    commander: 'crew_commander',
-    gunner: 'crew_gunner',
-    driver: 'crew_mechanic',
-    mechanic: 'crew_mechanic',
-    loader: 'crew_loader'
-  };
   var BASE_ART = {
     walls: 'base_walls',
     towers: 'base_towers',
@@ -2216,7 +2278,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     '👑': 'item_imperial_triplex', '✦': 'base_beacon', '★': 'ui_glory',
     '⛩️': 'base_beacon', '🚂': 'item_eagle', '🪞': 'item_gun_rail',
     '🎲': 'ui_chest', '🪖': 'slot_hull', '⏱️': 'skill_nova',
-    '⇶': 'item_gun_rail', '🧬': 'ui_rift', '🎖️': 'crew_commander'
+    '⇶': 'item_gun_rail', '🧬': 'ui_rift'
   };
   // Signs that systems draw as colour pictures. Written as codes: no emoji in the source.
   var EMOJI_RX = /(?:[\uD83C-\uD83E][\uDC00-\uDFFF]|[\u231A\u231B\u23E9-\u23FA\u2600-\u2604\u2614\u2615\u2620-\u2623\u2638\u2692-\u2699\u26A0\u26A1\u26CF-\u26FD\u2728\u2744\u2747\u2763\u2764\u267B\u2B06\u2B07]|[\u2190-\u2BFF]\uFE0F)[\uFE0F\u200D]*/g;
@@ -2239,9 +2301,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       return '<img class="item-picture" src="' + IS.Icons.itemSrc(item) + '" alt="' + item.name + '" draggable="false">';
     },
     classPortrait: function (id, cls) { return IS.Icons.img(CLASS_ART[id] || 'class_paladin', cls); },
-    crew: function (id, cls) { return IS.Icons.img(CREW_ART[id] || 'crew_commander', cls); },
-    trick: function (id, cls) { return IS.Icons.img('trick_' + id, cls + ' on-black'); },
-    crewSrc: function (id) { return 'assets/icons/' + (CREW_ART[id] || 'crew_commander') + '.jpg'; },
+    trick: function (id, cls) { return '<img class="art-icon ' + cls + ' on-black" src="assets/icons/trick_' + id + '.webp" alt="" draggable="false">'; },
+    // man: one of IS.crewOf
+    crewSrc: function (man) { return 'assets/icons/crew_' + man.classId + '_' + man.id + '.webp'; },
     base: function (id, cls) { return IS.Icons.img(BASE_ART[id] || 'base_walls', cls); },
     talent: function (id, cls) { var art = TALENT_ART[id] || 'tal_' + id; return BARE_ART[art] ? IS.Icons.bare(art, cls) : IS.Icons.img(art, cls + ' on-black'); },
     skill: function (id, cls) { return IS.Icons.img('skill_' + id, cls); },

@@ -5077,11 +5077,24 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.restore();
   };
 
-  // An arrow head that hangs above the target
+  // Where the panels lie on the field: the corners at the top, on a phone also the buttons under the thumb
+  Renderer.prototype._panelAt = function (x, y, W, H, room) {
+    var boxes = IS.Touch.on ? [[0, 0, 345, 82], [W - 405, 0, W, 66], [W - 375, H - (H > W ? 300 : 205), W, H]] : [[0, 0, 275, 145], [W - 205, 0, W, 190]];
+    for (var i = 0; i < boxes.length; i++) {
+      var b = boxes[i];
+      if (x > b[0] - room && x < b[2] + room && y > b[1] - room && y < b[3] + room) return b;
+    }
+    return null;
+  };
+
+  // An arrow head that hangs above the target, or stands below it where the upper place is under a panel
   Renderer.prototype._drawGoalMark = function (ctx, goal, now) {
     if (!goal.target || (IS.game && IS.game.goalView && IS.game.goalView.boss)) return; // the entrance needs no arrow
+    var t = goal.target, top = t.y - goal.top - (this.camY || 0);
+    var below = top < 14 || !!this._panelAt(t.x - (this.camX || 0), top, this.viewW, this.viewH, 14);
     ctx.save();
-    ctx.translate(goal.target.x, goal.target.y - goal.top + 4 * Math.sin(now * 4));
+    ctx.translate(t.x, t.y + (below ? goal.top : -goal.top) + 4 * Math.sin(now * 4));
+    if (below) ctx.scale(1, -1);
     ctx.beginPath();
     ctx.moveTo(0, 11); ctx.lineTo(-13, -7); ctx.lineTo(0, -2); ctx.lineTo(13, -7);
     ctx.closePath();
@@ -5094,26 +5107,53 @@ window.IronSanctuary = window.IronSanctuary || {};
     ctx.restore();
   };
 
+  // The sign stands on the way from the tank to the target, where the screen or a panel ends it, and points at the target
+  // from its own place. From the middle of the screen it lied near the edge of the map, where the camera stands and the tank drives.
+  Renderer.prototype._edgePlace = function (from, sx, sy, W, H) {
+    var self = this, R = 24, padX = 56, padY = 85, low = H - 150;
+    var free = function (x, y) { return !self._panelAt(x, y, W, H, R); };
+    var x = IS.UTILS.clamp(from.x, padX, W - padX), y = IS.UTILS.clamp(from.y, padY, low), b = this._panelAt(x, y, W, H, R);
+    if (b) { // the tank is under a panel: the nearest free place beside it
+      if (b[1] > 0) { if (b[0] - R > padX) x = b[0] - R; else y = b[1] - R; } else y = b[3] + R;
+    }
+    var dx = sx - x, dy = sy - y, way = Math.hypot(dx, dy) || 1, x0 = x, y0 = y;
+    for (var d = 6; d < way - 50; d += 6) {
+      var px = x0 + dx / way * d, py = y0 + dy / way * d;
+      var qx = IS.UTILS.clamp(px, padX, W - padX), qy = IS.UTILS.clamp(py, padY, low);
+      if (free(qx, qy)) { x = qx; y = qy; } // a panel on the way is passed by
+      if (d >= 90 && (px !== qx || py !== qy)) break; // the edge; but not upon a tank that is at the edge itself
+    }
+    return { x: x, y: y };
+  };
+
   Renderer.prototype._drawEdgeIndicators = function (ctx, game, goal, W, H, camX, camY, now) {
-    var taken = null, touch = IS.Touch.on;
+    var self = this, taken = null, from = { x: game.player.x - camX, y: game.player.y - camY }, was = this._edgeWas = this._edgeWas || {};
     // kind: 'goal', 'alarm', or 'extra' for what the player may skip
     function drawArrow(wx, wy, color, kind, label) {
       var sx = wx - camX;
       var sy = wy - camY;
-      // On the screen the mark is enough, unless it is under the panels in the upper corners
-      var markY = kind === 'goal' ? sy - (goal.top || 0) : sy;
-      var covered = touch ? (sy < 100 && (sx < 330 || sx > W - 330)) || (sx > W - 330 && sy > H - 300)
-        : (sx > W - 205 && markY < 190) || (sx < 295 && markY < 165);
-      if (sx > 40 && sx < W - 40 && sy > 60 && sy < H - 110 && !covered) return;
-      var cx = W / 2, cy = H / 2;
-      var ang = Math.atan2(sy - cy, sx - cx);
-      var padX = 56, padY = 85;
-      var ex = IS.UTILS.clamp(cx + Math.cos(ang) * (W / 2 - padX), padX, W - padX);
-      var ey = IS.UTILS.clamp(cy + Math.sin(ang) * (H / 2 - padY), padY, H - 150); // above the bottom panel
-      if (touch && ey > H - 300) ex = Math.min(ex, W - 350); // left of the buttons under the thumb
+      // On the screen the mark is enough, unless a panel lies on the target
+      if (sx > 40 && sx < W - 40 && sy > 60 && sy < H - 110 && !self._panelAt(sx, sy, W, H, 0)) return;
+      var at = self._edgePlace(from, sx, sy, W, H), ex = at.x, ey = at.y;
       // Two arrows to one side stand next to each other
-      if (taken && Math.hypot(ex - taken.x, ey - taken.y) < 58) ex += ex > cx ? -62 : 62;
+      if (taken && Math.hypot(ex - taken.x, ey - taken.y) < 58) {
+        var side = taken.x > W / 2 ? -62 : 62, beside = [[side, 0], [-side, 0], [0, 62], [0, -62]].filter(function (o) {
+          var x = taken.x + o[0], y = taken.y + o[1];
+          return x >= 40 && x <= W - 40 && y >= 60 && y <= H - 110 && !self._panelAt(x, y, W, H, 24);
+        })[0] || [side, 0];
+        ex = taken.x + beside[0];
+        ey = taken.y + beside[1];
+      }
+      // It slides to a new place: past the corner of a panel it would jump
+      var old = was[kind], dt = old ? now - old.t : 0;
+      if (dt > 0 && dt < 0.3) {
+        var k0 = Math.min(1 - Math.exp(-14 * dt), 900 * dt / (Math.hypot(ex - old.x, ey - old.y) || 1));
+        ex = old.x + (ex - old.x) * k0;
+        ey = old.y + (ey - old.y) * k0;
+      }
+      was[kind] = { x: ex, y: ey, t: now };
       if (kind === 'goal') taken = { x: ex, y: ey };
+      var ang = Math.atan2(sy - ey, sx - ex);
 
       ctx.save();
       ctx.translate(ex, ey);
@@ -5139,7 +5179,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var k = kind === 'extra' ? 0.6 : 1, push = kind === 'goal' ? 2 * Math.sin(now * 5) : 0;
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.moveTo(13 * k + push, 0); ctx.lineTo(-9 * k + push, -11 * k); ctx.lineTo(-4 * k + push, 0); ctx.lineTo(-9 * k + push, 11 * k);
+      ctx.moveTo(15 * k + push, 0); ctx.lineTo(-11 * k + push, -8 * k); ctx.lineTo(-6 * k + push, 0); ctx.lineTo(-11 * k + push, 8 * k); // longer than wide: one tip
       ctx.closePath();
       ctx.fill();
       ctx.restore();

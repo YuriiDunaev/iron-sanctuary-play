@@ -1,7 +1,7 @@
 // Squads (specs/foe-squads/). The elite of a squad leads it: while it lives, some of the squad go around the player;
 // without it the squad is lost for a moment. Numbers are in IS.SQUAD.
 // Plain fields of an enemy, kept in the save: squad - uid of the one who leads or led it, leads, side - goes around
-// from the left (-1) or the right (1), sideLeft - seconds it may still take, post - came around and stays there,
+// from the left (-1) or the right (1), sideLeft - seconds it may still take, post - came around and stays there, off - seconds it is not there any more,
 // orderIn - seconds to the next order, front - of the leader: from which side of the player his squad stands.
 (function (IS) {
   'use strict';
@@ -45,6 +45,7 @@
       e.orderIn -= dt;
       if (e.orderIn <= 0) e.orderIn = this._sendAround(e) ? IS.SQUAD.again : IS.SQUAD.retry;
     }
+    for (i = 0; i < this.enemies.length; i++) if (this.enemies[i].post) this._keepPost(this.enemies[i], dt);
   };
 
   // The side of the player at which the common way of the squad ends
@@ -149,6 +150,14 @@
       return null;
     }
     return this.map.getFlowAngle(this.sideFlow[e.side], e.x, e.y);
+  };
+
+  // The player has driven on, and who came around is in front again or far behind: it is one of the others now, and may be sent anew
+  Game.prototype._keepPost = function (e, dt) {
+    var head = this.heads[e.squad], p = this.player;
+    var there = head && U.dist(e.x, e.y, p.x, p.y) < IS.SQUAD.wide * 1.5 && Math.abs(U.angleDiff(head.front, Math.atan2(e.y - p.y, e.x - p.x))) > IS.SQUAD.arc * 0.7;
+    e.off = there ? 0 : (e.off || 0) + dt;
+    if (e.off > IS.SQUAD.strayed) e.post = e.off = 0;
   };
 
   // Around the player everybody keeps to his place: most with the leader, in front; those who went around, out of the front.

@@ -500,7 +500,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // xp: the leader gives so many times more, because some of his squad hide and are never met
   IS.SQUAD = {
     power: 5, least: 4, around: { easy: 1, normal: 2, hard: 3 }, stay: 2, again: 8, retry: 2.5, time: 9, far: 900, signal: 0.7,
-    arc: 1, wide: 330, close: 150, dear: 12, longer: 2, plus: 12, lost: 3, turns: 2, apart: 1, xp: 1.25
+    arc: 1, wide: 330, close: 150, dear: 12, longer: 2, plus: 12, lost: 3, turns: 2, apart: 1, xp: 1.25, strayed: 2
   };
   // Who stands where (specs/foe-squads/). power: of the floor, from which it is so. Seconds, px, shares of health
   IS.POSTS = {

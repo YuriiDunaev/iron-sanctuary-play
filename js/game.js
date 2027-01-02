@@ -5948,7 +5948,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     var m = this.map, eagle = m.getEagleWorldPos(), p = this.player, flow = m.buildFlowField(eagle.x, eagle.y, true);
     for (var i = 0; i < sides.length; i++) {
       var c = sides[i] === 'left' ? 1 : m.cols - 2, step = sides[i] === 'left' ? 1 : -1, found = [];
-      for (var r = 6; r < m.rows - 3; r++) {
+      // Not beside the yard of the Eagle: the ways round the field are narrow, and a wave would come out at his wall
+      for (var r = 6; r < m.rows - 8; r++) {
         var x = c * TS + TS / 2, y = r * TS + TS / 2;
         if (U.dist(x, y, eagle.x, eagle.y) < IS.EAGLE_RULES.far) continue;
         if (!inSight && Math.abs(x - p.x) < this.viewW / 2 + 60 && Math.abs(y - p.y) < this.viewH / 2 + 60) continue;

@@ -177,6 +177,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       [[13, 9, 17, 11, 1], [14, 20, 16, 22, 1], [27, 8, 31, 10, 1], [26, 15, 27, 17, 1], [7, 13, 9, 17, 0], [36, 12, 38, 14, 0], [34, 19, 36, 21, 0]].forEach(function (q) {
         this._deck('logs', q[0], q[1], q[2], q[3], !!q[4]);
       }, this);
+      // A narrow path between two pools in the south-east: a squad comes from two sides here too
+      [[29.1, 20.3, 2.9, 1.7, T.LAVA], [30.2, 24.9, 3.2, 1.1, T.LAVA], [28.2, 23.2, 1.6, 1.1, T.FLOOR], [30.2, 22.7, 1.7, 1.1, T.FLOOR], [32.2, 22.4, 1.6, 1.1, T.FLOOR]].forEach(function (q) { this._ellipse(q[0], q[1], q[2], q[3], q[4]); }, this);
       this._landmark('tree', 30, 14, 35, 17, true, 'land');
       this._sideWays(8, 24, 34, 24);
       this.rooms = [
@@ -233,6 +235,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       // The Desert of ash (specs/memorable-places/): dunes without a straight edge, a rusted giant half under the sand, the ribs of a beast to drive through
       [[22, 16, 17.4, 8.8], [9, 11, 5.6, 4.2], [35, 11.5, 5.4, 4.4], [9.5, 21, 6, 4], [34.5, 21.5, 5.8, 3.8]].forEach(function (q) { this._ellipse(q[0], q[1], q[2], q[3], T.FLOOR); }, this);
       this._carveRect(19, 22, 25, 26, T.FLOOR); // the way out to the Eagle
+      // and two more around it, between the dunes
+      [[9, 25.5, 2.1, 2.6], [10.6, 28, 2.8, 1.7], [13.2, 29, 2.8, 1.5], [34.5, 25.5, 2.1, 2.6], [33.4, 28, 2.8, 1.7], [30.8, 29, 2.8, 1.5]].forEach(function (q) { this._ellipse(q[0], q[1], q[2], q[3], T.FLOOR); }, this);
       // What is left of a ring of walls: arcs with wide gaps
       for (var deg = 0; deg < 360; deg += 4) {
         var arc = deg / 180 * Math.PI, gap = [[72, 108], [252, 288], [160, 205], [330, 385], [30, 48], [126, 144], [222, 238]].some(function (q) { return deg >= q[0] && deg <= q[1] || deg + 360 <= q[1]; });
@@ -286,6 +290,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         this._carveRect(q[0], q[1], q[2], q[3], T.FLOOR);
         this._carveRect(q[4], q[5], q[6], q[7], T.FLOOR);
       }, this);
+      this._sideWays(7, 25, 35, 25); // the lower chapels have back doors: the nave is not the only way to the Eagle
       [8, 11, 19, 22, 25].forEach(function (q) { this._safeSet(17, q, T.STEEL); this._safeSet(27, q, T.STEEL); }, this);
       this._deck('carpet', 21, 7, 23, 26, false).dry = true;
       this._carveRect(16, 2, 16, 6, T.BRICK); // the walls between the choir and the windows beside it

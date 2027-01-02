@@ -637,6 +637,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       id: 'heavy',
       body: 'plate',
       role: 'assault',
+      voice: 'heavy', // its gun sounds not as those of its role do
       name: say('Джаггернаут'),
       color: '#52433a',
       trim: '#d49a4a',
@@ -656,6 +657,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       id: 'mortar',
       body: 'armour',
       role: 'ranged',
+      voice: 'mortar', // its gun sounds not as those of its role do
       name: say('Осадная Мортира'),
       color: '#5c2d3b',
       trim: '#ff6659',
@@ -694,6 +696,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       id: 'flamer',
       body: 'armour',
       role: 'element',
+      voice: 'fire', // its gun sounds not as those of its role do
       name: say('Инфернальный Огнемётчик'),
       color: '#753318',
       trim: '#ff8c2e',
@@ -713,6 +716,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       id: 'cryo',
       body: 'armour',
       role: 'element',
+      voice: 'ice', // its gun sounds not as those of its role do
       name: say('Крио-Страж'),
       color: '#235275',
       trim: '#7ef5ff',

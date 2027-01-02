@@ -3028,7 +3028,6 @@ window.IronSanctuary = window.IronSanctuary || {};
       this.shakeScreen(1);
       if (bend) this.slowMo = M.slowTime;
     } else if (en.tier !== 'normal') {
-      IS.Sound.at(en.x, en.y).playEliteDeath();
       if (bend && this.stopWait <= 0) {
         this.hitStop = M.stopTime;
         this.stopWait = M.stopWait;
@@ -6964,7 +6963,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Game.prototype._enemyShotSound = function (e) {
     var def = IS.ENEMY_TYPES[e.typeId];
-    IS.Sound.at(e.x, e.y).playEnemyShot(e.tier === 'boss' ? e.typeId : def && def.role);
+    IS.Sound.at(e.x, e.y).playEnemyShot(e.tier === 'boss' ? e.typeId : def && (def.voice || def.role));
   };
 
   Game.prototype._castBossSpecial = function (boss, tx, ty) {
@@ -8250,7 +8249,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (en.isRival || en.isConvoy) IS.Contracts.note(this, 'guest', { rival: en.isRival, convoy: en.isConvoy });
     }
     var isBig = en.tier === 'boss' || en.tier === 'unique';
-    if (en.tier === 'normal') IS.Sound.at(en.x, en.y).playExplosion(false); // an elite and a boss have a death of their own
+    if (en.tier !== 'boss') IS.Sound.at(en.x, en.y).playDeath((IS.ENEMY_TYPES[en.typeId] || {}).body, en.tier !== 'normal'); // a boss has a death of its own
     this._feelKill(en);
     this.spawnParticles(en.x, en.y, en.trim || '#ff8a33', isBig ? 36 : 16, isBig ? 220 : 140);
     this.spawnShockRing(en.x, en.y, isBig ? 95 : 42, en.trim || '#ff9c38');

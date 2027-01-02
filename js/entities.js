@@ -1321,7 +1321,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (this.hp <= 0) {
         IS.Sound.at(this.x, this.y).playExplosion(false);
         game.spawnParticles(this.x, this.y, '#ff6e2e', 16, 150);
-        if (!this.body) game.addFloatingText(this.x, this.y - 16, this.forge ? say('Горн погас') : say('Турель разбита'), '#ff6b57', 12);
+        if (!this.body && !this.machine) game.addFloatingText(this.x, this.y - 16, this.forge ? say('Горн погас') : say('Турель разбита'), '#ff6b57', 12);
       }
     }
   };

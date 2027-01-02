@@ -1006,7 +1006,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     'huntTargetsTotal', 'huntTargetsKilled', 'huntEnrageTimer', 'eventSpawnTimer', 'cataclysmTimer', 'patrolTimer',
     'freezeTimer', 'bossEclipseTimer', 'crewOrderCd', 'driverSurgeTimer', 'entitySeq',
     'fireSeq', 'suiteTimer', 'mateTimer', 'waveCd', 'rewardWait', 'findDebt', 'promises', 'emptyTimer', 'emptyGroups', 'altarsTotal', 'smugglerBuys', 'shopTurns',
-    'raid', 'raidWarning', 'raidNo', 'breaches', 'eagleLost', 'eagleMended', 'siegeDoor', 'barricades', 'huntNext', 'prisoner', 'cage', 'hq', 'lava', 'came'
+    'raid', 'raidWarning', 'raidNo', 'breaches', 'eagleLost', 'eagleMended', 'siegeDoor', 'barricades', 'huntNext', 'prisoner', 'cage', 'hq', 'lava', 'came', 'wonder'
   ];
   var FLOOR_LISTS = ['altars', 'chests', 'props', 'forgeZones', 'mines', 'lootDrops', 'hotWarnings', 'hotTiles', 'shopItems'];
   var FLOOR_PLAYER_KEYS = [
@@ -1029,6 +1029,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       tiles: m.tiles,
       tileHp: m.tileHp,
       tileMaxHp: m.tileMaxHp,
+      plan: m.plan,
+      soft: m.soft.map(function (q) { return q.x + '_' + q.y; }),
+      crushed: m.soft.filter(function (q) { return q.broken; }).map(function (q) { return q.x + '_' + q.y; }),
       explored: m.explored.map(function (row) { return row.map(function (v) { return v ? 1 : 0; }).join(''); }),
       eagleOverridePos: m.eagleOverridePos,
       exitTile: m.exitTile,
@@ -1099,6 +1102,12 @@ window.IronSanctuary = window.IronSanctuary || {};
       for (var r = l.r0; r <= l.r1; r++) for (var c = l.c0; c <= l.c1; c++) if (m.inLandmark(l, c, r) && m.tiles[r][c] !== T.STEEL) return false;
       return true;
     });
+    // Another plan than today's: what was painted for today's does not fit it. Of old saves only the block of ice and the anvil are known
+    if (fs.plan !== m.plan) m.decks = m.laid = m.soft = m.holes = [];
+    if (fs.plan !== m.plan) m.landmarks = m.landmarks.filter(function (l) { return !l.walk; });
+    m.lightUp();
+    if (fs.soft) m.soft = m.soft.filter(function (q) { return fs.soft.indexOf(q.x + '_' + q.y) >= 0; }); // some have given way to a fort
+    m.soft.forEach(function (q) { q.broken = (fs.crushed || []).indexOf(q.x + '_' + q.y) >= 0; });
     m.tileHp = fs.tileHp;
     m.tileMaxHp = fs.tileMaxHp;
     m.explored = fs.explored.map(function (row) { return row.split('').map(function (v) { return v === '1'; }); });
@@ -1699,6 +1708,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.huntEnrageTimer = 22;
     this.activeBoss = null;
     this.siegeTriggered = false;
+    this.wonder = null;
     this.bossEclipseTimer = 0;
     this.portalGraceTimer = 0;
     this.floorGraceTimer = rm.breakout ? 0.9 : 2.4;
@@ -2277,6 +2287,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     var m = this.map, eagle = m.getEagleWorldPos(), p = this.player, away = function (o) { return U.dist(o.x, o.y, p.x, p.y); };
     var north = m.rooms.map(function (r, i) { return { i: i, x: r.cx * TS + TS / 2, y: r.cy * TS + TS / 2, c: r.cx, r: r.cy }; })
       .filter(function (o) { return o.r <= m.eagleTile.r - 13 && U.dist(o.x, o.y, eagle.x, eagle.y) >= 530 + half; });
+    var free = north.filter(function (o) { return m.clearOf(o.c, o.r, key === 'fort' ? 3 : 1); }); // never upon a great thing
+    if (free.length) north = free;
     var far = north.filter(function (o) { return away(o) >= least; });
     if (!far.length) far = north.sort(function (a, b) { return away(b) - away(a); }).slice(0, 1);
     return far[Math.floor(IS.RNG.at((this.runSeed || 'RESUME') + '|' + key + '|' + m.floor) * far.length)];
@@ -2294,6 +2306,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // A free way goes around it, so that it closes no road. Returns the number of its room
   Game.prototype._placeFort = function () {
     var m = this.map, room = this._northRoom('fort', IS.TASKS.hq.away, TS * 3);
+    m.clearFor(room.c - 3, room.r - 3, room.c + 3, room.r + 3);
     for (var r = -3; r <= 3; r++) {
       for (var c = -3; c <= 3; c++) {
         var x = room.c + c, y = room.r + r, wall = Math.max(Math.abs(c), Math.abs(r)) === 2;
@@ -2534,7 +2547,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var pylonCount = (this.map.theme && this.map.theme.layout === 'storm_spire') ? 4 : 2;
     for (var tp = 0; tp < pylonCount && tp < rooms.length && IS.Lessons.open(this, 'pylon'); tp++) {
       var tpRoom = rooms[(tp * 2 + 1) % rooms.length];
-      var tpSp = this._findFreeSpotInRoom(tpRoom);
+      var tpSp = this._findFreeSpotInRoom(tpRoom) || this._findFreeSpotInRoom(rooms[(tp * 2 + 2) % rooms.length]); // a small room may be full of enemies
       if (tpSp) {
         this.props.push({
           uid: this.entitySeq++,
@@ -2673,6 +2686,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var wx = c * TS + TS / 2;
       var wy = r * TS + TS / 2;
       if (this._collidesMap(wx, wy, 16, false, false) || this.map.beltAt(c, r)) continue;
+      if (!reqP && this.map.keptFree(c, r)) continue;
       if (reqP > 0 && p && U.dist(wx, wy, p.x, p.y) < reqP) continue;
       if (reqE > 0 && ep && U.dist(wx, wy, ep.x, ep.y) < reqE) continue;
       var crowded = false;
@@ -3068,6 +3082,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     this._updateSquads(dt);
     this._updateEnemies(dt);
     this._updateTurrets(dt);
+    this._updateWonder(dt); // js/wonders.js
+    this._crushSoft();
     this._updateTrophies(dt);
     this._updateBelts(dt);
     this._updateTowers(dt);
@@ -3994,6 +4010,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       var baseProc = IS.WEAPON_PROC_COEFF[s.rapid ? 'gatling' : style] || 0.8;
       var procCoeff = +(baseProc / Math.max(1, fireCount * 0.65)).toFixed(3);
 
+      var hot = !!this.wonder && this.wonder.hot > 0; // from the great anvil, js/wonders.js
+      if (hot) this.wonder.hot--;
       this.projectiles.push(new IS.Projectile({
         x: sx,
         y: sy,
@@ -4010,7 +4028,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         splash: s.splash,
         pierce: style === 'disc' || style === 'ball' ? 99 : style === 'flame' ? flamePierce : s.pierce,
         ricochet: (s.ricochet || 0) + extraRico,
-        burn: s.burn,
+        burn: s.burn || hot,
         chill: s.chill,
         critFreeze: s.critFreeze,
         acid: s.acid,
@@ -4592,7 +4610,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         life: 999
       });
     } else if (bp.id === 'turret') {
-      var permCount = this.turrets.filter(function (t) { return t.permanent && !t.isBaseTower && !t.forge; }).length;
+      var permCount = this.turrets.filter(function (t) { return t.permanent && !t.isBaseTower && !t.forge && !t.machine; }).length;
       if (permCount >= 4) {
         this.ui.addLog(say('На этаже уже 4 турели, больше нельзя'));
         return false;
@@ -4628,6 +4646,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         continue;
       }
       if (t.body) this._driveConverted(t, dt);
+      if (t.machine) this._driveMachine(t, dt);
       var iceShells = !t.body && this.player.hasTrophy('sentry');
       var target = this._findNearestEnemy(t.x, t.y, t.range, true);
       if (target) {
@@ -4636,7 +4655,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         t.fireTimer -= dt * ((this.player && this.player.stats.turretRofMult) || 1) * (t.suite && this.player.currentTimer > 0 ? IS.CREW_PERKS.double_current.rate : 1);
         // In a common salvo its own gun is silent
         if (t.fireTimer <= 0 && !(Math.abs(this.time - t.salvoAt) < 0.6)) {
-          t.fireTimer = t.suite ? IS.WAYS.techno[t.dug >= 1 ? 'dug' : 'moving'] : t.body ? 0.5 : 0.34;
+          t.fireTimer = t.suite ? IS.WAYS.techno[t.dug >= 1 ? 'dug' : 'moving'] : t.body ? 0.5 : t.machine ? IS.WONDERS.block.reload : 0.34;
           t.muzzleFlash = 0.06;
           this.projectiles.push(new IS.Projectile({
             x: t.x + Math.cos(t.angle) * 14,
@@ -4646,15 +4665,16 @@ window.IronSanctuary = window.IronSanctuary || {};
             radius: 4,
             fromPlayer: true,
             stray: true,
-            turret: !t.isBaseTower && !t.forge && !t.body,
+            turret: !t.isBaseTower && !t.forge && !t.body && !t.machine,
             by: t.suite ? t : null,
             owner: this.player,
             damage: t.damage * (iceShells ? 0.8 : 1),
             chill: iceShells,
             brickPower: 1,
+            splash: t.machine ? 44 : 0,
             color: iceShells ? '#8ef8ff' : t.suite ? '#c3a6ff' : '#ffe066'
           }));
-          IS.Sound.at(t.x, t.y).playShot('gatling', true);
+          IS.Sound.at(t.x, t.y).playShot(t.machine ? 'heavy' : 'gatling', true);
         }
       }
     }
@@ -7083,6 +7103,20 @@ window.IronSanctuary = window.IronSanctuary || {};
     return moved;
   };
 
+  // Wooden benches go to pieces under tracks
+  Game.prototype._crushSoft = function () {
+    var self = this, tanks = null;
+    this.map.soft.forEach(function (q) {
+      if (q.broken) return;
+      tanks = tanks || [self.player].concat(self.enemies);
+      var x = q.x * TS, y = q.y * TS, half = q.w * TS / 2;
+      if (!tanks.some(function (t) { return t.hp > 0 && Math.abs(t.y - y) < t.radius + 2 && Math.abs(t.x - x) < half + t.radius * 0.6; })) return;
+      q.broken = true;
+      self.spawnParticles(x, y, '#7a5636', 14, 130);
+      IS.Sound.at(x, y)._rec('scrap', 0.28, { rate: 1.3 });
+    });
+  };
+
   // The belts of the factory carry what lies or drives on them, the same way and no further than their end.
   // What is built in stays, and so does an attack that has already marked its place
   Game.prototype._updateBelts = function (dt) {
@@ -7637,6 +7671,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (!pr.ghost && !pr.returning && this.map.isSolidForBullet(col, row)) {
         var wallIs = this.map.getTile(col, row) === T.STEEL ? 'block' : 'wall';
         var tileRes = pr.charged ? { steel: true } : this.map.damageTile(col, row, pr.brickPower, pr.canBreakSteel, pr.volley);
+        if (pr.fromPlayer && !pr.stray && tileRes.steel) this._touchWonder(col, row, pr);
         // A cogwheel of a boss rolls on from any wall
         if (pr.rolls) {
           if (pr.rolls-- <= 1) {

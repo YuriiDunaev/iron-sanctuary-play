@@ -127,6 +127,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       shortDesc: say('Скользкое ледяное кольцо и бури, замораживающие пол.'),
       floorA: '#132133',
       floorB: '#1a2d45',
+      floorLight: 2.5, // trodden snow
       brickA: '#3c85b8',
       brickB: '#27608a',
       steelA: '#395570',

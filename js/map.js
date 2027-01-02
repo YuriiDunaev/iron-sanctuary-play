@@ -6,6 +6,9 @@ window.IronSanctuary = window.IronSanctuary || {};
   var TS = IS.TILE_SIZE;
   var U = IS.UTILS;
 
+  // Great things that hang in a wall: where they go, the wall is whole
+  var IN_WALLS = ['niche', 'arco', 'window_a', 'window_b'];
+
   function DungeonMap(floorNum, forcedThemeId) {
     this.floor = floorNum;
     this.cols = IS.MAP_COLS;
@@ -40,6 +43,11 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.towers = []; // of the city: searchlights { c, r, mid, swing }, each stands on a block of steel and falls with it
     this.belts = []; // of the factory: { c0, c1, r0, r1, dir }, tiles; dir 1: to the right
     this.landmarks = []; // things larger than a block (specs/epic-places/): { art, c0, r0, c1, r1, round }, tiles; nothing breaks them
+    this.holes = []; // painted whole with their edge (specs/memorable-places/): { art, x, y, w }, in tiles
+    this.plan = 2; // the plans of specs/memorable-places; a save with another number keeps its own floor
+    this.decks = []; // strips with a painted deck or a carpet: { art, c0, r0, c1, r1, across, dry }; under one that is not dry the liquid flows on
+    this.laid = []; // painted things that lie on the floor, a tank drives over them: { art, x, y, w, turn, flip, over }; over: and under them too
+    this.soft = []; // wooden things a tank crushes: { art, x, y, w, flip }, in tiles
     this.bridges = []; // over molten metal, from north to south: { c, r0, r1 }, the middle column and the tiles with metal below
     this.posts = []; // blocks of steel that look like posts of a bridge { c, r }; each breaks as common steel does
     this.rooms = [];
@@ -135,291 +143,191 @@ window.IronSanctuary = window.IronSanctuary || {};
       // Furnaces burn in the northern wall
       [5, 11, 30, 36].forEach(function (fc) { this._landmark('furnace', fc, 5, fc + 2, 6); }, this);
     } else if (layout === 'frost_ring') {
-      // FLOOR 3: Frozen Frost Crypt — giant icy ring arena + central glacial island + slippery ICE speedways!
-      this._carveRect(4, 7, this.cols - 5, this.rows - 9, T.FLOOR);
-      // Fill speedway ring with slippery ICE tiles!
-      for (r = 9; r <= 23; r++) {
-        for (c = 6; c <= this.cols - 7; c++) {
-          var isOuterRing = (r <= 11 || r >= 21 || c <= 9 || c >= this.cols - 10);
-          if (isOuterRing) this._safeSet(c, r, T.ICE);
-        }
-      }
-      // Glacial fortress walls separating inner sanctuary from outer ring (with 4 gates)
-      for (c = 13; c <= 30; c++) {
-        if (Math.abs(c - 22) > 2) {
-          this._safeSet(c, 12, T.BRICK);
-          this._safeSet(c, 20, T.BRICK);
-        }
-      }
-      for (r = 12; r <= 20; r++) {
-        if (Math.abs(r - 16) > 1) {
-          this._safeSet(13, r, T.STEEL);
-          this._safeSet(30, r, T.STEEL);
-        }
-      }
-      // Frozen abyss lakes in corners
-      this._carveRect(15, 14, 17, 15, T.LAVA);
-      this._carveRect(26, 17, 28, 18, T.LAVA);
+      // The Crypt of ice (specs/memorable-places/): a round hall with a frozen lake, a war machine in a block of ice stands on it.
+      // Four side chapels, holes of open water in the ice, a ring of columns around the lake
+      this._ellipse(22, 15.5, 16.4, 9.6, T.FLOOR);
+      [[6, 9], [37, 9], [6, 22], [37, 22]].forEach(function (at) { this._ellipse(at[0], at[1], 4.4, 3.6, T.FLOOR); }, this);
+      this._ellipse(22, 15.5, 11.6, 6.7, T.ICE);
+      // No hole on the road of the Eagle, column 22
+      this._hole('hole_a', 10, 10, 11, ['......~', '....~~~~~', '.~~~~~~~~', '.~~~~~~~', '.~~~~~'], 13);
+      this._hole('hole_b', 23, 16, 9, ['..~~~~~', '..~~~~'], 20);
       this.rooms = [
-        { cx: 8,  cy: 10, x1: 5,  y1: 8,  x2: 11, y2: 13 },
+        { cx: 6,  cy: 9,  x1: 3,  y1: 7,  x2: 10, y2: 12 },
         { cx: 22, cy: 16, x1: 18, y1: 13, x2: 25, y2: 19 },
-        { cx: 35, cy: 10, x1: 32, y1: 8,  x2: 38, y2: 13 },
-        { cx: 8,  cy: 22, x1: 5,  y1: 19, x2: 11, y2: 24 },
-        { cx: 35, cy: 22, x1: 32, y1: 19, x2: 38, y2: 24 },
+        { cx: 37, cy: 9,  x1: 33, y1: 7,  x2: 40, y2: 12 },
+        { cx: 6,  cy: 22, x1: 3,  y1: 19, x2: 10, y2: 24 },
+        { cx: 37, cy: 22, x1: 33, y1: 19, x2: 40, y2: 24 },
         { cx: 22, cy: 9,  x1: 18, y1: 7,  x2: 26, y2: 11 }
       ];
-      this._carveCorridor(ec, er - 4, 22, 22, 2);
-      this._carveCorridor(22, 9, pc, pr + 3, 2);
+      // Low walls between the columns: cover against who comes from the side
+      [[8, 14, 8, 17], [35, 14, 35, 17]].forEach(function (w) { this._carveRect(w[0], w[1], w[2], w[3], T.BRICK); }, this);
+      this._landmark('block', 26, 14, 31, 17, true, 'ice');
+      [['column', 13, 8], ['stump', 17, 6], ['column', 29, 6], ['stump', 33, 8], ['stump', 9, 18], ['column', 14, 22], ['column', 31, 22], ['stump', 34, 18]].forEach(function (at, n) {
+        this._landmark(at[0], at[1], at[2], at[1] + 1, at[2] + 1).flip = n % 3 === 1;
+      }, this);
+      this._landmark('gate', 35, 4, 38, 5);
+      this._sideWays(6, 24, 36, 24);
     } else if (layout === 'toxic_ruins') {
-      // FLOOR 4: Plague Swamp Ruins — asymmetric winding chambers, acid pools & thick ambush brambles!
-      var swampRooms = [
-        { cx: 10, cy: 8,  hw: 6, hh: 3 },
-        { cx: 31, cy: 9,  hw: 7, hh: 4 },
-        { cx: 16, cy: 15, hw: 6, hh: 4 },
-        { cx: 33, cy: 18, hw: 6, hh: 4 },
-        { cx: 9,  cy: 22, hw: 6, hh: 4 },
-        { cx: 24, cy: 22, hw: 5, hh: 3 }
+      // The Plague marsh (specs/memorable-places/): islands of firm ground in a bog, joined by log roads; a dead tree holds a ruin
+      this._carveRect(3, 7, this.cols - 4, this.rows - 9, T.LAVA);
+      [[22, 9, 5.4, 3.4], [22, 16, 4.6, 4.6], [22, 23, 6.6, 3.8], [8, 10, 5.4, 3.6], [8.5, 21, 5.8, 4.4], [36, 9.5, 4.9, 3.5], [32.5, 16.5, 6.4, 4.4], [36, 23, 4.9, 2.8]].forEach(function (q) {
+        this._ellipse(q[0], q[1], q[2], q[3], T.FLOOR);
+      }, this);
+      this._carveRect(20, 7, 24, 25, T.FLOOR);
+      [[13, 9, 17, 11, 1], [14, 20, 16, 22, 1], [27, 8, 31, 10, 1], [26, 15, 27, 17, 1], [7, 13, 9, 17, 0], [36, 12, 38, 14, 0], [34, 19, 36, 21, 0]].forEach(function (q) {
+        this._deck('logs', q[0], q[1], q[2], q[3], !!q[4]);
+      }, this);
+      this._landmark('tree', 30, 14, 35, 17, true, 'land');
+      this._sideWays(8, 24, 34, 24);
+      this.rooms = [
+        { cx: 8,  cy: 10, x1: 4,  y1: 7,  x2: 13, y2: 13 },
+        { cx: 36, cy: 9,  x1: 31, y1: 7,  x2: 40, y2: 12 },
+        { cx: 22, cy: 15, x1: 18, y1: 12, x2: 26, y2: 20 },
+        { cx: 36, cy: 23, x1: 31, y1: 18, x2: 40, y2: 25 },
+        { cx: 8,  cy: 21, x1: 3,  y1: 17, x2: 14, y2: 25 },
+        { cx: 22, cy: 9,  x1: 17, y1: 7,  x2: 27, y2: 11 }
       ];
-      for (var si = 0; si < swampRooms.length; si++) {
-        var sr = swampRooms[si];
-        this._carveRect(sr.cx - sr.hw, sr.cy - sr.hh, sr.cx + sr.hw, sr.cy + sr.hh, T.FLOOR);
-        this.rooms.push({ cx: sr.cx, cy: sr.cy, x1: sr.cx - sr.hw, y1: sr.cy - sr.hh, x2: sr.cx + sr.hw, y2: sr.cy + sr.hh });
-      }
-      this._carveCorridor(ec, er - 4, 24, 22, 2);
-      this._carveCorridor(24, 22, 16, 15, 2);
-      this._carveCorridor(16, 15, 10, 8, 2);
-      this._carveCorridor(16, 15, 31, 9, 2);
-      this._carveCorridor(31, 9, 33, 18, 2);
-      this._carveCorridor(33, 18, 24, 22, 2);
-      this._carveCorridor(9, 22, 16, 15, 2);
-      this._carveCorridor(9, 22, ec - 6, er - 2, 2);
-      this._carveCorridor(10, 8, pc, pr + 3, 2);
-      this._carveCorridor(31, 9, pc + 4, pr + 2, 2);
-      // Dense bushes and glowing acid pools
-      for (r = 6; r < this.rows - 8; r++) {
+      // Reeds to hide in, thick at the water
+      for (r = 7; r < this.rows - 8; r++) {
         for (c = 3; c < this.cols - 3; c++) {
-          if (this.tiles[r][c] === T.FLOOR) {
-            var rnd = IS.RNG.next();
-            if (rnd < 0.14) this._safeSet(c, r, T.BUSH);
-            else if (rnd < 0.175 && U.dist(c, r, ec, er) > 9) this._safeSet(c, r, T.LAVA);
-          }
+          if (this.tiles[r][c] !== T.FLOOR || Math.abs(c - 22) < 2 || this.deckAt(c, r)) continue;
+          var wetBy = this.tiles[r][c - 1] === T.LAVA || this.tiles[r][c + 1] === T.LAVA || this.tiles[r - 1][c] === T.LAVA || this.tiles[r + 1][c] === T.LAVA;
+          if (IS.RNG.next() < (wetBy ? 0.3 : 0.07)) this._safeSet(c, r, T.BUSH);
         }
       }
     } else if (layout === 'obsidian_arena') {
-      // FLOOR 5+: Grand Obsidian Colosseum — massive open central battleground with monumental steel pillars & hellfire moats!
-      this._carveRect(4, 6, this.cols - 5, this.rows - 9, T.FLOOR);
-      // Monumental Colosseum steel monoliths in symmetric pairs
-      var pillars = [
-        [11, 10], [32, 10], [17, 13], [26, 13],
-        [11, 19], [32, 19], [17, 19], [26, 19]
-      ];
-      for (var pi = 0; pi < pillars.length; pi++) {
-        var px = pillars[pi][0], py = pillars[pi][1];
-        this._safeSet(px, py, T.STEEL);
-        this._safeSet(px + 1, py, T.STEEL);
-        this._safeSet(px, py + 1, T.BRICK);
-        this._safeSet(px + 1, py + 1, T.BRICK);
-      }
-      // Flanking hellfire moats on far left & right edges
-      for (r = 8; r <= 23; r++) {
-        if (r % 5 !== 0) {
-          this._safeSet(5, r, T.LAVA);
-          this._safeSet(this.cols - 6, r, T.LAVA);
-        }
-      }
+      // The Throne (specs/memorable-places/): a siege gun on a round stage in an abyss, iron bridges lead to it; a cleft runs through the east
+      this._carveRect(4, 7, this.cols - 5, this.rows - 9, T.FLOOR);
+      this._ellipse(12, 15.5, 8.2, 7.2, T.LAVA);
+      this._ellipse(12, 15.5, 5.1, 4.3, T.FLOOR);
+      [[34, 8.5, 2.2, 2.4], [32.5, 11.5, 2.4, 2.4], [33.5, 14, 2.2, 1.6], [33, 20, 2.1, 2.6], [34.5, 22.5, 2.6, 2.1]].forEach(function (q) { this._ellipse(q[0], q[1], q[2], q[3], T.LAVA); }, this);
+      [[17, 14, 20, 16, 1], [11, 8, 13, 11, 0], [11, 20, 13, 23, 0]].forEach(function (q) { this._deck('deck', q[0], q[1], q[2], q[3], !!q[4]); }, this);
+      this._landmark('gun', 10, 14, 14, 17, true, 'land');
+      [[18, 9], [26, 9], [18, 22], [26, 22], [37, 15], [28, 15]].forEach(function (q, n) { this._landmark('bowl', q[0], q[1], q[0], q[1]).flip = n % 2 === 1; }, this);
       this.rooms = [
-        { cx: 9,  cy: 9,  x1: 6,  y1: 7,  x2: 14, y2: 12 },
-        { cx: 22, cy: 14, x1: 18, y1: 11, x2: 26, y2: 18 },
-        { cx: 34, cy: 9,  x1: 29, y1: 7,  x2: 37, y2: 12 },
-        { cx: 9,  cy: 21, x1: 6,  y1: 18, x2: 14, y2: 24 },
-        { cx: 34, cy: 21, x1: 29, y1: 18, x2: 37, y2: 24 },
-        { cx: 22, cy: 22, x1: 18, y1: 20, x2: 26, y2: 24 }
+        { cx: 22, cy: 15, x1: 21, y1: 12, x2: 30, y2: 19 },
+        { cx: 37, cy: 10, x1: 35, y1: 7,  x2: 39, y2: 13 },
+        { cx: 22, cy: 9,  x1: 18, y1: 7,  x2: 30, y2: 11 },
+        { cx: 12, cy: 18, x1: 8,  y1: 12, x2: 17, y2: 19 },
+        { cx: 37, cy: 20, x1: 36, y1: 16, x2: 39, y2: 24 },
+        { cx: 24, cy: 22, x1: 19, y1: 20, x2: 30, y2: 24 }
       ];
-      this._carveCorridor(ec, er - 4, 22, 22, 3);
-      this._carveCorridor(22, 14, pc, pr + 3, 3);
     } else if (layout === 'sunken_crypt') {
-      // BIOME VI: Sunken Crypt — twin vertical flooded canals splitting 3 island galleries with stone causeways!
-      this._carveRect(3, 7, this.cols - 4, this.rows - 9, T.FLOOR);
-      for (r = 7; r <= this.rows - 9; r++) {
-        this._safeSet(14, r, T.LAVA);
-        this._safeSet(15, r, T.LAVA);
-        this._safeSet(28, r, T.LAVA);
-        this._safeSet(29, r, T.LAVA);
-      }
-      // 3 stone causeway bridges across both flooded canals
-      var causeways = [10, 16, 22];
-      for (var cw = 0; cw < causeways.length; cw++) {
-        this._carveRect(13, causeways[cw] - 1, 16, causeways[cw] + 1, T.FLOOR);
-        this._carveRect(27, causeways[cw] - 1, 30, causeways[cw] + 1, T.FLOOR);
-      }
-      // Sunken masonry alcoves & mossy cover
-      for (var sr2 = 8; sr2 <= 23; sr2 += 5) {
-        this._safeSet(7, sr2, T.STEEL);
-        this._safeSet(8, sr2, T.BRICK);
-        this._safeSet(35, sr2, T.BRICK);
-        this._safeSet(36, sr2, T.STEEL);
-        if (sr2 !== 13) {
-          this._safeSet(20, sr2, T.BRICK);
-          this._safeSet(23, sr2, T.BRICK);
-        }
-      }
+      // The Sunken tomb (specs/memorable-places/): flooded halls, the stone head of a king looks out of the largest one, a column lies in the other
+      this._carveRect(4, 8, this.cols - 5, this.rows - 10, T.FLOOR);
+      [[9, 8, 4, 2], [35, 8, 4, 2], [9, 23.5, 4.5, 2], [35, 23.5, 4.5, 2], [22, 24, 5, 2]].forEach(function (q) { this._ellipse(q[0], q[1], q[2], q[3], T.FLOOR); }, this);
+      // Basins of stone with cut corners, as in an old cistern
+      [[26, 11, 35, 20, 2], [6, 13, 15, 18, 1], [36, 7, 39, 9, 0], [32, 23, 37, 24, 0], [5, 22, 7, 24, 0]].forEach(function (q) { this._octagon(q[0], q[1], q[2], q[3], q[4], T.LAVA); }, this);
+      this._landmark('king', 28, 13, 32, 17, true);
+      this._landmark('pillar', 9, 14, 13, 16);
+      [[17, 10], [25, 8], [17, 21], [25, 22], [9, 21], [38, 18], [5, 11], [38, 13]].forEach(function (q, n) { this._safeSet(q[0], q[1], T.STEEL); this._safeSet(q[0] + (n % 2 ? 1 : -1), q[1], T.BRICK); }, this);
       this.rooms = [
-        { cx: 8,  cy: 10, x1: 4,  y1: 7,  x2: 12, y2: 13 },
-        { cx: 22, cy: 10, x1: 17, y1: 7,  x2: 26, y2: 13 },
-        { cx: 35, cy: 10, x1: 31, y1: 7,  x2: 39, y2: 13 },
-        { cx: 8,  cy: 21, x1: 4,  y1: 18, x2: 12, y2: 24 },
-        { cx: 22, cy: 18, x1: 17, y1: 15, x2: 26, y2: 22 },
-        { cx: 35, cy: 21, x1: 31, y1: 18, x2: 39, y2: 24 }
+        { cx: 9,  cy: 9,  x1: 4,  y1: 7,  x2: 14, y2: 12 },
+        { cx: 22, cy: 10, x1: 17, y1: 7,  x2: 27, y2: 13 },
+        { cx: 32, cy: 8,  x1: 27, y1: 7,  x2: 39, y2: 11 },
+        { cx: 10, cy: 22, x1: 4,  y1: 19, x2: 14, y2: 25 },
+        { cx: 22, cy: 18, x1: 17, y1: 14, x2: 25, y2: 23 },
+        { cx: 29, cy: 22, x1: 26, y1: 20, x2: 39, y2: 25 }
       ];
-      this._carveCorridor(ec, er - 4, 22, 18, 2);
-      this._carveCorridor(22, 10, pc, pr + 3, 2);
     } else if (layout === 'ash_desert') {
-      // BIOME VII: Ash Dune Citadel — wide sniper desert amphitheater with concentric broken sandstone walls & tar pits!
-      this._carveRect(3, 6, this.cols - 4, this.rows - 9, T.FLOOR);
-      // Outer broken sandstone bastion ring with 4 wide breach gates
-      for (c = 10; c <= 33; c++) {
-        if (Math.abs(c - 22) > 3 && Math.abs(c - 14) > 1 && Math.abs(c - 29) > 1) {
-          this._safeSet(c, 10, T.BRICK);
-          this._safeSet(c, 22, T.BRICK);
-        }
+      // The Desert of ash (specs/memorable-places/): dunes without a straight edge, a rusted giant half under the sand, the ribs of a beast to drive through
+      [[22, 16, 17.4, 8.8], [9, 11, 5.6, 4.2], [35, 11.5, 5.4, 4.4], [9.5, 21, 6, 4], [34.5, 21.5, 5.8, 3.8]].forEach(function (q) { this._ellipse(q[0], q[1], q[2], q[3], T.FLOOR); }, this);
+      this._carveRect(19, 22, 25, 26, T.FLOOR); // the way out to the Eagle
+      // What is left of a ring of walls: arcs with wide gaps
+      for (var deg = 0; deg < 360; deg += 4) {
+        var arc = deg / 180 * Math.PI, gap = [[72, 108], [252, 288], [160, 205], [330, 385], [30, 48], [126, 144], [222, 238]].some(function (q) { return deg >= q[0] && deg <= q[1] || deg + 360 <= q[1]; });
+        if (!gap) this._safeSet(Math.floor(22.5 + Math.cos(arc) * 13.2), Math.floor(16 + Math.sin(arc) * 7), T.BRICK);
       }
-      for (r = 10; r <= 22; r++) {
-        if (Math.abs(r - 16) > 2) {
-          this._safeSet(10, r, T.BRICK);
-          this._safeSet(33, r, T.BRICK);
-        }
-      }
-      // Corner brass obelisks & burning tar pits
-      var obelisks = [[10, 10], [33, 10], [10, 22], [33, 22], [18, 14], [25, 14], [18, 18], [25, 18]];
-      for (var oi = 0; oi < obelisks.length; oi++) {
-        this._safeSet(obelisks[oi][0], obelisks[oi][1], T.STEEL);
-      }
-      this._carveRect(5, 14, 7, 17, T.LAVA);
-      this._carveRect(this.cols - 8, 14, this.cols - 6, 17, T.LAVA);
-      // Dry desert scrub ambushes
-      for (var di = 0; di < 18; di++) {
+      this._landmark('hulk', 27, 14, 32, 17, true, 'land');
+      this._lay('ribs', 11.5, 16, 6.8).over = true;
+      [['rock_a', 7, 9], ['rock_b', 37, 12], ['rock_c', 17, 12], ['rock_d', 27, 21], ['rock_a', 35, 23], ['rock_d', 6, 19], ['rock_b', 17, 20]].forEach(function (q, n) {
+        this._landmark(q[0], q[1], q[2], q[1] + 1, q[2] + 1).flip = n > 3;
+      }, this);
+      for (var di = 0; di < 16; di++) {
         var dc = U.randInt(5, this.cols - 6);
         var dr = U.randInt(8, this.rows - 10);
         if (this.tiles[dr][dc] === T.FLOOR && Math.abs(dc - 22) > 3) this._safeSet(dc, dr, T.BUSH);
       }
       this.rooms = [
-        { cx: 7,  cy: 9,  x1: 4,  y1: 7,  x2: 11, y2: 12 },
-        { cx: 22, cy: 16, x1: 16, y1: 12, x2: 27, y2: 20 },
-        { cx: 36, cy: 9,  x1: 32, y1: 7,  x2: 39, y2: 12 },
-        { cx: 7,  cy: 21, x1: 4,  y1: 19, x2: 11, y2: 24 },
-        { cx: 36, cy: 21, x1: 32, y1: 19, x2: 39, y2: 24 },
-        { cx: 22, cy: 8,  x1: 17, y1: 6,  x2: 26, y2: 10 }
+        { cx: 10, cy: 11, x1: 4,  y1: 7,  x2: 15, y2: 13 },
+        { cx: 22, cy: 16, x1: 18, y1: 12, x2: 26, y2: 20 },
+        { cx: 34, cy: 10, x1: 29, y1: 7,  x2: 40, y2: 12 },
+        { cx: 10, cy: 21, x1: 4,  y1: 19, x2: 15, y2: 25 },
+        { cx: 33, cy: 20, x1: 29, y1: 18, x2: 40, y2: 25 },
+        { cx: 22, cy: 9,  x1: 17, y1: 7,  x2: 27, y2: 10 }
       ];
-      this._carveCorridor(ec, er - 4, 22, 16, 3);
-      this._carveCorridor(22, 8, pc, pr + 3, 3);
     } else if (layout === 'storm_spire') {
-      // BIOME VIII: Storm Inquisition Spire — geometric cross dynamo hall + 4 capacitor bays + plasma conduits!
-      this._carveRect(17, 6, 26, this.rows - 9, T.FLOOR);
-      this._carveRect(4, 13, this.cols - 5, 19, T.FLOOR);
-      var bays = [
-        { cx: 9,  cy: 9,  x1: 5,  y1: 7,  x2: 13, y2: 11 },
-        { cx: 34, cy: 9,  x1: 30, y1: 7,  x2: 38, y2: 11 },
-        { cx: 9,  cy: 22, x1: 5,  y1: 20, x2: 13, y2: 24 },
-        { cx: 34, cy: 22, x1: 30, y1: 20, x2: 38, y2: 24 }
-      ];
-      for (var bi2 = 0; bi2 < bays.length; bi2++) {
-        var b2 = bays[bi2];
-        this._carveRect(b2.x1, b2.y1, b2.x2, b2.y2, T.FLOOR);
-        this._carveCorridor(b2.cx, b2.cy, 22, 16, 2);
-        this._carveCorridor(b2.cx, b2.cy, b2.cx, 16, 2);
-      }
-      // Plasma conduit squares flanking the central core
-      this._carveRect(15, 11, 16, 12, T.LAVA);
-      this._carveRect(27, 11, 28, 12, T.LAVA);
-      this._carveRect(15, 20, 16, 21, T.LAVA);
-      this._carveRect(27, 20, 28, 21, T.LAVA);
-      // Steel conductor nodes inside main halls
-      var conds = [[19, 10], [24, 10], [19, 21], [24, 21], [13, 16], [30, 16]];
-      for (var ci2 = 0; ci2 < conds.length; ci2++) {
-        this._safeSet(conds[ci2][0], conds[ci2][1], T.STEEL);
-      }
+      // The Storm spire (specs/memorable-places/): iron platforms over the clouds, gangways between them, a coil as high as a tower
+      this._carveRect(3, 7, this.cols - 4, this.rows - 9, T.LAVA);
+      this._carveRect(19, 6, 25, 26, T.FLOOR);
+      [[4, 9, 15, 22, 3], [30, 7, 39, 13, 2], [30, 18, 39, 24, 2]].forEach(function (q) { this._octagon(q[0], q[1], q[2], q[3], q[4], T.FLOOR); }, this);
+      [[16, 14, 18, 16, 1], [26, 9, 29, 11, 1], [26, 20, 29, 22, 1], [34, 14, 36, 17, 0], [3, 13, 3, 15, 1], [40, 9, 40, 11, 1], [40, 20, 40, 22, 1]].forEach(function (q) { this._deck('deck', q[0], q[1], q[2], q[3], !!q[4]); }, this);
+      // Two more ways over the gulf, from the platform of the coil to the halls
+      this._deck('deck', 12, 23, 14, 25, false);
+      this._carveRect(12, 24, 19, 26, T.FLOOR);
+      this._sideWays(12, 26, 34, 26);
+      this._deck('deck', 34, 25, 36, 25, false);
+      this._landmark('coil', 7, 14, 12, 17, true, 'land');
+      [[31, 11], [37, 8], [32, 19], [37, 22], [13, 20]].forEach(function (q, n) { this._landmark('rod', q[0], q[1], q[0] + 1, q[1] + 1).flip = n % 2 === 1; }, this);
+      [[19, 12], [25, 12], [19, 19], [25, 19]].forEach(function (q) { this._safeSet(q[0], q[1], T.STEEL); }, this);
       this.rooms = [
-        bays[0],
-        { cx: 22, cy: 16, x1: 18, y1: 13, x2: 25, y2: 19 },
-        bays[1],
-        bays[2],
-        bays[3],
-        { cx: 22, cy: 9,  x1: 18, y1: 7,  x2: 25, y2: 11 }
+        { cx: 9,  cy: 11, x1: 4,  y1: 9,  x2: 15, y2: 13 },
+        { cx: 22, cy: 15, x1: 19, y1: 12, x2: 25, y2: 19 },
+        { cx: 34, cy: 10, x1: 30, y1: 7,  x2: 39, y2: 13 },
+        { cx: 9,  cy: 20, x1: 4,  y1: 18, x2: 15, y2: 22 },
+        { cx: 35, cy: 21, x1: 30, y1: 18, x2: 39, y2: 24 },
+        { cx: 22, cy: 9,  x1: 19, y1: 7,  x2: 25, y2: 11 }
       ];
-      this._carveCorridor(ec, er - 4, 22, 16, 2);
-      this._carveCorridor(22, 9, pc, pr + 3, 2);
     } else if (layout === 'blood_cathedral') {
-      // BIOME IX: Crimson Cathedral of Bones — grand gothic nave with twin colonnades, blood canals & side chapels!
-      this._carveRect(4, 6, this.cols - 5, this.rows - 9, T.FLOOR);
-      // Twin colonnade pillars running down the grand nave
-      for (r = 8; r <= 22; r += 3) {
-        this._safeSet(16, r, T.STEEL);
-        this._safeSet(16, r + 1, T.BRICK);
-        this._safeSet(27, r, T.STEEL);
-        this._safeSet(27, r + 1, T.BRICK);
-      }
-      // Flanking blood channels along outer aisles (with chapel crossings)
-      for (r = 8; r <= 23; r++) {
-        if (r !== 11 && r !== 12 && r !== 19 && r !== 20) {
-          this._safeSet(11, r, T.LAVA);
-          this._safeSet(32, r, T.LAVA);
-        }
-      }
-      // Side chapel partitions
-      for (c = 5; c <= 10; c++) {
-        if (c !== 7 && c !== 8) this._safeSet(c, 15, T.BRICK);
-      }
-      for (c = 33; c <= 38; c++) {
-        if (c !== 35 && c !== 36) this._safeSet(c, 15, T.BRICK);
-      }
+      // The Cathedral (specs/memorable-places/): a cross of a long nave and a transept, an organ in the northern wall, a cracked bell where it fell
+      this._carveRect(14, 7, 30, 26, T.FLOOR);
+      this._carveRect(4, 13, 40, 18, T.FLOOR);
+      [[33, 7, 39, 10, 35, 11, 37, 12], [5, 21, 11, 24, 7, 19, 9, 20], [33, 21, 39, 24, 35, 19, 37, 20]].forEach(function (q) { // chapels with their doors
+        this._carveRect(q[0], q[1], q[2], q[3], T.FLOOR);
+        this._carveRect(q[4], q[5], q[6], q[7], T.FLOOR);
+      }, this);
+      [8, 11, 19, 22, 25].forEach(function (q) { this._safeSet(17, q, T.STEEL); this._safeSet(27, q, T.STEEL); }, this);
+      this._deck('carpet', 21, 7, 23, 26, false).dry = true;
+      this._carveRect(16, 2, 16, 6, T.BRICK); // the walls between the choir and the windows beside it
+      this._carveRect(28, 2, 28, 6, T.BRICK);
+      [['a', 4, 10], ['b', 11, 10], ['b', 14, 4], ['a', 29, 4], ['a', 36, 4]].forEach(function (q) { this._window(q[0], q[1], q[2]); }, this);
+      this._landmark('organ', 6, 8, 10, 12);
+      this._landmark('bell', 32, 14, 37, 17, true, 'land');
+      [[19, 20], [25.2, 20], [18.9, 22], [25, 22], [19.1, 24], [25.1, 24], [19, 9.6], [25, 9.4]].forEach(function (q, n) { this.soft.push({ art: 'bench', x: q[0] + 0.5, y: q[1] + 0.5, w: 2.7, flip: n % 3 === 1 }); }, this);
       this.rooms = [
-        { cx: 7,  cy: 10, x1: 5,  y1: 7,  x2: 10, y2: 14 },
-        { cx: 22, cy: 11, x1: 18, y1: 7,  x2: 25, y2: 15 },
-        { cx: 36, cy: 10, x1: 33, y1: 7,  x2: 38, y2: 14 },
-        { cx: 7,  cy: 20, x1: 5,  y1: 16, x2: 10, y2: 24 },
-        { cx: 36, cy: 20, x1: 33, y1: 16, x2: 38, y2: 24 },
-        { cx: 22, cy: 20, x1: 18, y1: 16, x2: 25, y2: 24 }
+        { cx: 9,  cy: 16, x1: 4,  y1: 13, x2: 15, y2: 18 },
+        { cx: 22, cy: 10, x1: 14, y1: 7,  x2: 30, y2: 12 },
+        { cx: 36, cy: 9,  x1: 32, y1: 7,  x2: 39, y2: 13 },
+        { cx: 8,  cy: 22, x1: 5,  y1: 21, x2: 12, y2: 24 },
+        { cx: 36, cy: 22, x1: 32, y1: 18, x2: 39, y2: 24 },
+        { cx: 22, cy: 20, x1: 15, y1: 18, x2: 29, y2: 25 }
       ];
-      this._carveCorridor(ec, er - 4, 22, 20, 3);
-      this._carveCorridor(22, 11, pc, pr + 3, 3);
     } else if (layout === 'clockwork_vault') {
-      // BIOME X: Clockwork Gear Vault — interlocking symmetrical gear chambers, oiled conveyor speedways & brass furnaces!
-      this._carveRect(4, 7, this.cols - 5, this.rows - 9, T.FLOOR);
-      // 4 symmetrical gear axle hubs (2x2 steel + brick teeth)
-      var hubs = [[11, 11], [31, 11], [11, 20], [31, 20]];
-      for (var hi = 0; hi < hubs.length; hi++) {
-        var hx = hubs[hi][0], hy = hubs[hi][1];
-        this._safeSet(hx, hy, T.STEEL);
-        this._safeSet(hx + 1, hy, T.STEEL);
-        this._safeSet(hx, hy + 1, T.STEEL);
-        this._safeSet(hx + 1, hy + 1, T.STEEL);
-        this._safeSet(hx - 1, hy, T.BRICK);
-        this._safeSet(hx + 2, hy + 1, T.BRICK);
-        this._safeSet(hx, hy - 1, T.BRICK);
-        this._safeSet(hx + 1, hy + 2, T.BRICK);
-      }
-      // Oiled conveyor speed lanes (T.ICE) forming a central cross-gear track
-      for (c = 15; c <= 28; c++) {
-        this._safeSet(c, 15, T.ICE);
-        this._safeSet(c, 16, T.ICE);
-      }
-      for (r = 9; r <= 22; r++) {
-        this._safeSet(21, r, T.ICE);
-        this._safeSet(22, r, T.ICE);
-      }
-      // Molten brass oil troughs on flanks
-      this._carveRect(5, 15, 6, 17, T.LAVA);
-      this._carveRect(this.cols - 7, 15, this.cols - 6, 17, T.LAVA);
+      // The Vault of gears (specs/memorable-places/): a round hall, a great gear turns in its floor and carries whoever stands on it. Three wheels with a third
+      // of its teeth are in mesh with it. A clock lies in the floor of the western room
+      this._ellipse(22, 15.5, 12.2, 9, T.FLOOR);
+      [[7, 15.5, 4.8, 4], [37, 15.5, 4.2, 3.6]].forEach(function (q) { this._ellipse(q[0], q[1], q[2], q[3], T.FLOOR); }, this);
+      [[4, 7, 11, 10], [32, 7, 39, 10], [4, 21, 11, 24], [32, 21, 39, 24], [6, 10, 8, 22], [36, 10, 38, 22], [10, 14, 13, 17], [31, 14, 34, 17], [11, 8, 17, 9], [27, 8, 33, 9], [11, 22, 17, 23], [27, 22, 33, 23]].forEach(function (q) {
+        this._carveRect(q[0], q[1], q[2], q[3], T.FLOOR);
+      }, this);
+      this._carveRect(18, 23, 26, 26, T.FLOOR); // the way out to the Eagle
+      var gear = { art: 'gear', c0: 17, r0: 11, c1: 27, r1: 20, round: true, on: 'land', walk: true };
+      this.landmarks.push(gear);
+      [[15, 10], [26, 10], [26, 19]].forEach(function (q) {
+        var w = this._landmark('wheel', q[0], q[1], q[0] + 3, q[1] + 3, true, 'land'), x = q[0] + 2 - 22.5, y = q[1] + 2 - 16, far = 272.8 / TS / Math.hypot(x, y);
+        w.dx = x * far - x; // in mesh: the centres stand at the sum of both pitch radii
+        w.dy = y * far - y;
+      }, this);
+      this._lay('dial', 7.5, 16, 6.6);
+      [[36, 15], [38, 16], [10, 8], [33, 23], [10, 23], [33, 8]].forEach(function (q, n) { this._safeSet(q[0], q[1], T.STEEL); if (n > 1) this._safeSet(q[0] + (n % 2 ? 1 : -1), q[1], T.BRICK); }, this);
       this.rooms = [
-        { cx: 7,  cy: 9,  x1: 5,  y1: 7,  x2: 10, y2: 12 },
-        { cx: 22, cy: 11, x1: 16, y1: 8,  x2: 27, y2: 14 },
-        { cx: 36, cy: 9,  x1: 33, y1: 7,  x2: 38, y2: 12 },
-        { cx: 7,  cy: 22, x1: 5,  y1: 19, x2: 10, y2: 24 },
-        { cx: 36, cy: 22, x1: 33, y1: 19, x2: 38, y2: 24 },
-        { cx: 22, cy: 21, x1: 16, y1: 18, x2: 27, y2: 24 }
+        { cx: 7,  cy: 9,  x1: 4,  y1: 7,  x2: 12, y2: 12 },
+        { cx: 22, cy: 8,  x1: 16, y1: 7,  x2: 28, y2: 13 },
+        { cx: 36, cy: 9,  x1: 31, y1: 7,  x2: 39, y2: 12 },
+        { cx: 7,  cy: 22, x1: 4,  y1: 19, x2: 12, y2: 24 },
+        { cx: 36, cy: 22, x1: 31, y1: 19, x2: 39, y2: 24 },
+        { cx: 22, cy: 23, x1: 16, y1: 18, x2: 28, y2: 24 }
       ];
-      this._carveCorridor(ec, er - 4, 22, 21, 2);
-      this._carveCorridor(22, 11, pc, pr + 3, 2);
     } else if (layout === 'factory') {
       // The tank factory: one long hall, two belts from wall to wall and islands of machines between them
       this._carveRect(3, 6, this.cols - 4, this.rows - 9, T.FLOOR);
@@ -477,67 +385,27 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._carveCorridor(ec, er - 4, 22, 22, 2);
       this._carveCorridor(22, 9, pc, pr + 3, 2);
     } else {
-      // FLOOR 1: Gothic Catacombs (6 wing chambers + brick corridors)
-      var roomTemplates = [
-        { cx: 8,  cy: 9,  hw: 5, hh: 4 },
-        { cx: 22, cy: 13, hw: 6, hh: 4 },
-        { cx: 35, cy: 9,  hw: 5, hh: 4 },
-        { cx: 8,  cy: 21, hw: 5, hh: 4 },
-        { cx: 35, cy: 21, hw: 5, hh: 4 },
-        { cx: 22, cy: 21, hw: 5, hh: 3 }
+      // The Catacombs (specs/memorable-places/): three narrow galleries between walls of niches in the west, small crypts in the east,
+      // and the round hall where an iron crown of fire fell from the vault
+      this._ellipse(29, 15.5, 9.3, 7.2, T.FLOOR);
+      [[4, 8, 20, 10], [4, 14, 20, 16], [4, 20, 20, 22], [4, 8, 6, 22], [13, 10, 14, 14], [9, 16, 10, 20], [34, 7, 40, 10], [34, 21, 40, 24], [34, 10, 36, 13], [34, 18, 36, 21], [25, 7, 31, 10]].forEach(function (q) {
+        this._carveRect(q[0], q[1], q[2], q[3], T.FLOOR);
+      }, this);
+      this._carveRect(20, 7, 24, 26, T.FLOOR);
+      this._landmark('crown', 26, 14, 31, 17, true, 'land');
+      [['niche', 6, 6], ['arco', 11, 6], ['niche', 8, 12], ['arco', 16, 12], ['arco', 12, 18], ['niche', 16, 18], ['niche', 37, 5], ['arco', 37, 19]].forEach(function (q, n) {
+        this._landmark(q[0], q[1], q[2], q[1] + 2, q[2] + 1).flip = n % 3 === 1;
+      }, this);
+      [[38, 8], [38, 22]].forEach(function (q, n) { this._landmark('tomb', q[0], q[1], q[0] + 1, q[1] + 1).flip = n === 1; }, this);
+      [[24, 11], [34, 15], [25, 20], [33, 20], [18, 9], [18, 21], [11, 15]].forEach(function (q) { this._safeSet(q[0], q[1], T.STEEL); }, this);
+      this.rooms = [
+        { cx: 9,  cy: 9,  x1: 4,  y1: 7,  x2: 17, y2: 12 },
+        { cx: 22, cy: 13, x1: 20, y1: 10, x2: 26, y2: 18 },
+        { cx: 36, cy: 9,  x1: 32, y1: 7,  x2: 40, y2: 13 },
+        { cx: 9,  cy: 21, x1: 4,  y1: 18, x2: 17, y2: 23 },
+        { cx: 36, cy: 22, x1: 32, y1: 18, x2: 40, y2: 24 },
+        { cx: 22, cy: 21, x1: 20, y1: 19, x2: 32, y2: 23 }
       ];
-      for (var i = 0; i < roomTemplates.length; i++) {
-        var rt = roomTemplates[i];
-        var cx = U.clamp(rt.cx + U.randInt(-1, 1), 6, this.cols - 7);
-        var cy = U.clamp(rt.cy + U.randInt(-1, 1), 7, this.rows - 9);
-        this._carveRect(cx - rt.hw, cy - rt.hh, cx + rt.hw, cy + rt.hh, T.FLOOR);
-        this.rooms.push({ cx: cx, cy: cy, x1: cx - rt.hw, y1: cy - rt.hh, x2: cx + rt.hw, y2: cy + rt.hh });
-      }
-      this._carveCorridor(ec, er - 4, this.rooms[5].cx, this.rooms[5].cy, 2);
-      this._carveCorridor(this.rooms[5].cx, this.rooms[5].cy, this.rooms[1].cx, this.rooms[1].cy, 2);
-      this._carveCorridor(this.rooms[1].cx, this.rooms[1].cy, pc, pr + 3, 2);
-      this._carveCorridor(this.rooms[0].cx, this.rooms[0].cy, this.rooms[1].cx, this.rooms[1].cy, 2);
-      this._carveCorridor(this.rooms[2].cx, this.rooms[2].cy, this.rooms[1].cx, this.rooms[1].cy, 2);
-      this._carveCorridor(this.rooms[0].cx, this.rooms[0].cy, this.rooms[3].cx, this.rooms[3].cy, 2);
-      this._carveCorridor(this.rooms[2].cx, this.rooms[2].cy, this.rooms[4].cx, this.rooms[4].cy, 2);
-      this._carveCorridor(this.rooms[3].cx, this.rooms[3].cy, ec - 6, er - 2, 2);
-      this._carveCorridor(this.rooms[4].cx, this.rooms[4].cy, ec + 6, er - 2, 2);
-      this._carveCorridor(this.rooms[0].cx, this.rooms[0].cy, pc - 5, pr + 2, 2);
-      this._carveCorridor(this.rooms[2].cx, this.rooms[2].cy, pc + 5, pr + 2, 2);
-
-      for (i = 0; i < this.rooms.length; i++) {
-        var rm = this.rooms[i];
-        var pattern = U.randInt(0, 3);
-        if (pattern === 0) {
-          this._safeSet(rm.cx - 2, rm.cy - 1, T.STEEL);
-          this._safeSet(rm.cx + 2, rm.cy - 1, T.STEEL);
-          this._safeSet(rm.cx - 2, rm.cy + 1, T.BRICK);
-          this._safeSet(rm.cx + 2, rm.cy + 1, T.BRICK);
-        } else if (pattern === 1) {
-          for (var lx = rm.cx - 2; lx <= rm.cx + 2; lx++) {
-            if (lx !== rm.cx) this._safeSet(lx, rm.cy, T.LAVA);
-          }
-        } else if (pattern === 2) {
-          this._safeSet(rm.cx - 2, rm.cy - 2, T.BRICK);
-          this._safeSet(rm.cx - 1, rm.cy - 2, T.BRICK);
-          this._safeSet(rm.cx + 1, rm.cy + 2, T.BRICK);
-          this._safeSet(rm.cx + 2, rm.cy + 2, T.BRICK);
-          this._safeSet(rm.cx + 2, rm.cy - 1, T.STEEL);
-        } else {
-          for (var by = rm.cy - 1; by <= rm.cy + 1; by++) {
-            for (var bx = rm.cx - 2; bx <= rm.cx + 2; bx++) {
-              if (IS.RNG.next() < 0.6) this._safeSet(bx, by, T.BUSH);
-            }
-          }
-        }
-      }
-      for (r = 2; r < this.rows - 2; r++) {
-        for (c = 2; c < this.cols - 2; c++) {
-          if (this.tiles[r][c] === T.BRICK && IS.RNG.next() < 0.14) {
-            if (Math.abs(c - ec) > 6 || r < er - 5) this.setTile(c, r, T.STEEL);
-          }
-        }
-      }
     }
 
     // Ensure every room center is always walkable floor (never blocked by random hazard/pillar)
@@ -641,6 +509,65 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
   };
 
+  // A strip over the liquid, or a carpet. across: from west to east
+  DungeonMap.prototype._deck = function (art, c0, r0, c1, r1, across) {
+    var d = { art: art, c0: c0, r0: r0, c1: c1, r1: r1, across: !!across, dry: false };
+    this._carveRect(c0, r0, c1, r1, T.FLOOR);
+    this.decks.push(d);
+    return d;
+  };
+
+  // From the lower side rooms, at these columns and rows, down through the rock and round to the yard of the Eagle. Without them
+  // a raid has only the middle of the field, where the tank fights, and few of it ever come to the Eagle
+  DungeonMap.prototype._sideWays = function (left, top, right, top2) {
+    this._carveRect(left, top, left + 2, 30, T.FLOOR);
+    this._carveRect(left, 28, 14, 30, T.FLOOR);
+    this._carveRect(right, top2, right + 2, 30, T.FLOOR);
+    this._carveRect(30, 28, right + 2, 30, T.FLOOR);
+  };
+
+  // The deck over the liquid on this tile, or null
+  DungeonMap.prototype.deckAt = function (c, r) {
+    for (var i = 0; i < this.decks.length; i++) {
+      var d = this.decks[i];
+      if (!d.dry && c >= d.c0 && c <= d.c1 && r >= d.r0 && r <= d.r1) return d;
+    }
+    return null;
+  };
+
+  // x, y: the middle of the picture, w: its width, all in tiles
+  DungeonMap.prototype._lay = function (art, x, y, w) {
+    var l = { art: art, x: x, y: y, w: w, over: false };
+    this.laid.push(l);
+    return l;
+  };
+
+  // A rectangle without its corners
+  DungeonMap.prototype._octagon = function (c0, r0, c1, r1, cut, tile) {
+    for (var r = r0; r <= r1; r++) {
+      var off = Math.max(0, cut - Math.min(r - r0, r1 - r));
+      for (var c = c0 + off; c <= c1 - off; c++) this._safeSet(c, r, tile);
+    }
+  };
+
+  // x, y, w: where its picture lies; rows: its tiles from row r on, columns from x rounded up
+  DungeonMap.prototype._hole = function (art, x, y, w, rows, r) {
+    this.holes.push({ art: art, x: x, y: y, w: w });
+    rows.forEach(function (row, n) {
+      for (var k = 0; k < row.length; k++) if (row[k] === '~') this._safeSet(Math.ceil(x) + k, r + n, T.LAVA);
+    }, this);
+  };
+
+  // Every tile whose middle lies in the ellipse, in tiles
+  DungeonMap.prototype._ellipse = function (cx, cy, rx, ry, tile) {
+    for (var r = Math.floor(cy - ry); r <= Math.ceil(cy + ry); r++) {
+      for (var c = Math.floor(cx - rx); c <= Math.ceil(cx + rx); c++) {
+        var x = (c - cx) / rx, y = (r - cy) / ry;
+        if (x * x + y * y <= 1) this._safeSet(c, r, tile);
+      }
+    }
+  };
+
   DungeonMap.prototype._carveCorridor = function (c1, r1, c2, r2, width) {
     var c = c1;
     var r = r1;
@@ -663,21 +590,59 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.setTile(c, r, tile);
   };
 
-  DungeonMap.prototype._landmark = function (art, c0, r0, c1, r1, round) {
-    var l = { art: art, c0: c0, r0: r0, c1: c1, r1: r1, round: !!round };
+  // on: 'ice' or 'land' when it does not stand in the liquid of the place. walk: it lies in the floor, see the Vault of gears
+  // A coloured window in a northern wall, two tiles wide and three high, and what the sun throws through it on the floor:
+  // the top of the window falls farthest from the wall, and all lean the same way, for there is one sun
+  DungeonMap.prototype._window = function (kind, c, r) {
+    this._landmark('window_' + kind, c, r, c + 1, r + 2);
+    Object.assign(this._lay('shine_' + kind, c + 1, r + 3, 1.15), { lean: 0.18, light: 0.8 });
+  };
+  DungeonMap.prototype._landmark = function (art, c0, r0, c1, r1, round, on) {
+    var l = { art: art, c0: c0, r0: r0, c1: c1, r1: r1, round: !!round, on: on || null };
     for (var r = r0; r <= r1; r++) {
       for (var c = c0; c <= c1; c++) if (this.inLandmark(l, c, r)) this.setTile(c, r, T.STEEL);
     }
     this.landmarks.push(l);
+    return l;
   };
 
   // A round one leaves its four corners to what is around it
   DungeonMap.prototype.inLandmark = function (l, c, r) {
-    return c >= l.c0 && c <= l.c1 && r >= l.r0 && r <= l.r1 && !(l.round && (c === l.c0 || c === l.c1) && (r === l.r0 || r === l.r1));
+    return !l.walk && c >= l.c0 && c <= l.c1 && r >= l.r0 && r <= l.r1 && !(l.round && (c === l.c0 || c === l.c1) && (r === l.r0 || r === l.r1));
   };
 
   DungeonMap.prototype.onBridge = function (c, r) {
     return this.bridges.some(function (b) { return Math.abs(c - b.c) <= 1 && r >= b.r0 && r <= b.r1; });
+  };
+
+  // No great thing within so many tiles of this one
+  DungeonMap.prototype.clearOf = function (c, r, far) {
+    return this.landmarks.every(function (l) { return !l.round && !l.walk || c + far < l.c0 || c - far > l.c1 || r + far < l.r0 || r - far > l.r1; });
+  };
+
+  // Light lies on the floor only while its window is in the wall
+  DungeonMap.prototype.lightUp = function () {
+    var marks = this.landmarks;
+    this.laid = this.laid.filter(function (d) { return !d.light || marks.some(function (l) { return l.c0 + 1 === d.x && l.r1 + 1 === d.y; }); });
+  };
+
+  // Something is built here: small things of the place go, a niche or a window leaves its wall. The great thing stays, rooms lie off it
+  DungeonMap.prototype.clearFor = function (c0, r0, c1, r1) {
+    var m = this, off = function (x0, y0, x1, y1) { return x1 < c0 || x0 > c1 || y1 < r0 || y0 > r1; };
+    this.landmarks = this.landmarks.filter(function (l) {
+      if (l.round || l.walk || off(l.c0, l.r0, l.c1, l.r1)) return true;
+      for (var r = l.r0; r <= l.r1; r++) for (var c = l.c0; c <= l.c1; c++) m.setTile(c, r, IN_WALLS.indexOf(l.art) >= 0 ? T.BRICK : T.FLOOR);
+      return false;
+    });
+    this.lightUp();
+    this.soft = this.soft.filter(function (q) { return off(q.x - q.w / 2, q.y - 0.5, q.x + q.w / 2, q.y + 0.5); });
+  };
+
+  // What stands still belongs neither on a turning gear nor on the foot of a round great thing
+  DungeonMap.prototype.keptFree = function (c, r) {
+    return this.landmarks.some(function (l) {
+      return l.walk ? Math.hypot(c + 0.5 - (l.c0 + l.c1 + 1) / 2, r + 0.5 - (l.r0 + l.r1 + 1) / 2) < 5.9 : l.round && c >= l.c0 && c <= l.c1 && r >= l.r0 - 4 && r <= l.r1; // nor behind a tall one
+    });
   };
 
   DungeonMap.prototype.landmarkAt = function (c, r) {

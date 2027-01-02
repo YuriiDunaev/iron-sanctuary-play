@@ -45,6 +45,10 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.themeName = artKey;
     this.mmCachedFloor = -1; // the minimap takes its colours from the same pictures
     if (this.lastTheme !== theme.name) this._dropOldArt(theme.name);
+    // Also when the pictures of this place come late: the liquid that stood in for them would keep 3 MB until the browser sweeps.
+    // The ground is made anew in this same frame (its key has themeName), so nobody draws them any more
+    var old = this.tileSprites;
+    Object.keys(old).forEach(function (k) { if (old[k].base) { letGo(old[k].base); letGo(old[k].glow); } });
     this.tileSprites = {};
     this._buildPaintedTiles(theme, WALL_FRONT - 4); // height of a wall's front face
     this._flameStrip('#ff8a2e'); // a boss burns in his last phases: made now, not in the middle of the fight
@@ -191,10 +195,6 @@ window.IronSanctuary = window.IronSanctuary || {};
     ['flames', 'lightCache', 'softCache', 'outCache', 'rankHulls', 'stills'].forEach(function (kind) {
       Object.keys(self[kind] || {}).forEach(function (k) { if (self[kind][k]) letGo(self[kind][k]); });
       self[kind] = {};
-    });
-    Object.keys(this.tileSprites).forEach(function (k) {
-      var t = self.tileSprites[k];
-      if (t.base) { letGo(t.base); letGo(t.glow); }
     });
     IS.Sprites.dropGlows();
     IS.Sprites.dropFoes();
@@ -387,10 +387,14 @@ window.IronSanctuary = window.IronSanctuary || {};
     };
     var own = S.place(theme.layout) || {}; // some places have their own pictures
     this.placeArt = own;
+    if (this.poolMask) this.poolMask.width = this.poolMask.height = 0; // js/places.js: not every place has shallow water
     // Painted in their own colours, they take only the brightness of the tint of an older place.
     // Ice keeps some of its blue and the marble of the cathedral some of its red: without it, they look green
-    var keeps = theme.layout === 'frost_ring' || theme.layout === 'blood_cathedral';
-    var calm = function (usual) { return own.floor && !theme.light ? (keeps ? Math.max(0.6, usual) : 1) : usual; };
+    // A remembered place (js/places.js) is never dyed: stone stays stone, the colour comes from its fire, water and moss
+    var natural = own.floor && IS.PLACE_LOOK && IS.PLACE_LOOK[theme.layout];
+    var keeps = !natural && (theme.layout === 'frost_ring' || theme.layout === 'blood_cathedral');
+    var calm = function (usual) { return natural ? 1 : own.floor && !theme.light ? (keeps ? Math.max(0.6, usual) : 1) : usual; };
+    var even = function (usual, grey) { return natural ? 'rgb(' + (grey.join ? grey : [grey, grey, grey]).join(',') + ')' : usual; };
     var floor = own.floor || S.image('tex_floor_' + (FLOOR_ART[theme.layout] || 'stone'));
     var brick = own.wall || S.image('tex_wall_brick');
     var core = own.core || S.image('tex_wall_core');
@@ -407,7 +411,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     if (floor) {
       // A little darker than the shared floors: enemies are seen on it as well as before
-      var fTint = tintFor(theme.floorA, theme.floorB, theme.floorLight || (calm(0) ? 1.35 : 1.6), calm(0.45));
+      var fTint = even(tintFor(theme.floorA, theme.floorB, theme.floorLight || (calm(0) ? 1.35 : 1.6), calm(0.45)), natural && natural.floor || 190);
       each(span, function (i, j) {
         self.tileSprites['pfloor_' + i + '_' + j] = self._sheetTile(TS, function (c) {
           part(c, floor, i, j, 0, 0, TS, TS, fTint, span);
@@ -473,16 +477,16 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.wallArt = brick && core ? {
       brick: brick,
       core: core,
-      tint: tintFor(theme.brickA, theme.brickB, 1.05, calm(0.34)),
+      tint: even(tintFor(theme.brickA, theme.brickB, 1.05, calm(0.34)), natural && natural.wall || 190),
       // Stone slabs along the edge: only a touch of the colour of the bricks
-      edgeTint: tintFor(theme.brickA, theme.brickB, 1.12, calm(0.78)),
-      coreTint: tintFor(theme.brickA, theme.brickB, 1.12, calm(0.42)),
+      edgeTint: even(tintFor(theme.brickA, theme.brickB, 1.12, calm(0.78)), natural && natural.wall || 190),
+      coreTint: even(tintFor(theme.brickA, theme.brickB, 1.12, calm(0.42)), natural && natural.core || 120),
       depth: depth,
       span: own.core ? Math.max(TEX_TILES, Math.round(core.width / (TS * RES))) : TEX_TILES, // as the floor: the wider, the later it repeats
       tiles: []
     } : null;
     if (steel[0] && steel[1] && steelSide) {
-      var sTint = tintFor(theme.steelA, theme.steelB, 1.5, calm(0.35));
+      var sTint = even(tintFor(theme.steelA, theme.steelB, 1.5, calm(0.35)), 200);
       steel.forEach(function (top, n) {
         self.tileSprites['psteel_' + n] = self._sheetTile(TS + depth, function (c) {
           var h = TS + depth;
@@ -504,8 +508,8 @@ window.IronSanctuary = window.IronSanctuary || {};
           var q = bush.width / 6;
           c.drawImage(bush, (BUSH_KIND[theme.layout] || 0) * q, n * q, q, q, -1, -1, TS + 2, TS + 2);
           c.globalCompositeOperation = 'source-atop';
-          c.globalAlpha = 0.22;
-          c.fillStyle = theme.bushB;
+          c.globalAlpha = natural ? 0.34 : 0.22;
+          c.fillStyle = natural && natural.bush || theme.bushB;
           c.fillRect(0, 0, TS, TS);
         });
       });
@@ -982,7 +986,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawFlame(ctx, hot.flare ? '#ff3d5e' : '#ff9436', now + hot.c * 0.37 + hot.r * 0.53, 0.8);
       ctx.restore();
     }
-    this._drawLandmarks(ctx, map, now, game.calm, sees);
+    this._drawLandmarks(ctx, game, now, sees);
     if (game.lava) this._drawSea(ctx, game.lava, camX, camY, W, H, now);
     // The portal is larger than its tile, so it goes over the finished floor
     for (var pi = 0; pi < ground.portals.length; pi++) {
@@ -1060,7 +1064,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     for (i = 0; i < map.torches.length; i++) {
       var tc = map.torches[i];
       if (game.inLava(tc) || tc.x < camX - 40 || tc.x > camX + W + 40 || tc.y < camY - 40 || tc.y > camY + H + 40) continue;
-      this._drawTorch(ctx, tc.x, tc.y, tc.color, now + i * 1.7);
+      this._drawTorch(ctx, tc.x, tc.y, IS.PLACE_LOOK && IS.PLACE_LOOK[map.theme.layout] && tc.color === map.theme.torchColor ? '#ff9a44' : tc.color, now + i * 1.7); // fire is fire
     }
 
     // 5. Treasure Chests & Dark Altars
@@ -1282,6 +1286,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawKillRow(ctx, game, now);
       this._drawPlayerTank(ctx, game.player, now);
     }
+    if (this._drawTall && map.landmarks.length) this._drawTall(ctx, game, sees);
+    if (this.placeArt && this._drawOver) this._drawOver(ctx, game, now, sees);
+    if (this.placeArt && IS.PLACE_LOOK && IS.PLACE_LOOK[map.theme.layout]) this._drawSteam(ctx, map, IS.PLACE_LOOK[map.theme.layout], now, game.calm, sees);
 
     // The smoke of the ram, where the enemies look for the tank
     var fog = game.player.smoke;
@@ -1500,7 +1507,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       seen.push(p);
       for (var kind in out) for (var n = 0; n < p[kind].length; n++) out[kind].push(p[kind][n]);
     }
-    if (this.placeArt && this.placeArt.flow) this._drawMolten(ctx, out.lava.concat(out.under), this.now, game.calm);
+    if (this.placeArt && this.placeArt.flow) {
+      var wet = out.lava.concat(out.under), placeLook = IS.PLACE_LOOK && IS.PLACE_LOOK[map.theme.layout];
+      if (placeLook) this._drawLiquid(ctx, map, wet, this.now, game.calm, placeLook);
+      else this._drawMolten(ctx, wet, this.now, game.calm);
+    }
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // Each up to where the next begins: where two lie over each other, a half-clear shadow over living lava would be dark twice
@@ -1619,6 +1630,8 @@ window.IronSanctuary = window.IronSanctuary || {};
         h = (Math.imul(h, 1000003) + (map.tiles[q.r][q.c] === T.STEEL ? 1 : 0)) | 0;
       }
     });
+    (map.soft || []).forEach(function (q, n) { if (q.broken) h = (Math.imul(h, 1000003) + n + 50) | 0; });
+    (map.landmarks || []).forEach(function (l, n) { if (l.open) h = (Math.imul(h, 1000003) + n + 1) | 0; });
     return h;
   };
 
@@ -1678,7 +1691,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     anvil: { w: 242, x: 0, y: -27, shade: 0.6, color: '#ff7a1e', rgb: '255, 84, 34', hot: [24, -104, 92, 0.62], lamp: [10, -50, 430, 0.85], sparks: [24, -108, 110, 14] },
     furnace: { w: 130, x: 0, y: 5, shade: 0, color: '#ff7a1c', rgb: '255, 88, 34', hot: [0, 18, 52, 0.62], lamp: [0, 62, 235, 0.85], sparks: [0, 12, 46, 5] }
   };
-  function middleOf(l) { return { x: (l.c0 + l.c1 + 1) / 2 * TS, y: (l.r0 + l.r1 + 1) / 2 * TS }; }
+  IS.LANDMARKS = LANDMARKS; // those of the other places: js/places.js
+  function middleOf(l) { return { x: ((l.c0 + l.c1 + 1) / 2 + (l.dx || 0)) * TS, y: ((l.r0 + l.r1 + 1) / 2 + (l.dy || 0)) * TS }; }
 
   // The picture lies on the finished ground; while it loads, its blocks are common steel
   Renderer.prototype._landmarkArt = function (map, c, r) {
@@ -1688,29 +1702,48 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Renderer.prototype._paintLandmarks = function (ctx, map, x0, y0, x1, y1) {
     for (var i = 0; i < (map.landmarks || []).length; i++) {
-      var l = map.landmarks[i], look = LANDMARKS[l.art], art = this.placeArt && this.placeArt[l.art];
-      if (!art) continue;
+      var l = map.landmarks[i], look = LANDMARKS[l.art], art = this.placeArt && this.placeArt[l.art], shade = look.shade;
+      if (!art || look.live) continue;
+      if (l.open && look.open && this.placeArt[look.open]) {
+        art = this.placeArt[look.open];
+        look = look.openAt;
+      }
       var at = middleOf(l), w = look.w, h = w * art.height / art.width, x = at.x + look.x - w / 2, y = at.y + look.y - h / 2;
       if (x > x1 || x + w < x0 || y > y1 || y + h < y0) continue;
       ctx.save();
-      if (look.shade) {
-        ctx.fillStyle = 'rgba(0, 0, 0, ' + look.shade + ')';
+      if (shade) {
+        ctx.fillStyle = 'rgba(0, 0, 0, ' + shade + ')';
         ctx.beginPath();
-        ctx.ellipse(at.x + 7, at.y + 12, w * 0.49, h * 0.32, 0, 0, Math.PI * 2);
+        ctx.ellipse(at.x + 7, at.y + 12, w * 0.49, look.tall ? w * 0.3 : h * 0.32, 0, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
+      if (l.flip) {
+        ctx.translate(at.x * 2, 0);
+        ctx.scale(-1, 1);
+        x = at.x - look.x - w / 2;
+      }
       ctx.drawImage(art, x, y, w, h);
       ctx.restore();
     }
   };
 
   // What lives in it: the hot metal breathes and sparks rise
-  Renderer.prototype._drawLandmarks = function (ctx, map, now, calm, sees) {
+  Renderer.prototype._landmarkSpot = middleOf;
+  Renderer.prototype._drawLandmarks = function (ctx, game, now, sees) {
+    var map = game.map, calm = game.calm;
+    if (this._livePlace) this._livePlace(ctx, game, now, sees);
     for (var i = 0; i < (map.landmarks || []).length; i++) {
       var l = map.landmarks[i], look = LANDMARKS[l.art], at = middleOf(l);
-      if (!(this.placeArt && this.placeArt[l.art]) || !sees(at, 260)) continue;
+      if (!(this.placeArt && this.placeArt[l.art]) || !sees(at, look.reach || 260)) continue;
+      if (this._liveLandmark) {
+        ctx.save();
+        ctx.translate(at.x, at.y);
+        this._liveLandmark(ctx, l, game, now);
+        ctx.restore();
+      }
+      if (!look.hot || l.open || (game.wonder && game.wonder.cold && game.wonder.art === l.art)) continue;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.translate(at.x, at.y);
@@ -1718,14 +1751,14 @@ window.IronSanctuary = window.IronSanctuary || {};
       ctx.translate(look.hot[0], look.hot[1]);
       this._drawSoft(ctx, 'glow', look.color, look.hot[2], look.hot[3] * (calm ? 1 : 0.86 + 0.14 * Math.sin(now * 1.9 + i * 2.1)));
       ctx.restore();
-      ctx.fillStyle = '#ffd28a';
+      ctx.fillStyle = look.spark || '#ffd28a';
       for (var k = 0; k < (calm ? 0 : look.sparks[3]); k++) {
         // Each has its own pace and place; they come from the clock, so a pause stops them
         var pace = 0.24 + (k * 37 % 11) / 60, life = (now * pace + k * 0.618 + i * 0.31) % 1, turn = Math.floor(now * pace + k * 0.618 + i * 0.31);
         var from = ((k * 53 + turn * 29) % 100) / 100 - 0.5;
         ctx.globalAlpha = Math.min(1, life * 8) * (1 - life) * 0.85;
         var s = 2.2 * (1 - life * 0.5);
-        ctx.fillRect(look.sparks[0] + from * look.sparks[2] + Math.sin(now * 2 + k) * 7 * life, look.sparks[1] - life * 74, s, s);
+        ctx.fillRect(look.sparks[0] + from * look.sparks[2] + Math.sin(now * 2 + k) * 7 * life, look.sparks[1] - life * 74 * (look.rise || 1), s, s);
       }
       ctx.restore();
     }
@@ -1733,6 +1766,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   Renderer.prototype._paintGround = function (ctx, game, p, x0, y0, x1, y1) {
     var map = game.map, wallTiles = [], pools = [], hots = [], self = this, molten = this.placeArt && this.placeArt.flow;
+    var look = this.placeArt && IS.PLACE_LOOK && IS.PLACE_LOOK[map.theme.layout]; // js/places.js
     var decks = molten && this.placeArt.bridge && map.bridges && map.bridges.length;
     var own = function (c, r) { return c >= p.i * PIECE && c < (p.i + 1) * PIECE && r >= p.j * PIECE && r < (p.j + 1) * PIECE; };
     // One more row and column: walls and their shadows reach over the edge
@@ -1754,7 +1788,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         }
         // Not where the boss comes: it looks like a hatch he climbed out of
         // A rare grate on the painted floor, never two side by side
-        if (Math.max(Math.abs(c - (map.cols >> 1)), Math.abs(r - 5)) > 3 && tile === T.FLOOR && !deck && !(map.belts && map.belts.length) && map.floorVar[r][c] === 3 && (c * 7 + r * 5) % 13 === 0) {
+        if (Math.max(Math.abs(c - (map.cols >> 1)), Math.abs(r - 5)) > 3 && tile === T.FLOOR && !deck && !look && !(map.belts && map.belts.length) && map.floorVar[r][c] === 3 && (c * 7 + r * 5) % 13 === 0) {
           ctx.save();
           ctx.translate(tx + TS / 2, ty + TS / 2);
           ctx.globalAlpha = 0.7;
@@ -1764,10 +1798,11 @@ window.IronSanctuary = window.IronSanctuary || {};
 
         if (tile === T.BRICK && game.barricades.some(function (b) { return b.r === r && Math.abs(b.c - c) <= 1; })) continue; // has its own picture
         if (tile === T.STEEL && this._landmarkArt(map, c, r)) { // its picture comes after the walls
-          if (molten && map.landmarkAt(c, r).round) {
+          if (molten && (map.landmarkAt(c, r).round || LANDMARKS[map.landmarkAt(c, r).art].flat) && !map.landmarkAt(c, r).on) {
             pools.push({ x: tx + TS / 2, y: ty + TS / 2, c: c, r: r, banks: 0, under: true });
             if (mine) p.under.push(pools[pools.length - 1]);
           }
+          if (LANDMARKS[map.landmarkAt(c, r).art].wall) wallTiles.push({ c: c, r: r, x: tx, y: ty, tile: T.BRICK }); // it hangs in a wall
           continue;
         }
         if (tile === T.STEEL && this.placeArt && this.placeArt.post && isPost(map, c, r)) continue; // so does a post
@@ -1792,7 +1827,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           else if (hotArt) this._drawTile(ctx, hotArt, 0, 0, hotArt.width, hotArt.height, tx, ty, TS);
           if (mine) p.hot.push({ x: tx + TS / 2, y: ty + TS / 2, c: c, r: r, steam: !!this.placeArt.hot && !scarlet, flare: !!this.placeArt.hot && scarlet });
         } else if (tile === T.ICE) {
-          if (this.iceArt) {
+          if (this.iceArt && !(look && this.placeArt.lake)) {
             var iu = map.tiles[r - 1] || NO_ROW, im = map.tiles[r], id = map.tiles[r + 1] || NO_ROW;
             var shore = (isIce(iu[c]) ? 0 : 1) | (isIce(im[c + 1]) ? 0 : 2) | (isIce(id[c]) ? 0 : 4) | (isIce(im[c - 1]) ? 0 : 8);
             if (!(shore & 9) && !isIce(iu[c - 1])) shore |= 16;
@@ -1810,8 +1845,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
     }
 
-    this._drawFloorThings(ctx, map, x0, y0, x1, y1);
-    if (pools.length) this._paintShore(ctx, map, pools, x0, y0);
+    if (look) this._paintPlace(ctx, map, look, x0, y0, x1, y1);
+    else this._drawFloorThings(ctx, map, x0, y0, x1, y1);
+    if (pools.length && !look) this._paintShore(ctx, map, pools, x0, y0);
     if (decks) this._paintBridges(ctx, map, x0, y0, x1, y1);
     hots.forEach(function (q) { self._drawTile(ctx, q.art, 0, 0, q.art.width, q.art.height, q.x, q.y, TS); });
     this._drawBeltSides(ctx, map, x0, x1);
@@ -1972,7 +2008,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // Where a pool ends, as in tracePool. Under a landmark it goes on: the great thing stands in it
   function lavaBanks(map, c, r) {
     var isPool = function (cc, rr) {
-      return map.tiles[rr] && (map.tiles[rr][cc] === T.LAVA || (map.landmarks && map.landmarks.length && (map.landmarkAt(cc, rr) || {}).round) || (map.bridges && map.bridges.length && map.onBridge(cc, rr)));
+      return map.tiles[rr] && (map.tiles[rr][cc] === T.LAVA || (map.landmarks && map.landmarks.length && (map.landmarkAt(cc, rr) || {}).round && map.landmarkAt(cc, rr).on !== 'ice') || (map.bridges && map.bridges.length && map.onBridge(cc, rr)));
     };
     var banks = (isPool(c, r - 1) ? 0 : 1) | (isPool(c + 1, r) ? 0 : 2) |
       (isPool(c, r + 1) ? 0 : 4) | (isPool(c - 1, r) ? 0 : 8);
@@ -3539,6 +3575,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     if (t.suite) this._drawSuite(ctx, t);
     else if (t.forge) this._drawForgeGun(ctx, t);
+    else if (t.machine) this._drawMachine(ctx, t, now); // js/places.js
     else this._drawTower(ctx, t);
 
     // Live Defense Turret HP Bar (shown when damaged!)
@@ -4558,9 +4595,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       || ((game.bossEclipseTimer || 0) > 0);
     this.darkFloor = isDarkRift;
     var ambientColor = isDarkRift ? '#292233' : '#665d70';
+    var placeLook = this.placeArt && this.placeArt.floor && IS.PLACE_LOOK && IS.PLACE_LOOK[layout]; // js/places.js
     if (!isDarkRift) {
-      if (layout === 'lava_bridges') ambientColor = '#ac7566';
-      else if (layout === 'frost_ring') ambientColor = '#56789c';
+      if (placeLook && placeLook.ambient) ambientColor = placeLook.ambient;
+      else if (layout === 'lava_bridges') ambientColor = '#ac7566';
+      else if (layout === 'frost_ring') ambientColor = '#6585a6';
       else if (layout === 'toxic_ruins') ambientColor = '#4d6e56';
       else if (layout === 'obsidian_arena') ambientColor = '#614270';
       else if (layout === 'sunken_crypt') ambientColor = '#3f6e78';
@@ -4576,7 +4615,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     lCtx.fillRect(0, 0, lw, lh);
     lCtx.globalCompositeOperation = 'lighter';
 
-    var self = this, lamps = own && !isDarkRift ? own.lamps : 1;
+    var self = this, lamps = own && !isDarkRift ? own.lamps : placeLook && !isDarkRift ? 0.58 : 1; // more, and two warm lights together would clip to green
     function punchLight(wx, wy, radius, color) {
       var lx = (wx - camX) * sx;
       var ly = (wy - camY) * sy;
@@ -4610,7 +4649,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
 
     // 3. Flickering Wall Torches / Braziers (distinct color for all 10 biomes!)
-    var torchRgb = own ? own.torch : layout === 'lava_bridges' ? '255, 112, 50' // red enough: on cast iron more green would look like moss
+    var torchRgb = own ? own.torch : placeLook && placeLook.torch ? placeLook.torch : layout === 'lava_bridges' ? '255, 112, 50' // red enough: on cast iron more green would look like moss
       : layout === 'frost_ring' ? '110, 225, 255'
       : (layout === 'toxic_ruins' ? '140, 255, 95'
       : (layout === 'obsidian_arena' ? '220, 95, 255'
@@ -4625,8 +4664,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
 
     // 4. Lava / Acid / Water / Plasma / Blood Underglow illuminating adjacent walls!
-    var hazRgb = own ? own.hazard : layout === 'lava_bridges' ? (this.placeArt && this.placeArt.flow ? '255, 100, 64' : '255, 66, 26') : layout === 'toxic_ruins' ? '115, 245, 75'
-      : (layout === 'frost_ring' ? '75, 195, 255'
+    var hazRgb = own ? own.hazard : placeLook && placeLook.glow ? placeLook.glow : layout === 'lava_bridges' ? (this.placeArt && this.placeArt.flow ? '255, 100, 64' : '255, 66, 26') : layout === 'toxic_ruins' ? '115, 245, 75'
+      : (layout === 'frost_ring' ? '34, 78, 150'
       : (layout === 'obsidian_arena' ? '235, 55, 145'
       : (layout === 'sunken_crypt' ? '45, 215, 230'
       : (layout === 'ash_desert' ? '245, 148, 45'
@@ -4641,8 +4680,8 @@ window.IronSanctuary = window.IronSanctuary || {};
 
     // 4B. What burns in the place lights it
     for (i = 0; i < (map.landmarks || []).length; i++) {
-      var mark = map.landmarks[i], lamp = LANDMARKS[mark.art].lamp, mid = middleOf(mark);
-      if (!game.inLava({ x: mid.x, y: mid.y })) punchLight(mid.x + lamp[0], mid.y + lamp[1], lamp[2] * (game.calm ? 1 : 0.97 + 0.03 * Math.sin(now * 2.3 + i)), 'rgba(' + LANDMARKS[mark.art].rgb + ', ' + lamp[3] + ')');
+      var mark = map.landmarks[i], markLook = LANDMARKS[mark.art], lamp = mark.open && markLook.openAt ? markLook.openAt.lamp : markLook.lamp, mid = middleOf(mark);
+      if (lamp && !game.inLava({ x: mid.x, y: mid.y })) punchLight(mid.x + lamp[0], mid.y + lamp[1], lamp[2] * (game.calm ? 1 : 0.97 + 0.03 * Math.sin(now * 2.3 + i)), 'rgba(' + LANDMARKS[mark.art].rgb + ', ' + lamp[3] + ')');
     }
 
     if (game.lava && game.lava.y - 90 < camY + H) {
@@ -4746,6 +4785,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     else if (layout === 'toxic_ruins') rayRgb = '135, 255, 110';
     else if (layout === 'obsidian_arena') rayRgb = '225, 95, 255';
     else if (theme && theme.light) rayRgb = theme.light.ray;
+    if (this.placeArt && IS.PLACE_LOOK && IS.PLACE_LOOK[layout]) rayRgb = IS.PLACE_LOOK[layout].ray || '255, 232, 205';
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';

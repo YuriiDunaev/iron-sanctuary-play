@@ -28,7 +28,11 @@
     game.map.torches.forEach(function (t) { fires[t.color] = 1; });
     Object.keys(fires).forEach(function (color) { casts.push(function () { self._flameStrip(color); }); });
     casts.push(function (s) { s.breaches = [{ x: s.at.x, y: s.at.y, side: 'left' }]; });
-    types.forEach(function (id) { casts.push(function (s) { s.enemies = [foe(s, id, 'normal')]; }); });
+    types.forEach(function (id) { casts.push(function (s) {
+      var e = foe(s, id, 'normal');
+      if (e.isMedic) e.healBeamTarget = { x: s.at.x + 90, y: s.at.y, hp: 1 };
+      s.enemies = [e];
+    }); });
     casts.push(function (s) {
       s.projectiles = [shell(s, 'enemy', false)];
       s.player.muzzleFlash = 0.1;

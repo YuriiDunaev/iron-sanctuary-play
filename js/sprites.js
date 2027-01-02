@@ -325,12 +325,16 @@ window.IronSanctuary = window.IronSanctuary || {};
   var PLACES = {
     factory: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'things.png', 'belt.jpg', 'belt_side.png', 'lamp.png'],
     city: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'things.png', 'rail.png', 'lamp.png', 'tower.png', 'light.png', 'dead.png'],
-    clockwork_vault: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'slick.jpg', 'hot.png'],
-    sunken_crypt: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'hot.png'],
-    storm_spire: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png'],
-    frost_ring: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png'],
+    catacombs: ['floor.webp', 'core.webp', 'crown.webp', 'niche.webp', 'arco.webp', 'tomb.webp', 'bits.webp'],
+    toxic_ruins: ['floor.webp', 'core.webp', 'flow.webp', 'tree.webp', 'logs.webp', 'bank.webp', 'bits.webp', 'crows.webp'],
+    obsidian_arena: ['floor.webp', 'core.webp', 'cliff.webp', 'flow.webp', 'gun.webp', 'bowl.webp', 'deck.webp'],
+    ash_desert: ['floor.webp', 'core.webp', 'hulk.webp', 'ribs.webp', 'ribs_top.webp', 'rock_a.webp', 'rock_b.webp', 'rock_c.webp', 'rock_d.webp', 'bits.webp'],
+    clockwork_vault: ['floor.webp', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'slick.jpg', 'hot.png', 'gear.webp', 'wheel.webp', 'dial.webp'],
+    sunken_crypt: ['floor.webp', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'hot.png', 'flow.webp', 'kerb.webp', 'king.webp', 'pillar.webp', 'bits.webp'],
+    storm_spire: ['floor.webp', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'flow.webp', 'coil.webp', 'rod.webp', 'deck.webp'],
+    frost_ring: ['floor.webp', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'block.webp', 'open.webp', 'column.webp', 'stump.webp', 'gate.webp', 'crack.webp', 'lake.webp', 'flow.webp', 'drifts.webp', 'hull.webp', 'gun.webp', 'hole_a.webp', 'hole_a_w.webp', 'hole_b.webp', 'hole_b_w.webp', 'bank.webp'],
     lava_bridges: ['floor.webp', 'core.webp', 'wall.webp', 'steel.png', 'steel_2.png', 'steel_side.png', 'anvil.webp', 'furnace.webp', 'flow.webp', 'crust.webp', 'lobes.webp', 'post.webp', 'bridge.webp', 'chain.webp'],
-    blood_cathedral: ['floor.jpg', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'hot.png']
+    blood_cathedral: ['floor.webp', 'core.jpg', 'wall.jpg', 'steel.png', 'steel_2.png', 'steel_side.png', 'hot.png', 'bell.webp', 'organ.webp', 'bench.webp', 'carpet.webp', 'window_a.webp', 'window_b.webp', 'shine_a.webp', 'shine_b.webp', 'bits.webp']
   };
   var places = {};
   function place(layout) {

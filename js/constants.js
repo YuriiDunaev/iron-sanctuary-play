@@ -1864,7 +1864,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       icon: '🪞',
       cost: say('Все снаряды дважды отскакивают от стали'),
       gain: say('Редкие вещи чаще, золото +25%'),
-      mods: { enemyHpMult: 1.05, enemyDmgMult: 1.05, eliteMult: 1.2, lootBonus: 30, goldMult: 1.25, xpMult: 1.20, mirrorRicochet: true }
+      mods: { enemyHpMult: 1.10, enemyDmgMult: 1.10, eliteMult: 1.2, lootBonus: 30, goldMult: 1.25, xpMult: 1.20, mirrorRicochet: true }
     },
     {
       id: 'glass_world',
@@ -1872,9 +1872,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: say('Стеклянный Мир'),
       word: say('Урон у всех вдвое выше'),
       icon: '💎',
-      cost: say('Весь урон ×2.2: и ваш, и вражеский'),
+      cost: say('Весь урон ×2, у врагов +15% HP'),
       gain: say('Опыт +60%, золото +50%'),
-      mods: { enemyHpMult: 0.9, enemyDmgMult: 2.2, playerDmgMult: 2.2, eliteMult: 1.3, lootBonus: 20, goldMult: 1.50, xpMult: 1.60, glassWorld: true }
+      mods: { enemyHpMult: 1.15, enemyDmgMult: 2, playerDmgMult: 2, eliteMult: 1.3, lootBonus: 20, goldMult: 1.50, xpMult: 1.60, glassWorld: true }
     },
     {
       id: 'blood_pact',
@@ -1892,9 +1892,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: say('Прорыв из Окружения'),
       word: say('Старт в тылу врага'),
       icon: '🚨',
-      cost: say('Старт у портала, в тылу врага'),
+      cost: say('Старт у портала, урон врагов +20%'),
       gain: say('2 золотых сундука, опыт +45%'),
-      mods: { enemyHpMult: 1.10, enemyDmgMult: 1.12, eliteMult: 1.6, lootBonus: 28, goldMult: 1.45, xpMult: 1.45, breakout: true, extraChests: 2 }
+      mods: { enemyHpMult: 1.15, enemyDmgMult: 1.20, eliteMult: 1.6, lootBonus: 28, goldMult: 1.45, xpMult: 1.45, breakout: true, extraChests: 2 }
     },
     {
       id: 'abyss_dark',
@@ -1912,9 +1912,9 @@ window.IronSanctuary = window.IronSanctuary || {};
       name: say('Штурмовой Блиц'),
       word: say('Враги быстрее'),
       icon: '⚡',
-      cost: say('Враги быстрее на 22%'),
+      cost: say('Враги быстрее на 30%, их урон +25%'),
       gain: say('2 золотых сундука, золото +60%'),
-      mods: { enemyHpMult: 1.05, enemyDmgMult: 1.12, enemySpdMult: 1.22, eliteMult: 1.3, lootBonus: 18, goldMult: 1.60, xpMult: 1.15, extraChests: 2 }
+      mods: { enemyHpMult: 1.10, enemyDmgMult: 1.25, enemySpdMult: 1.30, eliteMult: 1.3, lootBonus: 18, goldMult: 1.60, xpMult: 1.15, extraChests: 2 }
     }
   ];
 

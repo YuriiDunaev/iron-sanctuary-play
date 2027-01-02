@@ -60,7 +60,10 @@
       s.lootDrops = ['gold', 'heal', 'mana'].map(function (kind) { return { x: s.at.x, y: s.at.y, kind: kind, bob: 0 }; });
     });
     if (elite) IS.ELITE_AFFIXES.concat(IS.ELITE_TRICKS).filter(function (a) { return IS.ELITE_MAIN.indexOf(a.id) >= 0; }).forEach(function (a, i) {
-      casts.push(function (s) { s.enemies = [foe(s, types[i % types.length], i % 2 ? 'champion' : 'unique', a)]; });
+      casts.push(function (s) {
+        s.enemies = [foe(s, types[i % types.length], i % 2 ? 'champion' : 'unique', a)];
+        if (!i) Object.assign(s.enemies[0], { leads: true, signal: 0.01 }); // with the mast of a commander, its lamp lit
+      });
     });
 
     if (game.activeBoss || game.map.portalOpen) return casts; // he is here or has been

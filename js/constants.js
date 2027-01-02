@@ -492,6 +492,22 @@ window.IronSanctuary = window.IronSanctuary || {};
     // Its shield unfolds into a wall that covers those behind it. half: of the width. help: who is near enough to be covered
     shieldbearer: { warn: 0.5, act: 2.5, cd: 8, reach: 330, half: 57, ahead: 27, turn: 0.5, help: 130, stun: 1.2, most: 2 }
   };
+  // A squad and the elite that leads it (specs/foe-squads/). Seconds, px. power: of the floor, from which there are squads
+  // around: how many go around the player, stay: so many stay with him. arc: the front is so wide to each side, wide: so far
+  // from the player the common way is dear, dear: how much. longer, plus: a way around may be so much longer, in tiles
+  // lost: without the elite. turns: so many attacks with a warning may begin within `apart`
+  // xp: the leader gives so many times more, because some of his squad hide and are never met
+  IS.SQUAD = {
+    power: 5, least: 4, around: { easy: 1, normal: 2, hard: 3 }, stay: 2, again: 8, retry: 2.5, time: 9, far: 900, signal: 0.7,
+    arc: 1, wide: 330, close: 150, dear: 12, longer: 2, plus: 12, lost: 3, turns: 2, apart: 1, xp: 1.25
+  };
+  // Who stands where (specs/foe-squads/). power: of the floor, from which it is so. Seconds, px, shares of health
+  IS.POSTS = {
+    sniper: { power: 4, near: 220, shift: 1.3 },                          // near: backs off, shift: drives aside after a shot
+    mortar: { power: 6, near: 190, reach: 5, every: 1.2 },                // reach: looks for a wall so many tiles around
+    medic: { power: 8, reach: 320, behind: 70, most: 380, together: 2 },  // behind: further than most of the others, together: mend one tank
+    wounded: { power: 8, hp: 0.35, enough: 0.6, reach: 420, time: 6, most: 2 }
+  };
   // Attacks of the bosses (specs/boss-attacks/): one for each phase. Владыка takes those of two others, his own at the end.
   IS.BOSS_KITS = {
     crusher: ['ram', 'saws', 'rams'],

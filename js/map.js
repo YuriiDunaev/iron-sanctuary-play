@@ -850,7 +850,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // Fast Bucketed Dijkstra Flow Field (44x34 = 1496 cells, <0.12ms!) — true shortest paths with brick weight=4!
-  DungeonMap.prototype.buildFlowField = function (targetWx, targetWy, allowBricks) {
+  DungeonMap.prototype.buildFlowField = function (targetWx, targetWy, allowBricks, dear) {
     var cols = this.cols;
     var rows = this.rows;
     var total = cols * rows;
@@ -862,15 +862,16 @@ window.IronSanctuary = window.IronSanctuary || {};
     var startIdx = tr * cols + tc;
     dist[startIdx] = 0;
 
-    // Dial's algorithm (buckets mod 8 since max edge weight is 4) — exact Dijkstra in O(V+E)!
-    var buckets = [[], [], [], [], [], [], [], []];
+    // Dial's algorithm (32 buckets: a step costs 5 at most, `dear(c, r)` adds up to 20) — exact Dijkstra in O(V+E)!
+    var buckets = [];
+    for (i = 0; i < 32; i++) buckets.push([]);
     buckets[0].push(startIdx);
     var remaining = 1;
     var curDist = 0;
 
     var dirs = [1, -1, cols, -cols];
     while (remaining > 0) {
-      var b = buckets[curDist & 7];
+      var b = buckets[curDist & 31];
       if (b.length === 0) {
         curDist++;
         continue;
@@ -904,10 +905,11 @@ window.IronSanctuary = window.IronSanctuary || {};
         )) {
           stepCost += 1;
         }
+        if (dear) stepCost += dear(nc, nr);
         var nd = curDist + stepCost;
         if (nd < dist[next]) {
           dist[next] = nd;
-          buckets[nd & 7].push(next);
+          buckets[nd & 31].push(next);
           remaining++;
         }
       }

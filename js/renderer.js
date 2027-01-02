@@ -83,6 +83,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     miner: ['rear', 0], vampiric: ['rear', 1], shielded: ['rear', 1], summoner: ['rear', 1], fast: ['rear', -1], fiery: ['rear', 1],
     ring: ['rear', 1], absorb: ['rear', 1], harpoon: ['nose', 3], berserker: ['nose', 0], sniper: ['gun', 0], multishot: ['gun', 0]
   };
+  // The mast of a commander (specs/foe-squads/): its foot on the hull from the stern and aside, the lamp above the foot,
+  // and how much higher the signs over him stand
+  var MAST = { rear: 5, aside: 8, lamp: 29.5, signs: 20 };
   var NOSE_BUSY = { sapper: 1, shieldbearer: 1, kamikaze: 1 };
   // Frames of a flame: px pixels for a unit, n frames in loop seconds, the root so far down the frame
   var FLAME = { w: 72, h: 84, px: 3, n: 28, loop: 1.4, root: 0.8 };
@@ -3794,7 +3797,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // What stands over an enemy begins here: over an elite higher, clear of the part on its stern
   Renderer.prototype._signTop = function (e) {
-    return e.y - e.radius - (e.tier === 'champion' || e.tier === 'unique' ? 9 : 0);
+    return e.y - e.radius - (e.tier === 'champion' || e.tier === 'unique' ? 9 : 0) - (e.leads ? MAST.signs : 0);
   };
 
   // The part of an elite, in the axes of the hull or, onGun, of the turret
@@ -3806,6 +3809,21 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (at[0] !== 'gun') ctx.translate(nose ? IS.Sprites.muzzle(hull) + at[1] : -IS.Sprites.tail(hull) + at[1], 0);
     if (at[0] === 'nose' && !nose) ctx.rotate(Math.PI); // a harpoon or a ram on the stern looks back
     IS.Sprites.draw(ctx, 'elite_' + trait, opts);
+    ctx.restore();
+  };
+
+  // It stands up to the top of the screen, whichever way the hull is turned. The lamp glows, and flashes with an order
+  Renderer.prototype._drawMast = function (ctx, e, angle, scale, hit, now) {
+    var at = onHull([-IS.Sprites.tail('foe_' + e.typeId + '_hull') + MAST.rear, MAST.aside], angle, scale);
+    var call = e.signal > 0 ? 0.5 + 0.5 * Math.cos((IS.SQUAD.signal - e.signal) * 18) : 0;
+    ctx.save();
+    ctx.translate(at.x, at.y);
+    ctx.scale(scale, scale);
+    this._drawSoft(ctx, 'glow', '#000000', 9, 0.7);
+    IS.Sprites.draw(ctx, 'squad_antenna', { flash: hit });
+    ctx.translate(0, -MAST.lamp);
+    this._drawSoft(ctx, 'glow', '#ff3326', 8 + 10 * call, 0.75 + 0.1 * Math.sin(now * 3) + 0.15 * call);
+    if (call > 0) this._drawSoft(ctx, 'glow', '#ffffff', 5, call);
     ctx.restore();
   };
 
@@ -3930,6 +3948,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawBossTops(ctx, e.typeId, e.turretAngle, scale, true, { flash: hit }, legs ? 0 : e.recoil);
       this._drawBossLife(ctx, e, now, scale, come);
     }
+
+    if (e.leads) this._drawMast(ctx, e, ha, scale, hit, now);
 
     // Shielded elite bubble or Clock freeze crystal
     if (isFrozen && e.tier !== 'boss') {

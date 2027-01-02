@@ -2081,6 +2081,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var packSize = U.randInt(2 + Math.min(2, Math.floor(floorNum / 2)) + (i < 3 ? 1 : 0), 3 + Math.min(3, floorNum) + (i < 3 ? 1 : 0));
       packSize = Math.round((packSize * IS.ENEMY_DENSITY.packMult * diff.pack + (floorNum - 1) * IS.ENEMY_DENSITY.packPerFloor) * share);
       if (lesson && packSize) packSize = Math.max(1, Math.round(packSize * lesson.pack));
+      var pack = [];
       var hasElite = (i <= 2) || IS.RNG.next() < Math.min(0.95, (0.45 + floorNum * 0.1) * eliteMult);
       for (var k = 0; k < packSize; k++) {
         var safeDist = rm.breakout ? 200 : 420;
@@ -2101,7 +2102,9 @@ window.IronSanctuary = window.IronSanctuary || {};
         if (hasElite && k === 0 && tier !== 'normal') this._maybeGiveTrick(en, i);
         if (lesson && tier === 'normal') en.lessonPay = lesson.pay / lesson.pack;
         this.enemies.push(en);
+        pack.push(en);
       }
+      this._makeSquad(pack);
     }
 
     var pPos = this.map.getPortalWorldPos();
@@ -3044,6 +3047,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     if (this.flowTimer <= 0) {
       this.flowTimer = 0.35;
       this.playerFlow = this.map.buildFlowField(this.player.x, this.player.y, true);
+      this._renewSides();
     }
     this.eagleFlowTimer -= dt;
     if (this.eagleFlowTimer <= 0) {
@@ -3061,6 +3065,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     this._updateBiomeCataclysm(dt);
     this._updateEvolutions(dt);
     this._updatePatrols(dt);
+    this._updateSquads(dt);
     this._updateEnemies(dt);
     this._updateTurrets(dt);
     this._updateTrophies(dt);
@@ -5289,6 +5294,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           if (lesson) wCount = Math.max(2, Math.round(wCount * lesson.pack));
           var door = this.siegeDoor || this._waveDoor(); // an older save knows no side
           this._breach(door);
+          var wave = [];
           for (var wi = 0; wi < wCount; wi++) {
             var tier = IS.Lessons.tierOf(this, (wi === 0 && this.siegeWave >= 3) ? 'unique' : (wi < 2 && this.siegeWave >= 2 ? 'champion' : 'normal'));
             var en = this._fairFoe('wave', function () {
@@ -5300,8 +5306,10 @@ window.IronSanctuary = window.IronSanctuary || {};
             en.targetEagle = true;
             if (lesson && tier === 'normal') en.lessonPay = lesson.pay / lesson.pack;
             this.enemies.push(en);
+            wave.push(en);
             this.spawnShockRing(en.x, en.y, 44, '#ff5938');
           }
+          this._makeSquad(wave);
           IS.Sound.playAlarm();
           if (this.siegeWave >= 4) this._startBossSiege(); // he comes with the last wave
         }
@@ -6233,7 +6241,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       var lost = p.smoke && e.tier !== 'boss'; // it aims at the smoke that the ram left
       if (e.trick && this._updateTrick(e, dt, lost ? Infinity : dPlayer)) continue;
 
-      var targetX, targetY, targetIsEagle = false;
+      var targetX, targetY, targetIsEagle = false, hunts = false; // hunts: the player himself, not the smoke or a bait
       // Others with Eagle duty prefer the player when the player is nearer
       // Raiders go for the Eagle wherever the player is; coming close or shooting them draws them off
       if (e.raider || e.duty) {
@@ -6253,6 +6261,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         var bait = p.talents.eng_bait && e.tier !== 'boss' ? this._baitFor(e, dPlayer) : null;
         targetX = (bait || (lost ? p.smoke : p)).x;
         targetY = (bait || (lost ? p.smoke : p)).y;
+        hunts = !bait && !lost;
       } else {
         // Active Room/Corridor Patrolling (never frozen, and never wanders south into Eagle's Sanctuary!)
         var sanctuaryGuardY = (this.map.eagleTile.r - 9) * TS;
@@ -6305,7 +6314,7 @@ window.IronSanctuary = window.IronSanctuary || {};
           var cand = this.enemies[hi];
           if (!cand || cand === e || cand.hp <= 0) continue;
           var pct = cand.hp / cand.maxHp;
-          if (pct < lowestPct && U.dist(e.x, e.y, cand.x, cand.y) <= 250) {
+          if (pct < lowestPct && U.dist(e.x, e.y, cand.x, cand.y) <= 250 && (!this._knowsPlace('medic') || this.map.hasLineOfSight(e.x, e.y, cand.x, cand.y)) && !this._mendedEnough(e, cand)) {
             lowestPct = pct;
             bestHurt = cand;
           }
@@ -6334,20 +6343,28 @@ window.IronSanctuary = window.IronSanctuary || {};
       var flow = targetIsEagle ? this.eagleFlow : (forge ? this._forgeWay : this.playerFlow);
       var flowAng = this.map.getFlowAngle(flow, e.x, e.y);
       // Only drive directly toward target if the corridor is wide enough for THIS tank's full radius!
-      var clearDirect = hasLOS && this._hasClearTankPath(e.x, e.y, targetX, targetY, e.radius * 0.9);
+      var around = !hunts ? null : this._wayAround(e, distToTarget, hasLOS);
+      if (around !== null) flowAng = around;
+      var clearDirect = around === null && hasLOS && this._hasClearTankPath(e.x, e.y, targetX, targetY, e.radius * 0.9);
       var moveAngle = (!clearDirect && flowAng !== null) ? flowAng : angToTarget;
       // A shield bearer stands behind its open wall, and those it covers fire from there
       var shouldMove = !e.fixed && !(e.hasFrontShield && e.strikeOn) && !(hasLOS && !targetIsEagle && distToTarget < e.range && this._covered(e));
       var preferredRange = e.isKamikaze ? 0 : (e.isFlamer ? 115 : (e.isMortar ? 300 : (e.typeId === 'sniper' ? 280 : (e.isMedic ? 235 : (e.tier === 'boss' ? (IS.BOSS_GUNS[e.typeId] ? IS.BOSS_GUNS[e.typeId].keep : 175) :
         (e.typeId === 'heavy' && e.strikeCd <= 0 && this._canStrike(e) ? 90 : 145))))));
 
-      if (!targetIsEagle && !e.isKamikaze && distToTarget < preferredRange && hasLOS) {
+      var place = around !== null || !hunts || e.fixed ? null : this._placeOf(e, dt, distToTarget, angToTarget, hasLOS);
+      if (around !== null) {
+        moveAngle = around;
+      } else if (place) {
+        if (place.go === null) shouldMove = false;
+        else moveAngle = place.go;
+      } else if (!targetIsEagle && !e.isKamikaze && distToTarget < preferredRange && hasLOS) {
         // Shieldbearer keeps advancing slowly facing player; others strafe
         if (e.hasFrontShield) {
           moveAngle = angToTarget;
           if (distToTarget < 110) shouldMove = false;
         } else {
-          moveAngle = angToTarget + (Math.PI / 2) * e.strafeDir;
+          moveAngle = angToTarget + (Math.PI / 2) * (hunts ? this._circling(e) : e.strafeDir);
         }
       } else if (targetIsEagle && !e.isKamikaze && distToTarget < 115 && hasLOS) {
         shouldMove = false;
@@ -6438,10 +6455,10 @@ window.IronSanctuary = window.IronSanctuary || {};
 
       // Regular weapon firing (no blind cross-map sniping of the Eagle!)
       e.fireTimer -= dt;
-      if (!e.isKamikaze && e.fireTimer <= 0 && distToTarget < e.range) {
+      if (!e.isKamikaze && e.fireTimer <= 0 && distToTarget < e.range && !(e.side && !this._onScreen(e))) {
         var canShoot = hasLOS || (e.isMortar && (!targetIsEagle || distToTarget < 260)) || (targetIsEagle && distToTarget < 160);
         if (canShoot && e.typeId === 'sniper' && !targetIsEagle && this._canStrike(e)) {
-          this._startStrike(e, angToTarget);
+          if (this._strikeTurn(e)) this._startStrike(e, angToTarget);
         } else if (canShoot) {
           this._fireEnemyWeapon(e, targetX, targetY);
         }
@@ -6491,6 +6508,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     e.strikeOn = 'warn';
     e.strikeTimer = IS.STRIKES[e.typeId].warn;
     e.strikeAngle = angle;
+    if (e.typeId !== 'shieldbearer') (this.strikeRow = this.strikeRow || []).push(this.time);
     IS.Sound.at(e.x, e.y).playWarning({ sniper: 'aim', scout: 'rush', heavy: 'slam', flamer: 'fire', shieldbearer: 'unfold' }[e.typeId]);
   };
 
@@ -6508,7 +6526,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (e.strikeCd === undefined) e.strikeCd = 1.5; // a run saved before the attacks
       e.strikeCd -= dt;
       // The sniper starts instead of its shot
-      if (e.typeId === 'sniper' || e.strikeCd > 0 || !sees || dist > rule.reach || !this._canStrike(e)) return false;
+      if (e.typeId === 'sniper' || e.strikeCd > 0 || !sees || dist > rule.reach || !this._canStrike(e) || !this._strikeTurn(e)) return false;
       if (e.typeId === 'scout') {
         // From the side of the tank; after a while from any side
         var side = Math.abs(U.angleDiff(p.hullAngle, angle + Math.PI)) > 0.9 || e.strikeCd < -2.5;
@@ -6551,6 +6569,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._fireEnemyWeapon(e, p.x, p.y);
       e.projSpeed = speed;
       e.fireTimer = Math.max(0.3, e.fireTimer - rule.warn); // aiming is a part of the pause
+      e.shift = IS.POSTS.sniper.shift; // and then another place
     } else if (e.strikeOn === 'warn' && (e.typeId === 'scout' || e.typeId === 'flamer')) {
       e.strikeOn = 'act';
       e.strikeTimer = rule.act;
@@ -8181,6 +8200,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var self = this;
     var idx = this.enemies.indexOf(en);
     if (idx !== -1) this.enemies.splice(idx, 1);
+    if (en.leads) this._loseSquad(en);
 
     if (en.burnTimer > 0 && this.player.talents.pyro_embers) {
       this._burnGround(en.x, en.y, this.player.card('pyro_embers', 'radius'), this.player.card('pyro_embers', 'time'), this.player.card('pyro_embers', 'share'), en.fireId);
@@ -8325,7 +8345,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       return;
     }
     var pay = this._killPay(en);
-    p.gainXp(Math.max(1, Math.round(en.xp * pay)), this);
+    p.gainXp(Math.max(1, Math.round(en.xp * pay * (en.leads ? IS.SQUAD.xp : 1))), this);
     p.gainCrewXp(en.tier === 'boss' ? 85 : (en.tier === 'normal' ? 6 : 28), this, 'commander');
 
     // Tight, strategic Gold drop curve (grows smoothly per floor without runaway inflation!)

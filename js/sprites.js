@@ -182,6 +182,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     relic_eye: [9, 0.5, 0.5],
     relic_heart: [9, 0.5, 0.5],
     relic_seal: [9, 0.5, 0.5],
+    squad_antenna: [40, 0.5, 0.97],
     shot_acid: [22, 0.5, 0.5],
     shot_drill: [22, 0.5, 0.5],
     shot_disc: [22, 0.5, 0.5],

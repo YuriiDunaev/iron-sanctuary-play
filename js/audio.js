@@ -903,6 +903,12 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._layer('noise', { f: 900, to: 3400, type: 'bandpass', q: 1.2, dur: 0.85, rise: 0.55, g: 0.22 });
     },
     line: function () { this._buzz(0.1, 100, 0.8, 0, 0.6); for (var i = 0; i < 4; i++) this._crackle(0.08, i + 1, 0.16, i * 0.18); }, // the coils load
+    order: function () { // the radio of the commander: the key clicks, two short calls
+      this._crackle(0.07, 2, 0.05);
+      this._buzz(0.1, 311, 0.09, 0.07, 0.02);
+      this._buzz(0.12, 415, 0.13, 0.2, 0.02);
+      this._crackle(0.06, 2, 0.05, 0.34);
+    },
     unfold: function () { // steel slides on steel, then locks
       this._layer('noise', { f: 1500, to: 2300, type: 'bandpass', q: 1.2, dur: 0.42, rise: 0.1, g: 0.14 });
       this._rec('latch', 0.2, { at: 0.38 });
@@ -1181,7 +1187,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // The recipes are up to 26 dB apart, so one sign shouted and another was lost. Here the sounds of a group are brought together;
   // measured through the whole chain by the loudness for the ear (specs/rich-sound, FR-011)
   var EVEN = {
-    playWarning: { fuse: 2.2, fence: 2.85, poison: 1.64, claws: 3, leap: 3, cogs: 4.77, sting: 3.19, steam: 0.94, balls: 4.29, ice: 1.01, aim: 1.25, saws: 0.49, ram: 0.48, gaze: 2.84, slam: 0.72, rush: 0.76, line: 2.19, arms: 2.13, dig: 0.96, bell: 0.75, shell: 0.59, holy: 0.75, unfold: 1.12, fire: 0.79 },
+    playWarning: { order: 4, fuse: 2.2, fence: 2.85, poison: 1.64, claws: 3, leap: 3, cogs: 4.77, sting: 3.19, steam: 0.94, balls: 4.29, ice: 1.01, aim: 1.25, saws: 0.49, ram: 0.48, gaze: 2.84, slam: 0.72, rush: 0.76, line: 2.19, arms: 2.13, dig: 0.96, bell: 0.75, shell: 0.59, holy: 0.75, unfold: 1.12, fire: 0.79 },
     playAlarm: 0.78,
     playShot: { lightning: 0.87, beam: 0.45, gatling: 2.5, mortar: 0.85, flame: 0.5, rockets: 0.56, acid: 0.71, shotgun: 1.52, drill: 3.55, harpoon: 2, plasma: 1.78, orb: 0.79, ball: 0.71 },
     playEnemyShot: { dune_scorpion: 0.78, crusher: 0.55, archon_tesla: 0.65, iron_lord: 0.52, gear_juggernaut: 0.56, moloch: 0.53, leviathan: 0.91, behemoth: 1.18, drowned_admiral: 0.92, crimson_cardinal: 1.06 },

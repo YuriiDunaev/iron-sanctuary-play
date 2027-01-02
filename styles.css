@@ -2625,9 +2625,6 @@ body.touch .crb-content em { margin: 8px 0 12px; font-size: 17px; }
   100% { opacity: 1; transform: translateX(0); }
 }
 
-.rc-key { color: #9c8b73; }
-.rc-val { color: #f5e6c8; }
-
 /* Boss trophies: what it gives, what it costs, what it does with another one */
 .tr-good, .tr-bad, .tr-pair { display: block; }
 .tr-good { color: #8be88f; }
@@ -3273,11 +3270,23 @@ body:has(#command-modal:not(.hidden)) #window-note {
 }
 .route-head { display: flex; align-items: baseline; gap: 20px; flex: none; color: #b7a88d; font-size: 20px; }
 .route-head h2 { margin: 0; font-family: var(--head-font); font-size: 44px; font-weight: 500; line-height: 1; color: #f2e7d0; }
-/* The text takes what it needs, equal in all cards; the pictures take the rest */
-.route-cards { display: grid; flex: 1; min-height: 0; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; column-gap: var(--gap); }
+/* The one place ahead: its view lies behind its name and the face of its boss, and fades to all sides */
+.trial-head { position: relative; isolation: isolate; display: grid; flex: none; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 20px; color: #cdbfa4; font-size: 20px; text-shadow: 0 1px 4px #000; }
+.trial-place { position: absolute; z-index: -1; inset: calc(-1 * var(--edge)) 4% -34px auto; width: min(76%, 850px); -webkit-mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.4) 26%, #000 48%, #000 66%, transparent); mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.4) 26%, #000 48%, #000 66%, transparent); }
+.trial-place img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 44%; filter: brightness(1.4); -webkit-mask-image: linear-gradient(0deg, transparent, #000 45%, #000 80%, transparent); mask-image: linear-gradient(0deg, transparent, #000 45%, #000 80%, transparent); }
+.trial-boss { width: 116px; height: 116px; margin: 0; box-sizing: border-box; border: 2px solid #a8803f; border-radius: 8px; }
+.trial-words { display: flex; flex-direction: column; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.trial-head h2 { margin: 0; font-family: var(--head-font); font-size: 40px; font-weight: 600; line-height: 1.1; color: #f2e7d0; }
+.trial-foe { color: #ffb59a; }
+.trial-trophy { display: grid; grid-template-columns: auto auto; column-gap: 12px; align-items: center; }
+.trial-trophy .trial-prize { grid-row: span 2; width: 64px; height: 64px; margin: 0; border-radius: 6px; }
+.trial-trophy span { align-self: end; font-size: 18px; }
+.trial-trophy b { align-self: start; font-weight: 400; color: var(--gold); }
+/* The words take what they need, equal in all cards; the pictures take the rest */
+.route-cards { position: relative; display: grid; flex: 1; min-height: 0; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) repeat(3, auto); column-gap: var(--gap); }
 .route-card {
   display: grid;
-  grid-row: span 2;
+  grid-row: span 4;
   grid-template-rows: subgrid;
   min-width: 0;
   padding: 0;
@@ -3292,59 +3301,77 @@ body:has(#command-modal:not(.hidden)) #window-note {
   cursor: pointer;
 }
 .route-card:hover, .route-card:focus-visible { outline: 3px solid var(--gold); outline-offset: -2px; box-shadow: 0 0 26px rgba(240, 190, 74, 0.28); }
-.rc-view { position: relative; min-height: 0; }
-.rc-scene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.rc-view::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, #1f1510, transparent 60%); }
-.rc-face { position: absolute; z-index: 1; left: 20px; bottom: -16px; width: 112px; height: 112px; margin: 0; box-sizing: border-box; border: 2px solid #a8803f; border-radius: 8px; }
-.rc-boss { position: absolute; z-index: 1; left: 150px; right: 12px; bottom: 6px; font-family: var(--head-font); font-size: 21px; font-weight: 500; line-height: 1.1; color: #ffb59a; text-shadow: 0 1px 4px #000; }
-.rc-body { display: flex; flex-direction: column; gap: 14px; padding: 34px 20px 22px; }
-.rc-place { font-family: var(--head-font); font-size: 25px; font-weight: 500; line-height: 1.1; }
-.route-card .rc-rows { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 11px 16px; align-items: baseline; font-size: 18px; line-height: 1.3; }
-.route-card .rc-key { flex: none; font-size: 17px; }
-.rc-val, .rc-place, .rc-boss { min-width: 0; overflow-wrap: anywhere; }
-.rc-val.good { color: #8be88f; }
-.rc-val.bad { color: #ff8f7d; }
-.rc-val.gold { color: var(--gold); }
+.trial-view { position: relative; min-height: 0; }
+.trial-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; -webkit-mask-image: linear-gradient(0deg, transparent, #000 30%); mask-image: linear-gradient(0deg, transparent, #000 30%); }
+.trial-name, .trial-hard, .trial-gift { min-width: 0; padding: 0 20px; overflow-wrap: anywhere; }
+.trial-name { padding-top: 10px; font-family: var(--head-font); font-size: 27px; font-weight: 600; line-height: 1.12; }
+.trial-hard { display: flex; flex-direction: column; gap: 3px; padding-top: 6px; font-size: 18px; line-height: 1.25; color: #ff8f7d; }
+.trial-gift { display: flex; align-items: center; gap: 12px; padding-top: 14px; padding-bottom: 16px; font-size: 18px; line-height: 1.2; color: #8be88f; }
+.trial-calm { color: #cdbfa4; }
+.trial-hard:has(+ .trial-gift:empty) { padding-bottom: 16px; } /* the Abyss has no reward on its cards */
+.trial-gift:empty { padding: 0; }
+.trial-gift img { flex: none; width: 60px; height: 60px; border-radius: 6px; object-fit: contain; }
 @media (max-height: 760px) {
-  .rc-face { width: 88px; height: 88px; }
-  .rc-boss { left: 124px; }
-  .rc-body { gap: 10px; padding: 26px 20px 16px; }
-  .route-card .rc-rows { gap: 7px 14px; font-size: 17px; }
+  .trial-boss { width: 84px; height: 84px; }
+  .trial-head h2 { font-size: 34px; }
+  .trial-gift { padding-top: 8px; padding-bottom: 10px; }
 }
 @media (max-height: 520px) {
   .route-window { padding-top: 14px; padding-bottom: 14px; }
   .route-head { gap: 14px; font-size: 15px; }
   .route-head h2 { font-size: 28px; }
-  .rc-face { left: 10px; bottom: -8px; width: 60px; height: 60px; }
-  .rc-boss { left: 80px; right: 6px; bottom: 3px; font-size: 15px; }
-  .rc-body { gap: 5px; padding: 14px 10px 8px; }
-  .rc-place { font-size: 18px; }
-  .route-card .rc-rows { gap: 3px 8px; font-size: 14px; line-height: 1.2; }
-  .route-card .rc-key { font-size: 14px; }
+  .trial-head { column-gap: 10px; font-size: 14px; }
+  .trial-place { bottom: -20px; }
+  .trial-boss { width: 56px; height: 56px; }
+  .trial-words { gap: 1px; }
+  .trial-head h2 { font-size: 23px; }
+  .trial-trophy { column-gap: 8px; }
+  .trial-trophy .trial-prize { width: 40px; height: 40px; }
+  .trial-trophy span { font-size: 14px; }
+  .trial-name, .trial-hard, .trial-gift { padding-left: 10px; padding-right: 10px; }
+  .trial-name { padding-top: 5px; font-size: 17px; }
+  .trial-hard { gap: 1px; padding-top: 2px; font-size: 14px; line-height: 1.2; }
+  .trial-gift { gap: 7px; padding-top: 4px; padding-bottom: 6px; font-size: 14px; }
+  .trial-gift img { width: 36px; height: 36px; }
 }
 @media (max-width: 760px) and (max-height: 520px) {
   .route-window { gap: 6px; padding: 10px max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)); }
   .route-cards { column-gap: 8px; }
   .route-head h2 { font-size: 24px; }
-  .rc-face { bottom: -6px; width: 48px; height: 48px; }
-  .rc-boss { left: 66px; font-size: 14px; }
-  .rc-body { gap: 3px; padding: 11px 8px 6px; }
-  .rc-place { font-size: 16px; }
-  .route-card .rc-rows { gap: 2px 6px; font-size: 13px; line-height: 1.15; }
-  .route-card .rc-key { font-size: 13px; }
+  .trial-head h2 { font-size: 21px; }
+  .trial-gift img { width: 30px; height: 30px; }
 }
 @media (max-width: 560px), (max-width: 760px) and (min-height: 521px), (max-width: 900px) and (min-height: 780px) {
   .route-window { gap: 8px; padding: 14px; }
   .route-head h2 { font-size: 32px; }
   .route-cards { grid-auto-flow: row; grid-template-rows: none; grid-auto-rows: minmax(0, 1fr); row-gap: var(--gap); }
-  .route-card { grid-row: auto; grid-template: minmax(0, 1fr) / 33% minmax(0, 1fr); }
-  .rc-view::after { background: linear-gradient(0deg, #1f1510, transparent 70%); }
-  .rc-face { left: 10px; bottom: 44px; width: 72px; height: 72px; }
-  .rc-boss { left: 10px; right: 6px; bottom: 8px; font-size: 15px; }
-  .rc-body { justify-content: center; gap: 4px; padding: 4px 8px; }
-  .rc-place { font-size: 19px; }
-  .route-card .rc-rows { gap: 3px 7px; font-size: 14px; line-height: 1.15; }
-  .route-card .rc-key { font-size: 14px; }
+  .route-card { grid-row: auto; grid-template: 1fr auto auto auto 1fr / 44% minmax(0, 1fr); }
+  .trial-head { grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; font-size: 15px; }
+  .trial-place { right: -14px; width: calc(100% + 28px); -webkit-mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.35) 62%, #000 88%); mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.35) 62%, #000 88%); }
+  .trial-place img { object-position: 50% 30%; }
+  .trial-boss { grid-row: span 2; width: 72px; height: 72px; }
+  .trial-words { gap: 2px; }
+  .trial-head h2 { font-size: 23px; }
+  .trial-trophy { display: flex; grid-column: 2; gap: 6px; }
+  .trial-trophy .trial-prize { display: none; }
+  .trial-trophy span { font-size: 15px; }
+  .trial-view { grid-row: 1 / -1; }
+  .trial-view img { -webkit-mask-image: linear-gradient(90deg, #000 64%, transparent); mask-image: linear-gradient(90deg, #000 64%, transparent); }
+  .trial-name, .trial-hard, .trial-gift { grid-column: 2; padding: 0 12px 0 6px; }
+  .trial-name { grid-row: 2; font-size: 19px; }
+  .trial-hard { grid-row: 3; padding-top: 3px; font-size: 14px; }
+  .trial-gift { grid-row: 4; gap: 8px; padding-top: 9px; font-size: 15px; }
+  .trial-gift img { width: 40px; height: 40px; }
+}
+@media (min-width: 561px) and (max-width: 900px) and (min-height: 780px) {
+  .trial-head { font-size: 19px; }
+  .trial-boss { width: 104px; height: 104px; }
+  .trial-head h2 { font-size: 34px; }
+  .trial-trophy span { font-size: 19px; }
+  .trial-name { font-size: 27px; }
+  .trial-hard { font-size: 18px; }
+  .trial-gift { font-size: 18px; }
+  .trial-gift img { width: 56px; height: 56px; }
 }
 
 /* ==================== NEW LEVEL, TROPHY, PAUSE (specs/new-look, 4) ==================== */
@@ -4112,11 +4139,6 @@ body.touch .forge-cell > i { top: 4px; right: 5px; font-size: 15px; }
   .skill-tile .tank-card-pic { width: 54px; height: 54px; }
 }
 @media (min-width: 561px) and (max-width: 900px) and (min-height: 780px) {
-  .rc-body { gap: 9px; padding: 8px 18px; }
-  .rc-place { font-size: 23px; }
-  .route-card .rc-rows { gap: 6px 12px; font-size: 17px; }
-  .route-card .rc-key { font-size: 16px; }
-  .rc-boss { font-size: 17px; }
   .forge-stop > .gear-pick { grid-template-columns: 104px minmax(0, 1fr); gap: 8px 18px; padding: 12px 18px; }
   .forge-stop .gp-picture { width: 104px; height: 104px; }
   .forge-stop .gp-text { gap: 6px; }
@@ -4159,11 +4181,6 @@ body.touch .forge-cell > i { top: 4px; right: 5px; font-size: 15px; }
   .cube-stage { --tile: 48px; --cube: 72px; --out: 56px; }
   .route-window { gap: 4px; padding-top: 8px; padding-bottom: 8px; }
   .route-head h2 { font-size: 24px; }
-  .rc-view { min-height: 40px; }
-  .rc-face { bottom: 0; width: 38px; height: 38px; }
-  .rc-boss { left: 56px; }
-  .rc-body { gap: 3px; padding: 5px 10px 5px; }
-  .route-card .rc-rows { gap: 1px 8px; line-height: 1.15; }
   .pick-window { padding-top: 6px; padding-bottom: 6px; gap: 6px; }
   .trophy-card { padding: 5px 10px; line-height: 1.2; }
   .trophy-card .pick-pic { width: 44px; height: 44px; }
@@ -4269,9 +4286,6 @@ body.pad #build-bar .bp-btn.active { border-color: #ffd85e; background: #4a2f14;
   html:not([lang="ru"]) :is(.diff-text b, .diff-text span) { line-height: 1; } /* three lines in one row of the list */
 }
 @media (max-height: 310px) {
-  html:not([lang="ru"]) .route-card .rc-rows { display: block; } /* the sign and its words in one line, the whole width of the card */
-  html:not([lang="ru"]) .route-card .rc-key { margin-right: 6px; }
-  html:not([lang="ru"]) .route-card .rc-val::after { content: '\A'; white-space: pre; }
   html:not([lang="ru"]) #gear-pick .gp-picture { display: none; } /* the chosen thing is right above */
   html:not([lang="ru"]) .pick-card:not(.trophy-card) { padding: 8px 10px; }
   html:not([lang="ru"]) .pick-card:not(.trophy-card) .pick-pic { height: 64px; }

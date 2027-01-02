@@ -1062,12 +1062,12 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
   };
 
-  // Campaign Route Node Bonuses (shown on 2-3 floor Campaign Route Map!)
+  // The rewards of a path. worth: the dearer one goes to the harder path (specs/choose-the-trial/). pic: its picture on the card
   IS.ROUTE_BONUSES = [
-    { id: 'camp',  name: say('Привал'), word: say('Ремонт танка и Орла'),       color: '#6eff80', desc: say('Ремонт танка, Орлу +350 HP, +1 ремкомплект') },
-    { id: 'vault', name: say('Тайник'), word: say('Золотой сундук'),       color: '#ffd85e', desc: say('Золотой сундук, золото +25%') },
-    { id: 'forge', name: say('Полевая кузница'), word: say('Скидка в кузнице'), color: '#ff9c38', desc: say('Цены в кузнице −30%, стены починены') },
-    { id: 'elite', name: say('Элитный Бой'), word: say('Уникальная вещь у стража'),  color: '#d97aff', desc: say('Уникальный предмет у стража') }
+    { id: 'camp', worth: 2, pic: 'tab_repair',  name: say('Привал'), word: say('Ремонт танка и Орла'),       color: '#6eff80', desc: say('Ремонт танка, Орлу +350 HP, +1 ремкомплект') },
+    { id: 'vault', worth: 3, pic: 'item_chest', name: say('Тайник'), word: say('Золотой сундук'),       color: '#ffd85e', desc: say('Золотой сундук, золото +25%') },
+    { id: 'forge', worth: 1, pic: 'tab_forge', name: say('Полевая кузница'), word: say('Скидка в кузнице'), color: '#ff9c38', desc: say('Цены в кузнице −30%, стены починены') },
+    { id: 'elite', worth: 4, pic: 'item_forge_reactor', name: say('Элитный Бой'), word: say('Уникальная вещь у стража'),  color: '#d97aff', desc: say('Уникальный предмет у стража') }
   ];
 
   IS.TANK_UPGRADES = [
@@ -1845,7 +1845,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     { id: 'double_patrol',     name: say('Двойной Штурм'), word: say('Вдвое больше налётов, больше золота'),      icon: '🚨', desc: say('Двойные налёты, волны и золото +35%') }
   ];
 
-  // word: what a route card says about the rule. cost and gain with the numbers are in the hint over it;
+  // word: what a route card says about the rule, only its cost. weight: how hard it is, so the harder path gets the dearer reward. cost and gain with the numbers are in the hint over it;
   // verify_balance.js compares them with the rule.
   IS.RIFT_MODIFIERS = [
     {
@@ -1858,8 +1858,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'mirror_ricochet',
+      weight: 1,
       name: say('Зеркальный Рикошет'),
-      word: say('Снаряды рикошетят, редких вещей больше'),
+      word: say('Снаряды рикошетят'),
       icon: '🪞',
       cost: say('Все снаряды дважды отскакивают от стали'),
       gain: say('Редкие вещи чаще, золото +25%'),
@@ -1867,8 +1868,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'glass_world',
+      weight: 3,
       name: say('Стеклянный Мир'),
-      word: say('Урон у всех вдвое выше, опыта больше'),
+      word: say('Урон у всех вдвое выше'),
       icon: '💎',
       cost: say('Весь урон ×2.2: и ваш, и вражеский'),
       gain: say('Опыт +60%, золото +50%'),
@@ -1876,6 +1878,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'blood_pact',
+      weight: 3,
       name: say('Кровавый Договор'),
       word: say('Танк чинят только убийства'),
       icon: '🩸',
@@ -1885,8 +1888,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'breakout',
+      weight: 3,
       name: say('Прорыв из Окружения'),
-      word: say('Старт в тылу врага, сундуков больше'),
+      word: say('Старт в тылу врага'),
       icon: '🚨',
       cost: say('Старт у портала, в тылу врага'),
       gain: say('2 золотых сундука, опыт +45%'),
@@ -1894,8 +1898,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'abyss_dark',
+      weight: 2,
       name: say('Затмение Бездны'),
-      word: say('Темно, враги крепче, опыта больше'),
+      word: say('Темно, враги крепче'),
       icon: '🌑',
       cost: say('Темно, у врагов +20% HP'),
       gain: say('Опыт +55%'),
@@ -1903,8 +1908,9 @@ window.IronSanctuary = window.IronSanctuary || {};
     },
     {
       id: 'iron_blitz',
+      weight: 2,
       name: say('Штурмовой Блиц'),
-      word: say('Враги быстрее, сундуков больше'),
+      word: say('Враги быстрее'),
       icon: '⚡',
       cost: say('Враги быстрее на 22%'),
       gain: say('2 золотых сундука, золото +60%'),

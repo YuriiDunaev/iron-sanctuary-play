@@ -727,8 +727,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     return this.crewDue(floor, true).pop() || null;
   };
 
-  // The places the three paths lead to: none that was seen in this run. By the seed and the places seen, so a reload
-  // and a Daily Run give the same ones. The road to floors 7-9 is one, and the paths differ by the task and the reward
+  // The place the three paths lead to: one that was not seen in this run. By the seed and the places seen, so a reload
+  // and a Daily Run give the same one. The paths differ by the trial and the reward (specs/choose-the-trial/)
   Game.prototype.placesTo = function (floor) {
     var late = IS.LATE_PLACES.find(function (t) { return t.floor === floor; });
     if (late) return [late.id, late.id, late.id];
@@ -738,7 +738,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var ids = (left.length ? left : between).map(function (t) {
       return { id: t.id, at: IS.RNG.at(key + t.id) };
     }).sort(function (a, b) { return a.at - b.at; }).map(function (d) { return d.id; });
-    return [0, 1, 2].map(function (i) { return ids[floor < 7 ? i % ids.length : 0]; });
+    return [ids[0], ids[0], ids[0]];
   };
 
   // A place with its boss. A late one takes the boss of a place that this run has not seen, and that place is then passed:
@@ -758,8 +758,11 @@ window.IronSanctuary = window.IronSanctuary || {};
       var places = this.placesTo(floor);
       row = row.map(function (node, i) { return Object.assign({}, node, { biomeId: places[i] }); });
     } else row = row.slice();
-    // After the last floor of a short raid there is no forge to be cheaper
-    if (this.isShortRun && floor === IS.SHORT.last) row.forEach(function (node) { if (node.bonusId === 'forge') node.bonusId = 'camp'; });
+    // After the last floor of a short raid there is no forge to be cheaper: the other three rewards
+    if (this.isShortRun && floor === IS.SHORT.last) {
+      var useful = IS.ROUTE_BONUSES.filter(function (b) { return b.id !== 'forge'; }).sort(function (a, b) { return a.worth - b.worth; });
+      row.forEach(function (node, i) { node.bonusId = useful[i].id; });
+    }
     var free = row.map(function (_, i) { return i; });
     Object.keys(IS.RARE_TASKS).forEach(function (id) {
       var rule = IS.RARE_TASKS[id];
@@ -769,7 +772,8 @@ window.IronSanctuary = window.IronSanctuary || {};
       row[at] = Object.assign({}, row[at], { modeId: id, bonusId: id === 'rescue' ? null : row[at].bonusId });
       // "Behind the enemy" starts at the portal, and there the run would be over at once
       if (id === 'run' && row[at].riftId === 'breakout') {
-        var rules = IS.RIFT_MODIFIERS.filter(function (r) { return r.id !== 'normal' && r.id !== 'breakout'; });
+        var behind = IS.RIFT_MODIFIERS.find(function (r) { return r.id === 'breakout'; });
+        var rules = IS.RIFT_MODIFIERS.filter(function (r) { return r !== behind && r.weight === behind.weight && !row.some(function (n) { return n.riftId === r.id; }); });
         row[at].riftId = rules[Math.floor(IS.RNG.at((self.runSeed || 'RESUME') + '|rare|rule' + floor) * rules.length)].id;
       }
     });
@@ -1940,27 +1944,29 @@ window.IronSanctuary = window.IronSanctuary || {};
     var nonStartBiomes = IS.FLOOR_THEMES.filter(function (t) { return t.id !== 'catacombs'; });
     var modes = ['altars', 'siege', 'escort', 'forges', 'hunt'];
     var specials = IS.RIFT_MODIFIERS.slice(1);
-    var bonuses = IS.ROUTE_BONUSES || [];
+    var draw = function (pool) { return pool.splice(Math.floor(IS.RNG.next() * pool.length), 1)[0]; };
 
     for (var fl = 2; fl < finalFloor; fl++) {
       var bPool = nonStartBiomes.slice();
       var mPool = modes.slice();
-      var rPool = specials.slice();
+      var rPool = specials.slice(), gifts = IS.ROUTE_BONUSES.slice();
+      // The first path has no rule, the harder rule is on the last one; three different rewards, the dearer for the harder path
+      var rules = [IS.RIFT_MODIFIERS[0]].concat([draw(rPool), draw(rPool)].sort(function (a, b) { return a.weight - b.weight; }));
+      draw(gifts);
+      gifts.sort(function (a, b) { return a.worth - b.worth; });
       var row = [];
       for (var c = 0; c < 3; c++) {
         var bIdx = Math.floor(IS.RNG.next() * bPool.length);
         var biome = bPool.splice(bIdx, 1)[0] || IS.FLOOR_THEMES[(fl + c) % IS.FLOOR_THEMES.length];
         var mIdx = Math.floor(IS.RNG.next() * mPool.length);
         var modeId = mPool.splice(mIdx, 1)[0] || 'altars';
-        var rift = (c === 0) ? IS.RIFT_MODIFIERS[0] : (rPool.splice(Math.floor(IS.RNG.next() * rPool.length), 1)[0] || IS.RIFT_MODIFIERS[0]);
-        var bonus = bonuses.length ? bonuses[Math.floor(IS.RNG.next() * bonuses.length)] : null;
         row.push({
           floor: fl,
           col: c,
           biomeId: biome.id,
           modeId: modeId,
-          riftId: rift.id,
-          bonusId: bonus ? bonus.id : null
+          riftId: rules[c].id,
+          bonusId: gifts[c].id
         });
       }
       graph[fl] = row;

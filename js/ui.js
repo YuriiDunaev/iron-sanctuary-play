@@ -1962,121 +1962,108 @@ window.IronSanctuary = window.IronSanctuary || {};
     this.openForge();
   };
 
-  // One card of the route: the place, its boss, the task, the reward, the rule (and the mutation in the Abyss).
-  // Words only; the numbers are in the hint over a line
-  function routeCardHtml(c) {
-    var row = function (label, text, cls, hint) {
-      return '<span class="rc-key">' + label + '</span><span class="rc-val ' + cls + '"' + (hint ? ' title="' + hint + '"' : '') + '>' + text + '</span>';
-    };
-    return '<span class="rc-view">' +
-        (c.biome ? '<img class="rc-scene" src="assets/icons/biome_' + ((c.biome.views || [])[c.at] || c.biome.layout) + '.webp" alt="" draggable="false">' : '') +
-        (c.boss ? IS.Icons.boss(c.boss.id, 'rc-face') + '<b class="rc-boss">' + c.boss.name + '</b>' : '') +
-      '</span><span class="rc-body"><b class="rc-place">' + (c.biome ? c.biome.name : c.rift.name) + '</b><span class="rc-rows">' +
-        row(say('Задача'), (IS.FLOOR_MODES[c.modeId] || IS.FLOOR_MODES.altars).goal, '') +
-        (c.bonus ? row(say('Награда'), c.bonus.word, 'good', c.bonus.desc) : '') +
-        (c.trophy ? row(say('Трофей'), c.trophy.name, 'gold', c.trophy.gain + '. ' + c.trophy.cost) : '') +
-        (c.rift.id === 'normal' ? '' : row(say('Правило'), c.rift.word, 'bad', c.rift.cost + '. ' + c.rift.gain)) +
-        (c.mutation ? row(say('Мутация'), c.mutation.word, 'bad', c.mutation.desc) : '') +
-      '</span></span>';
+  // The one place ahead: its view, its boss and his trophy, if the player does not have it yet.
+  // A late floor and the last one have three views, each raid shows one of them
+  function trialHeadHtml(c) {
+    var views = c.place.views || [c.place.layout];
+    return '<span class="trial-place"><img src="assets/icons/biome_' + views[Math.floor(c.at * views.length)] + '.webp" alt="" draggable="false"></span>' +
+      IS.Icons.boss(c.boss.id, 'trial-boss') +
+      '<div class="trial-words"><span class="trial-floor">' + c.floor + '</span><h2>' + c.place.name + '</h2><span class="trial-foe">' + c.foe + '</span></div>' +
+      (c.trophy ? '<div class="trial-trophy" title="' + c.trophy.gain + '. ' + c.trophy.cost + '">' + IS.Icons.trophy(c.trophy.id, 'trial-prize') +
+        '<span>' + say('Трофей') + '</span><b>' + c.trophy.name + '</b></div>' : '');
+  }
+
+  // One card: the trial, what makes it harder and the reward. Words only; the numbers are in the hint over a line
+  function trialCardHtml(c) {
+    var hard = function (text, hint) { return '<span' + (hint ? ' title="' + hint + '"' : '') + '>' + text + '</span>'; };
+    return '<span class="trial-view"><img src="assets/icons/trial_' + c.modeId + '.webp" alt="" draggable="false"></span>' +
+      '<b class="trial-name">' + (IS.FLOOR_MODES[c.modeId] || IS.FLOOR_MODES.altars).goal + '</b>' +
+      '<span class="trial-hard">' + (c.modeId === 'run' ? '<span class="trial-calm">' + say('Без босса') + '</span>' : '') +
+        (c.rift.id === 'normal' ? '' : hard(c.rift.word, c.rift.cost + '. ' + c.rift.gain)) +
+        (c.mutation ? hard(c.mutation.word, c.mutation.desc) : '') + '</span>' +
+      '<span class="trial-gift">' + (c.gift ? '<img src="' + c.gift.src + '" alt="" draggable="false"><span title="' + c.gift.desc + '">' + c.gift.word + '</span>' : '') + '</span>';
   }
 
   UIManager.prototype.openRiftChoiceModal = function () {
-    var self = this;
-    var g = this.game;
+    var self = this, g = this.game;
     if (this.riftOpen) return;
     this.closeModals();
-    var plan = IS.Lessons.plannedFloor(g, g.map.floor + 1);
+    var nextFl = g.map.floor + 1, last = IS.CAMPAIGN_FLOORS || 10;
+    var plan = IS.Lessons.plannedFloor(g, nextFl);
     if (plan) {
-      g.loadFloor(g.map.floor + 1, IS.RIFT_MODIFIERS[0], plan.modeId, null, plan.biomeId, { routeBonusId: plan.bonusId });
+      g.loadFloor(nextFl, IS.RIFT_MODIFIERS[0], plan.modeId, null, plan.biomeId, { routeBonusId: plan.bonusId });
       return;
     }
     this.riftOpen = true;
     this.clearBanners(); // a late banner would cover the heading
-    var nextFl = g.map.floor + 1;
-    var finalFloor = IS.CAMPAIGN_FLOORS || 10;
-    document.getElementById('rift-next-floor').textContent = g.floorLabel(nextFl, 1, g.isShortRun);
-    document.getElementById('rift-sub').textContent = nextFl > finalFloor ? say('Бездна. Выберите путь') : say('Выберите путь');
 
-    // Pull planned Campaign Route nodes for Floors 2..10, or roll fresh Abyss cards for Floor 11+!
+    var row = nextFl <= last && g.routeRow(nextFl), abyss = !row;
+    var ways = row ? row.map(function (node) { return self._plannedTrial(node, nextFl); }) : this._abyssTrials(nextFl);
+    var place = ways[0].place, boss = IS.BOSSES[nextFl >= last ? 'iron_lord' : place.bossId]; // the chimera of the Abyss is the Iron Lord too
+    document.getElementById('rift-head').innerHTML = trialHeadHtml({
+      place: place, boss: boss,
+      floor: abyss ? say('Бездна, этаж {n}. Выберите испытание', { n: nextFl }) : say('{floor}. Выберите испытание', { floor: g.floorLabel(nextFl, 1, g.isShortRun) }),
+      foe: abyss ? say('Химера: {name}', { name: boss.name }) : say('Босс: {name}', { name: boss.name }),
+      trophy: g.ownTrophyOf(nextFl, place.bossId),
+      at: IS.RNG.at((g.runSeed || 'RESUME') + '|view|' + nextFl)
+    });
     var cardsEl = document.getElementById('rift-cards');
     cardsEl.innerHTML = '';
-    var availMuts = IS.ABYSS_MUTATIONS.filter(function (m) { return !g.abyssMutations[m.id]; });
-
-    var routeRow = nextFl <= finalFloor && g.routeRow(nextFl);
-    if (routeRow) {
-      // A trophy helps to choose only when the paths have different bosses: the last floor has one for all
-      var ownTrophies = routeRow.map(function (node) {
-        var theme = g.placeOf(node.biomeId);
-        return g.ownTrophyOf(nextFl, theme.bossId);
-      });
-      var sameTrophy = routeRow.length > 1 && ownTrophies.every(function (t) { return t === ownTrophies[0]; });
-      // All paths to floors 7-10 lead to one place, so each card shows another corner of it: views. Of different places, each shows its main one
-      var samePlace = routeRow.every(function (node) { return node.biomeId === routeRow[0].biomeId; });
-      for (var ri2 = 0; ri2 < routeRow.length; ri2++) {
-        (function (node, at) {
-          var rift = (IS.Lessons.open(g, 'rules') && IS.RIFT_MODIFIERS.find(function (r) { return r.id === node.riftId; })) || IS.RIFT_MODIFIERS[0];
-          var modeId = node.modeId || 'altars';
-          var biome = g.placeOf(node.biomeId);
-          var bonus = IS.ROUTE_BONUSES && IS.ROUTE_BONUSES.find(function (x) { return x.id === node.bonusId; });
-          if (modeId === 'rescue') bonus = { word: g.joinsOn(nextFl).skilled, desc: say('Сядет в танк уже обученным: первый навык можно выбрать сразу') };
-          var bossObj = IS.BOSSES[(nextFl === finalFloor) ? 'iron_lord' : biome.bossId];
-          var card = document.createElement('button');
-          card.className = 'route-card';
-          card.innerHTML = routeCardHtml({ at: samePlace ? at : 0, modeId: modeId, rift: rift, biome: biome, boss: modeId === 'run' ? null : bossObj, bonus: bonus, trophy: sameTrophy ? null : g.ownTrophyOf(nextFl, biome.bossId) });
-          card.onclick = function () {
-            self.riftOpen = false;
-            self.els.riftModal.classList.add('hidden');
-            g.loadFloor(nextFl, rift, modeId, null, biome.id, { routeBonusId: node.bonusId });
-          };
-          cardsEl.appendChild(card);
-        })(routeRow[ri2], ri2);
-      }
-      this.els.riftModal.classList.remove('hidden');
-      return;
-    }
-
-    // The boss of a floor of the Abyss is the same on every path, so its trophy is not on the cards: it decides nothing
-    // Endless Abyss (Floor 11+) procedural Rift & Mutation roll (cached per floor!)
-    if (!this._riftCache || this._riftCache.floor !== nextFl) {
-      // Three random ones; in a Daily Run the order comes from its seed, equal for everyone
-      var deal = function (list, count) {
-        return list.map(function (x) {
-          return { x: x, at: g.fairDaily ? IS.RNG.at(g.runSeed + '|route|' + nextFl + '|' + (x.id || x)) : Math.random() };
-        }).sort(function (a, b) { return a.at - b.at; }).slice(0, count).map(function (d) { return d.x; });
+    ways.forEach(function (way) {
+      var card = document.createElement('button');
+      card.className = 'route-card';
+      card.innerHTML = trialCardHtml(way);
+      card.onclick = function () {
+        self.riftOpen = false;
+        self.els.riftModal.classList.add('hidden');
+        g.loadFloor(nextFl, way.rift, way.modeId, way.mutation ? way.mutation.id : null, place.id, way.bonusId === undefined ? undefined : { routeBonusId: way.bonusId });
       };
-      var chosenModes = deal(['siege', 'escort', 'forges', 'hunt', 'altars', 'hq', 'run'].filter(function (m) { return m !== g.floorMode && !(m === 'run' && g.rareDone.run); }), 3);
-      var picks = [IS.RIFT_MODIFIERS[0]].concat(deal(IS.RIFT_MODIFIERS.slice(1), 2));
-      // The run for the portal cannot start behind the enemy: it takes the path without a rule
-      var runAt = chosenModes.indexOf('run');
-      if (runAt > 0 && picks[runAt].id === 'breakout') {
-        chosenModes[runAt] = chosenModes[0];
-        chosenModes[0] = 'run';
-      }
-      var curThemeId = (g.map && g.map.theme && g.map.theme.id) || 'catacombs';
-      var chosenBiomes = deal(IS.FLOOR_THEMES.filter(function (th) { return th.id !== curThemeId; }), 3);
-      this._riftCache = { floor: nextFl, picks: picks, chosenModes: chosenModes, availMuts: availMuts, chosenBiomes: chosenBiomes };
-    }
-    var picks = this._riftCache.picks;
-    var chosenModes = this._riftCache.chosenModes;
-    var cachedMuts = this._riftCache.availMuts;
-    var chosenBiomes = this._riftCache.chosenBiomes || [];
-
-    for (var i = 0; i < picks.length; i++) {
-      (function (rift, modeId, mut, biome) {
-        IS.Sprites.place(biome.layout); // the next place of the Abyss is known only now
-        var card = document.createElement('button');
-        card.className = 'route-card';
-        card.innerHTML = routeCardHtml({ modeId: modeId, rift: rift, biome: biome, mutation: mut });
-        card.onclick = function () {
-          self.riftOpen = false;
-          self.els.riftModal.classList.add('hidden');
-          g.loadFloor(nextFl, rift, modeId, mut ? mut.id : null, biome ? biome.id : null);
-        };
-        cardsEl.appendChild(card);
-      })(picks[i], chosenModes[i] || 'altars', cachedMuts[i % Math.max(1, cachedMuts.length)] || null, chosenBiomes[i] || null);
-    }
-
+      cardsEl.appendChild(card);
+    });
     this.els.riftModal.classList.remove('hidden');
+  };
+
+  // A path of the campaign, from the graph of the raid
+  UIManager.prototype._plannedTrial = function (node, floor) {
+    var g = this.game, modeId = node.modeId || 'altars', gift = IS.ROUTE_BONUSES.find(function (b) { return b.id === node.bonusId; });
+    if (gift) gift = { src: 'assets/icons/' + gift.pic + '.png', word: gift.word, desc: gift.desc };
+    if (modeId === 'rescue') {
+      var role = g.joinsOn(floor), man = IS.crewOf(g.player.classId).find(function (m) { return m.id === role.id; });
+      gift = { src: IS.Icons.crewSrc(man), word: role.skilled, desc: say('Сядет в танк уже обученным: первый навык можно выбрать сразу') };
+    }
+    return {
+      place: g.placeOf(node.biomeId), modeId: modeId, gift: gift, bonusId: node.bonusId,
+      rift: (IS.Lessons.open(g, 'rules') && IS.RIFT_MODIFIERS.find(function (r) { return r.id === node.riftId; })) || IS.RIFT_MODIFIERS[0]
+    };
+  };
+
+  // The paths of the Abyss are dealt when its window opens, and stay the same until the floor is entered
+  UIManager.prototype._abyssTrials = function (floor) {
+    var g = this.game;
+    if (this._riftCache && this._riftCache.floor === floor) return this._riftCache.ways;
+    // Random ones; in a Daily Run the order comes from its seed, equal for everyone
+    var deal = function (list, count) {
+      return list.map(function (x) {
+        return { x: x, at: g.fairDaily ? IS.RNG.at(g.runSeed + '|route|' + floor + '|' + (x.id || x)) : Math.random() };
+      }).sort(function (a, b) { return a.at - b.at; }).slice(0, count).map(function (d) { return d.x; });
+    };
+    var modes = deal(['siege', 'escort', 'forges', 'hunt', 'altars', 'hq', 'run'].filter(function (m) { return m !== g.floorMode && !(m === 'run' && g.rareDone.run); }), 3);
+    var rules = [IS.RIFT_MODIFIERS[0]].concat(deal(IS.RIFT_MODIFIERS.slice(1), 2).sort(function (a, b) { return a.weight - b.weight; }));
+    // The run for the portal cannot start behind the enemy: it takes the path without a rule
+    var runAt = modes.indexOf('run');
+    if (runAt > 0 && rules[runAt].id === 'breakout') {
+      modes[runAt] = modes[0];
+      modes[0] = 'run';
+    }
+    var here = (g.map.theme && g.map.theme.id) || 'catacombs';
+    var place = deal(IS.FLOOR_THEMES.filter(function (t) { return t.id !== here; }), 1)[0];
+    IS.Sprites.place(place.layout); // the next place of the Abyss is known only now
+    var mutations = IS.ABYSS_MUTATIONS.filter(function (m) { return !g.abyssMutations[m.id]; });
+    var ways = rules.map(function (rift, i) {
+      return { place: place, modeId: modes[i], rift: rift, mutation: mutations[i % Math.max(1, mutations.length)] || null };
+    });
+    this._riftCache = { floor: floor, ways: ways };
+    return ways;
   };
 
   // ==================== HUD UPDATE (THROTTLED ~15Hz FOR SILKY 60 FPS!) ====================

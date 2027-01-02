@@ -76,6 +76,8 @@
     { id: 'escort', floor: 6, mode: true },
 
     { id: 'tree', floor: 7, text: say('Выберите ветку танка: P'), el: 'btn-command', when: function (g) { return g.player.canSpendTreePoint(); } },
+    { id: 'sly', floor: 7, text: say('Вас отвлекают. Второй отряд идёт к Орлу'),
+      when: function (g) { var s = g.raid && g.raid.sly; return !!s && (s.shown > 0 || s.dust > 0); } },
     { id: 'trophies', floor: 7 },
     { id: 'gunner', floor: 7 },
     { id: 'cryo', floor: 7, enemy: true, text: say('Крио-Страж замедляет. Уходите тараном'), when: type('cryo') },

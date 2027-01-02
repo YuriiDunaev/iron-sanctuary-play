@@ -1234,7 +1234,21 @@ window.IronSanctuary = window.IronSanctuary || {};
     repair: 0.25,     // one repair in the forge
     whole: 0.1,       // lost no more on a floor: he is whole, and there is a find for it
     cracked: 0.67,    // below these shares his picture changes
-    broken: 0.34
+    broken: 0.34,
+    // The sly raid (specs/sly-raid/): a decoy holds the player, thieves go to the Eagle from the other side. Seconds and px
+    sly: {
+      power: 7,                               // of the floor, from which they come
+      near: 700,                              // a player so near to the Eagle cannot be lured away from him
+      second: 3,                              // the second wall falls so long after the first: while the decoy is still on its way
+      dust: 1,                                // and the thieves come out so much later
+      shown: 3,                               // the arrow points at the second breach
+      hold: 12,                               // the decoy goes on so long after the meeting
+      meets: 430, away: 650, home: 500,       // it has met him; he has left it; he is with the Eagle already
+      back: 220, keep: 290,                   // it backs off from the nearer one and comes up to the farther one
+      slow: 0.85,                             // and backs off no faster than this share of the speed of the tank
+      thieves: { easy: 1, normal: 2, hard: 2 }, most: 3,
+      heard: 420                              // the noise of the second wall is never farther away
+    }
   };
 
   // «Маяк» (specs/beacon-light): the lamps in the floor stand where the repair of the tank ends

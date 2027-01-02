@@ -3834,7 +3834,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // What stands over an enemy begins here: over an elite higher, clear of the part on its stern
   Renderer.prototype._signTop = function (e) {
-    return e.y - e.radius - (e.tier === 'champion' || e.tier === 'unique' ? 9 : 0) - (e.leads ? MAST.signs : 0);
+    return e.y - e.radius - (e.tier === 'champion' || e.tier === 'unique' ? 9 : 0) - (e.leads || e.leadsRaid ? MAST.signs : 0);
   };
 
   // The part of an elite, in the axes of the hull or, onGun, of the turret
@@ -3986,7 +3986,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       this._drawBossLife(ctx, e, now, scale, come);
     }
 
-    if (e.leads) this._drawMast(ctx, e, ha, scale, hit, now);
+    if (e.leads || e.leadsRaid) this._drawMast(ctx, e, ha, scale, hit, now);
 
     // Shielded elite bubble or Clock freeze crystal
     if (isFrozen && e.tier !== 'boss') {

@@ -2514,7 +2514,7 @@ window.IronSanctuary = window.IronSanctuary || {};
 
   // Where danger comes from next: the arrow and the minimap show it
   Game.prototype.dangerAt = function () {
-    return this.raidWarning || (this.siegePrepTimer > 0 && !this.siegeTriggered ? this.siegeDoor : null);
+    return this.raidWarning || (this.raid && this.raid.sly && this.raid.sly.shown > 0 ? this.raid.sly.door : null) || (this.siegePrepTimer > 0 && !this.siegeTriggered ? this.siegeDoor : null);
   };
 
   Game.prototype._spawnInteractiveProps = function (floorNum) {
@@ -5905,6 +5905,7 @@ window.IronSanctuary = window.IronSanctuary || {};
   // The next one is counted from the end of the last.
   Game.prototype._updatePatrols = function (dt) {
     var R = IS.EAGLE_RULES, next = this.raidWarning;
+    this._updateSly(dt); // it has begun and goes on also beside the boss
     // Waves and ambushes are the attack on the floors where the Eagle is the task
     if (this.map.portalOpen || (this.siegeTriggered && !this._hqStands()) || this.hq && this.hq.fallen || this.floorMode === 'siege' || this.floorMode === 'escort' || this.lava) {
       this.raidWarning = null;
@@ -5918,17 +5919,19 @@ window.IronSanctuary = window.IronSanctuary || {};
       }
       return;
     }
-    if (this.enemies.some(function (e) { return e.raider; })) return;
+    if (this.enemies.some(function (e) { return e.raider; }) || this._thievesToCome()) return;
     if (this.raidNo && this.getPowerLevel() === 1) return; // floor 1 only shows what a raid is
     this.patrolTimer -= dt;
     if (this.patrolTimer > 0 || this.enemies.length >= IS.ENEMY_DENSITY.patrolLimit) return;
     this.patrolTimer = Math.round(R.pause * (this._doubleRaid() ? 0.72 : 1));
     this.raidNo++;
     this.eagleSaid = this.time;
-    this.raidWarning = Object.assign(this._raidDoor(), { left: R.warn });
+    var sly = this._slyDoors();
+    this.raidWarning = sly ? Object.assign(sly.first, { left: R.warn, sly: sly.second }) : Object.assign(this._raidDoor(), { left: R.warn });
     IS.Sound.playBossHorn();
     if (!IS.Lessons.saysNext(this, 'eagle') && !IS.Lessons.saysNext(this, 'raid')) {
-      this.ui.showBanner(this.raidWarning.hq ? say('Из штаба вышел отряд к Орлу') : { left: say('Отряд прорывается к Орлу слева'), right: say('Отряд прорывается к Орлу справа'), front: say('Отряд врага идёт к Орлу') }[this.raidWarning.side], 'danger');
+      if (sly) this.ui.showBanner(sly.first.side === 'left' ? say('Враги прорываются слева') : say('Враги прорываются справа'), 'danger'); // not "to the Eagle": the line does not lie
+      else this.ui.showBanner(this.raidWarning.hq ? say('Из штаба вышел отряд к Орлу') : { left: say('Отряд прорывается к Орлу слева'), right: say('Отряд прорывается к Орлу справа'), front: say('Отряд врага идёт к Орлу') }[this.raidWarning.side], 'danger');
     }
   };
 
@@ -5948,8 +5951,9 @@ window.IronSanctuary = window.IronSanctuary || {};
   };
 
   // A place in one of the side walls, far from the Eagle, with a way to him. A raid comes from out of sight; a wave is
-  // announced long before, so its place does not depend on the player and the size of the screen (Daily Run)
-  Game.prototype._doorAt = function (sides, key, inSight) {
+  // announced long before, so its place does not depend on the player and the size of the screen (Daily Run).
+  // to: the nearest places to it, and not to the Eagle
+  Game.prototype._doorAt = function (sides, key, inSight, to) {
     var m = this.map, eagle = m.getEagleWorldPos(), p = this.player, flow = m.buildFlowField(eagle.x, eagle.y, true);
     for (var i = 0; i < sides.length; i++) {
       var c = sides[i] === 'left' ? 1 : m.cols - 2, step = sides[i] === 'left' ? 1 : -1, found = [];
@@ -5968,14 +5972,15 @@ window.IronSanctuary = window.IronSanctuary || {};
         }
       }
       if (!found.length) continue;
-      found.sort(function (a, b) { return a.way - b.way || a.r - b.r; });
-      return found[Math.floor(IS.RNG.at(key + '|door') * Math.ceil(found.length / 2))]; // one of the nearer half
+      var far = function (d) { return to ? U.dist(d.x, d.y, to.x, to.y) : d.way; };
+      found.sort(function (a, b) { return far(a) - far(b) || a.r - b.r; });
+      return found[Math.floor(IS.RNG.at(key + '|door') * (to ? Math.min(3, found.length) : Math.ceil(found.length / 2)))]; // one of the nearer half
     }
     return null;
   };
 
-  // The wall falls in
-  Game.prototype._breach = function (door) {
+  // The wall falls in. heard: not farther away than so many px for the ear
+  Game.prototype._breach = function (door, heard) {
     var last = this.breaches[this.breaches.length - 1];
     if (door.side === 'front' || (last && last.x === door.x && last.y === door.y)) return;
     for (var k = 0; k <= door.dig; k++) {
@@ -5983,7 +5988,8 @@ window.IronSanctuary = window.IronSanctuary || {};
     }
     this.breaches.push({ side: door.side, x: door.x, y: door.y });
     this.spawnParticles(door.x, door.y, '#8a7a68', 26, 190);
-    IS.Sound.at(door.x, door.y).playExplosion(true);
+    var p = this.player, near = heard ? Math.min(1, heard / (U.dist(door.x, door.y, p.x, p.y) || 1)) : 1;
+    IS.Sound.at(p.x + (door.x - p.x) * near, p.y + (door.y - p.y) * near).playExplosion(true);
     this.eagleFlowTimer = 0;
   };
 
@@ -5991,33 +5997,52 @@ window.IronSanctuary = window.IronSanctuary || {};
     return this._findFreeSpotNear(door.x + door.step * TS * Math.min(i, door.dig + 1), door.y, 26);
   };
 
+  Game.prototype._raidCount = function () {
+    return Math.min(3, 1 + Math.floor(this.map.floor / 2)) * (this._doubleRaid() ? 2 : 1) + IS.ENEMY_DENSITY.raidExtra;
+  };
+
+  Game.prototype._raidKind = function () {
+    var type = this._pickEnemyType(this.map.floor);
+    return type === 'mortar' || type === 'kamikaze' ? 'soldier' : type;
+  };
+
+  // pick: says { type, tier } once the place is found
+  Game.prototype._addRaider = function (door, i, pick) {
+    var en = this._fairFoe('raid' + this.raidNo, function () {
+      var at = door.side === 'front' ? this._findFreeSpotNear(door.x + (i - 1) * 42, door.y, 24) : this._byDoor(door, i), is = pick.call(this);
+      return new IS.EnemyTank(at.x, at.y, is.type, this.map.floor, is.tier, (this.activeRift && this.activeRift.mods) || {});
+    });
+    en.uid = this.entitySeq++;
+    en.targetEagle = true;
+    en.raider = true;
+    en.raidNo = this.raidNo;
+    en.aggro = true;
+    this.enemies.push(en);
+    return en;
+  };
+
   Game.prototype._startRaid = function (door) {
-    var floor = this.map.floor, R = IS.EAGLE_RULES, rm = (this.activeRift && this.activeRift.mods) || {};
-    var count = Math.min(3, 1 + Math.floor(floor / 2)) * (this._doubleRaid() ? 2 : 1) + IS.ENEMY_DENSITY.raidExtra;
+    var floor = this.map.floor, R = IS.EAGLE_RULES, count = this._raidCount();
     this.raid = { no: this.raidNo, took: 0, share: this.getPowerLevel() === 1 ? R.lesson : R.raid[IS.difficultyRules(this.runDifficulty).id] };
     this._breach(door);
+    if (door.sly) {
+      this._startSly(door, count);
+      return;
+    }
     for (var i = 0; i < count; i++) {
-      var en = this._fairFoe('raid' + this.raidNo, function () {
-        var at = door.side === 'front' ? this._findFreeSpotNear(door.x + (i - 1) * 42, door.y, 24) : this._byDoor(door, i);
-        var type = this._pickEnemyType(floor);
-        if (type === 'mortar' || type === 'kamikaze') type = 'soldier';
-        return new IS.EnemyTank(at.x, at.y, type, floor,
-          IS.Lessons.tierOf(this, i === 0 && IS.RNG.at((this.runSeed || 'RAID') + '|' + floor + '|' + this.raidNo + '|lead') < (0.30 + floor * 0.08) ? 'champion' : 'normal'), rm);
+      this._addRaider(door, i, function () {
+        return { type: this._raidKind(), tier: IS.Lessons.tierOf(this, i === 0 && IS.RNG.at((this.runSeed || 'RAID') + '|' + floor + '|' + this.raidNo + '|lead') < (0.30 + floor * 0.08) ? 'champion' : 'normal') };
       });
-      en.uid = this.entitySeq++;
-      en.targetEagle = true;
-      en.raider = true;
-      en.raidNo = this.raidNo;
-      en.aggro = true;
-      this.enemies.push(en);
     }
   };
 
   // The raid has taken its share: from now on it hunts the player
   Game.prototype._endRaid = function () {
+    if (this.raid && this.raid.sly) this.raid.sly.hold = this.raid.sly.thieves.length = 0; // those who have not come yet do not come
     this.enemies.forEach(function (e) {
       if (!e.raider) return;
       e.raider = e.targetEagle = e.atEagle = false;
+      e.part = null;
       e.aggro = true;
     });
   };
@@ -6279,7 +6304,7 @@ window.IronSanctuary = window.IronSanctuary || {};
       if (forge) {
         targetX = forge.x;
         targetY = forge.y;
-      } else if (e.raider || e.duty === 'eagle' ? !(e.provokedTimer > 0) : (e.targetEagle && !this.lava && dPlayer > 220 && e.hitFlash <= 0 && dEagle < dPlayer * 1.05)) {
+      } else if (e.raider || e.duty === 'eagle' ? !(e.provokedTimer > 0) && e.part !== 'decoy' : (e.targetEagle && !this.lava && dPlayer > 220 && e.hitFlash <= 0 && dEagle < dPlayer * 1.05)) {
         targetX = eaglePos.x;
         targetY = eaglePos.y;
         targetIsEagle = true;
@@ -6379,6 +6404,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         (e.typeId === 'heavy' && e.strikeCd <= 0 && this._canStrike(e) ? 90 : 145))))));
 
       var place = around !== null || !hunts || e.fixed ? null : this._placeOf(e, dt, distToTarget, angToTarget, hasLOS);
+      if (e.raider && this.raid && this.raid.lost > 0) shouldMove = false; // without its leader
       if (around !== null) {
         moveAngle = around;
       } else if (place) {
@@ -6402,6 +6428,7 @@ window.IronSanctuary = window.IronSanctuary || {};
         e.hullAngle = U.lerpAngle(e.hullAngle, hullAim, Math.min(1, dt * 9));
         var prevX = e.x, prevY = e.y;
         var effSpd = e.slowTimer > 0 ? e.speed * 0.55 : e.speed;
+        if (place && place.most) effSpd = Math.min(effSpd, place.most);
         var smash = e.tier === 'boss';
         this._moveTank(e, Math.cos(moveAngle) * effSpd * dt, Math.sin(moveAngle) * effSpd * dt, smash);
 
@@ -8242,6 +8269,7 @@ window.IronSanctuary = window.IronSanctuary || {};
     var idx = this.enemies.indexOf(en);
     if (idx !== -1) this.enemies.splice(idx, 1);
     if (en.leads) this._loseSquad(en);
+    if (en.leadsRaid) this._loseRaid(en);
 
     if (en.burnTimer > 0 && this.player.talents.pyro_embers) {
       this._burnGround(en.x, en.y, this.player.card('pyro_embers', 'radius'), this.player.card('pyro_embers', 'time'), this.player.card('pyro_embers', 'share'), en.fireId);

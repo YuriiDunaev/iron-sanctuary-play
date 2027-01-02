@@ -226,6 +226,7 @@
 
   // Where the enemy drives because of its place: { go: angle, or null to stand }. null: it has none now and fights as usual
   Game.prototype._placeOf = function (e, dt, dist, angle, sees) {
+    if (e.part === 'decoy') return this._decoyPlace(e, dist, angle, sees);
     var way = this._flee(e, dt);
     if (way) return way;
     if (e.typeId === 'sniper' && this._knowsPlace('sniper')) return this._sniperPlace(e, dt, dist, angle, sees);
@@ -327,5 +328,113 @@
     var p = this.player, a = Math.atan2(medic.y - p.y, medic.x - p.x), x = medic.x + Math.cos(a) * 46, y = medic.y + Math.sin(a) * 46;
     if (this.map.isSolidForTank(Math.floor(x / TS), Math.floor(y / TS))) { x = medic.x; y = medic.y; }
     return { go: U.dist(e.x, e.y, x, y) < 30 ? null : Math.atan2(y - e.y, x - e.x) };
+  };
+})(window.IronSanctuary);
+
+// ---- The sly raid on the Eagle (specs/sly-raid/): a decoy holds the player, thieves go to the Eagle from the other side ----
+// raid.sly, plain data for the save: door - the second one, left - seconds to its fall, dust - to the coming of the thieves, thieves - who
+// has not come yet, hold - seconds the decoy still goes on, met - it has seen the player, shown - seconds the arrow shows the second breach.
+// raid.lost - seconds without a leader. An enemy: part - 'decoy', or nothing for a usual raider; leadsRaid.
+(function (IS) {
+  'use strict';
+  var U = IS.UTILS, Game = IS.Game;
+
+  // Both doors if the next raid is a sly one: the first of a floor, and never two in a row
+  Game.prototype._slyDoors = function () {
+    var rule = IS.EAGLE_RULES.sly, m = this.map, p = this.player, eagle = m.getEagleWorldPos();
+    if (this.getPowerLevel() < rule.power || this._hqStands() || this.raid && this.raid.sly) return null;
+    if (U.dist(p.x, p.y, eagle.x, eagle.y) < rule.near) return null;
+    var key = (this.runSeed || 'RAID') + '|' + m.floor + '|' + this.raidNo + '|sly', side = p.x > eagle.x ? 'right' : 'left';
+    var first = this._doorAt([side], key, false, p), second = first && this._doorAt([side === 'left' ? 'right' : 'left'], key + '2');
+    return second ? { first: first, second: second } : null;
+  };
+
+  Game.prototype._thievesToCome = function () {
+    return !!(this.raid && this.raid.sly && this.raid.sly.thieves.length);
+  };
+
+  Game.prototype._decoys = function () {
+    var no = this.raid.no;
+    return this.enemies.filter(function (e) { return e.part === 'decoy' && e.raidNo === no && e.hp > 0; });
+  };
+
+  // As many tanks as in any raid. The first leads and stays with the decoy, the fastest of the others are the thieves
+  Game.prototype._startSly = function (door, count) {
+    var rule = IS.EAGLE_RULES.sly, kinds = [], self = this;
+    for (var i = 0; i < count; i++) kinds.push(this._fairFoe('sly' + this.raidNo, this._raidKind));
+    var head = kinds.shift(), n = Math.min(rule.thieves[IS.difficultyRules(this.runDifficulty).id] * (this._doubleRaid() ? 2 : 1), rule.most, kinds.length);
+    if (head === 'medic' || head === 'shieldbearer') head = 'soldier'; // a medic hides behind the others
+    kinds.sort(function (a, b) { return IS.ENEMY_TYPES[b].speed - IS.ENEMY_TYPES[a].speed; });
+    this.raid.sly = { door: door.sly, left: rule.second, dust: 0, thieves: kinds.splice(0, n), hold: rule.hold, met: false, shown: 0 };
+    if (kinds.length) kinds[0] = 'shieldbearer'; // it covers the leader from the front: whoever wants him has to drive around
+    [head].concat(kinds).forEach(function (type, k) {
+      var en = self._addRaider(door, k, function () { return { type: type, tier: IS.Lessons.tierOf(self, k ? 'normal' : 'champion') }; });
+      en.part = 'decoy';
+      if (!k) en.leadsRaid = true;
+    });
+  };
+
+  // The trick is over: they are a usual raid
+  Game.prototype._dropSly = function () {
+    this.raid.sly.hold = 0;
+    this._decoys().forEach(function (e) { e.part = null; });
+  };
+
+  Game.prototype._updateSly = function (dt) {
+    var raid = this.raid, sly = raid && raid.sly, rule = IS.EAGLE_RULES.sly, p = this.player, m = this.map, self = this;
+    if (!sly) return;
+    if (sly.shown > 0) sly.shown -= dt;
+    this.enemies.forEach(function (e) { if (e.leadsRaid && e.signal > 0) e.signal -= dt; });
+    if (m.portalOpen) sly.thieves.length = 0; // the floor is over: nobody else comes
+    var lost = raid.lost > 0, decoys = this._decoys(), eagle = m.getEagleWorldPos();
+    if (lost) raid.lost -= dt;
+    if (sly.hold > 0) {
+      var far = function (e) { return U.dist(e.x, e.y, p.x, p.y); };
+      if (decoys.some(function (e) { return far(e) < rule.meets && m.hasLineOfSight(e.x, e.y, p.x, p.y); })) sly.met = true;
+      if (sly.met) sly.hold -= dt;
+      var left = sly.met ? decoys.every(function (e) { return far(e) > rule.away; }) : U.dist(p.x, p.y, eagle.x, eagle.y) < rule.home;
+      if (sly.hold <= 0 || left) this._dropSly();
+    }
+    if (!sly.thieves.length || lost) return;
+    if (sly.dust > 0) {
+      if ((sly.dust -= dt) > 0) return;
+      sly.thieves.splice(0).forEach(function (type, k) {
+        self._addRaider(sly.door, k, function () { return { type: type, tier: 'normal' }; });
+      });
+      return;
+    }
+    sly.left -= dt;
+    if (sly.left > 0) return;
+    // The player has moved since the horn: a place that he does not see now
+    sly.door = this._doorAt([sly.door.side], (this.runSeed || 'RAID') + '|' + m.floor + '|' + raid.no + '|sly2') || sly.door;
+    this._breach(sly.door, rule.heard);
+    sly.dust = rule.dust;
+    sly.shown = rule.shown;
+    decoys.forEach(function (e) { if (e.leadsRaid) e.signal = IS.SQUAD.signal; });
+  };
+
+  // Nobody leads the raid any more: all of it stands still for a moment, those who have not come yet come later
+  Game.prototype._loseRaid = function (head) {
+    if (!this.raid || !this.raid.sly || this.raid.no !== head.raidNo) return;
+    this._dropSly();
+    this.raid.lost = IS.SQUAD.lost;
+    this.enemies.forEach(function (e) {
+      if (!e.raider) return;
+      e.panicTimer = Math.max(e.panicTimer || 0, IS.SQUAD.lost);
+      if (e.strikeOn === 'warn') this._endStrike(e);
+    }, this);
+  };
+
+  // It fights from a middle distance and draws the player after it: never nearer to the Eagle, out of the screen or faster than he is
+  Game.prototype._decoyPlace = function (e, dist, angle, sees) {
+    var rule = IS.EAGLE_RULES.sly, eagle = this.map.getEagleWorldPos(), turns = [0, 0.6, -0.6, 1.2, -1.2];
+    if (e.hasFrontShield || !sees || dist > rule.keep || !this._onScreen(e)) return null; // the shield goes in front
+    var most = this.player.stats.moveSpeed * rule.slow, side = angle + Math.PI / 2 * e.strafeDir;
+    if (dist > rule.back || !this._onScreen(e, 50)) return this._freeWay(e, side, 40) ? { go: side, most: most } : { go: null }; // to and fro, a target that moves
+    for (var i = 0; i < turns.length; i++) {
+      var a = angle + Math.PI + turns[i] * e.strafeDir;
+      if (Math.cos(a - Math.atan2(eagle.y - e.y, eagle.x - e.x)) < 0.1 && this._freeWay(e, a, 46)) return { go: a, most: most };
+    }
+    return null;
   };
 })(window.IronSanctuary);
